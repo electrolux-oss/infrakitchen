@@ -66,6 +66,10 @@ For a least-privilege setup, create and attach a custom policy scoped to only th
 
 Follow AWS's official guide to [manage access keys for IAM users](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html): for the IAM user you created (or the user designated to assume roles), create an access key and copy both values — **AWS Access Key ID** and **AWS Secret Access Key**. Store them securely — you will paste them into InfraKitchen’s integration form.
 
+### Alternative: EKS Service Account
+
+When InfraKitchen runs in EKS, set **Authentication Method** to **Kubernetes Service Account** to use the IAM role linked to the API and worker pods ([IRSA](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html) or [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)) instead of access keys. If **AWS Assumed Role Name** is set, InfraKitchen assumes that role from the pod role, so its trust policy must allow the pod role. Only super admins can create, edit or test these integrations.
+
 ### Add the Credentials to InfraKitchen
 
 InfraKitchen path: `/integrations/aws/setup`
@@ -75,9 +79,10 @@ InfraKitchen path: `/integrations/aws/setup`
 | **Integration Name** | A unique, descriptive name for the integration. | E.g., `aws-production` |
 | **Description** | (Optional) A short text describing this integration. | |
 | **Labels** | (Optional) Tags to categorize the integration. | E.g., `production`, `dev`, `billing` |
+| **Authentication Method** | **Access Key** (default) or **Kubernetes Service Account** (see above). | |
 | **AWS Account ID** | The 12-digit AWS account number. | E.g., `123456789012` |
-| **AWS Access Key ID** | Paste the generated Access Key ID. | |
-| **AWS Secret Access Key** | Paste the generated Secret Access Key. (Will be stored encrypted). |  |
+| **AWS Access Key ID** | Paste the generated Access Key ID. (Access Key only) | |
+| **AWS Secret Access Key** | Paste the generated Secret Access Key. (Stored encrypted; Access Key only) |  |
 | **AWS Assumed Role Name** | (Optional) The role name to assume if role assumption is set up. | E.g., `InfraKitchenRole` |
 | **AWS Partition** | (Optional) The AWS partition of the account, used to build the assumed role ARN. Defaults to `aws` if empty. | E.g., `aws-cn` (China), `aws-us-gov` (GovCloud) |
 | **Automatically create S3 bucket for OpenTofu/Terraform remote state** | Check this to automatically create an S3 bucket for remote state. | Default bucket name: `infrakitchen-<AWS_ACCOUNT_ID>-bucket`. Default region: `us-east-1`. |

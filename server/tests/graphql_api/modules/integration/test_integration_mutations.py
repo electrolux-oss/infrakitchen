@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from application.integrations.schema import IntegrationValidationResponse
+from application.integrations.schema import AWSIntegrationConfig, IntegrationValidationResponse
 from core.constants.model import ModelActions
 from graphql_api.schema import schema
 
@@ -608,6 +608,38 @@ class TestIntegrationValidationMutations:
         assert result.errors is not None
         assert any("Access denied" in error.message for error in result.errors)
         mock_integration_service.get_by_id.assert_not_awaited()
+        mock_integration_service.validate.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @patch("application.integrations.service.user_is_super_admin", new_callable=AsyncMock)
+    @patch("graphql_api.modules.integration.mutations.user_has_access_to_entity", new_callable=AsyncMock)
+    @patch("graphql_api.modules.integration.mutations.get_integration_service")
+    async def test_validate_integration_denies_service_account_for_non_super_admin(
+        self,
+        mock_get_service,
+        mock_has_access,
+        mock_is_super_admin,
+        mock_integration_service,
+        mocked_integration_response,
+        mocked_user,
+    ):
+        mock_has_access.return_value = True
+        mock_is_super_admin.return_value = False
+        mocked_integration_response.configuration = AWSIntegrationConfig(
+            aws_auth_method="service_account", aws_account="123456789012"
+        )
+        mock_integration_service.get_by_id = AsyncMock(return_value=mocked_integration_response)
+        mock_integration_service.validate = AsyncMock()
+        mock_get_service.return_value = mock_integration_service
+
+        result = await schema.execute(
+            VALIDATE_INTEGRATION_MUTATION,
+            variable_values={"id": str(uuid4())},
+            context_value=make_context(mocked_user),
+        )
+
+        assert result.errors is not None
+        assert any("super admins" in error.message for error in result.errors)
         mock_integration_service.validate.assert_not_awaited()
 
     @pytest.mark.asyncio

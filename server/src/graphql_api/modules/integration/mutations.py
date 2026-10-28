@@ -105,6 +105,7 @@ class IntegrationMutation:
         if not integration:
             raise EntityNotFound("Integration not found")
 
+        await service.ensure_aws_service_account_allowed(integration.configuration, requester)
         result = await service.validate(
             integration_config=integration.configuration,
             integration_provider=integration.integration_provider,
@@ -122,6 +123,7 @@ class IntegrationMutation:
             raise AccessDenied("Access denied")
 
         integration = input.to_pydantic()
+        await service.ensure_aws_service_account_allowed(integration.configuration, requester)
         result = await service.validate(
             integration_config=integration.configuration,
             integration_provider=integration.integration_provider,

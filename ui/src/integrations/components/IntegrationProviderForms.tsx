@@ -462,41 +462,88 @@ const AwsEcrProviderFields = ({
   );
 };
 
-export const renderFieldsForProvider = (
-  provider: string,
-  control: Control<any>,
-  errors: FieldErrors<FormValues>,
-  readonly: boolean = false,
-  isCreateMode: boolean = false,
-) => {
-  switch (provider) {
-    case "aws":
-      return (
-        <>
-          <Controller
-            name="configuration.aws_account"
-            defaultValue=""
-            rules={{
-              required: "Account ID is required",
-            }}
-            control={control}
-            render={({ field }) => (
-              <TextField
-                {...field}
-                label="AWS Account ID"
-                fullWidth
-                margin="normal"
-                required
-                placeholder="123456789012"
-                error={!!(errors.configuration as FieldErrors)?.aws_account}
-                helperText={
-                  (errors.configuration as any)?.aws_account?.message ||
-                  "Your AWS Account ID (12-digit number)"
-                }
-                readOnly={readonly}
-              />
-            )}
+const AwsProviderFields = ({
+  control,
+  errors,
+  readonly,
+  isCreateMode,
+}: {
+  control: Control<any>;
+  errors: FieldErrors<FormValues>;
+  readonly: boolean;
+  isCreateMode: boolean;
+}) => {
+  const { bootstrapPermissions } = useConfig();
+  const isSuperAdmin = bootstrapPermissions?.["*"] === "admin";
+  const authMethod = useWatch({
+    control,
+    name: "configuration.aws_auth_method",
+    defaultValue: "access_key",
+  });
+  // Non-admins can see, but not edit, an integration that uses the pod role.
+  const lockedServiceAccount =
+    !isSuperAdmin && authMethod === "service_account";
+
+  return (
+    <>
+      <Controller
+        name="configuration.aws_auth_method"
+        control={control}
+        defaultValue="access_key"
+        render={({ field }) => (
+          <FormControl fullWidth margin="normal">
+            <InputLabel id="aws-auth-method-label">
+              Authentication Method
+            </InputLabel>
+            <Select
+              {...field}
+              labelId="aws-auth-method-label"
+              label="Authentication Method"
+              disabled={readonly || lockedServiceAccount}
+            >
+              <MenuItem value="access_key">Access Key</MenuItem>
+              {(isSuperAdmin || authMethod === "service_account") && (
+                <MenuItem value="service_account">
+                  Kubernetes Service Account (IRSA / EKS Pod Identity)
+                </MenuItem>
+              )}
+            </Select>
+            <FormHelperText>
+              {isSuperAdmin
+                ? "Access Key uses IAM user keys. Kubernetes Service Account uses the IAM role linked to the InfraKitchen pods (super admins only)."
+                : lockedServiceAccount
+                  ? "This integration uses the InfraKitchen pod service account. Only super admins can change it."
+                  : "Uses IAM user access keys."}
+            </FormHelperText>
+          </FormControl>
+        )}
+      />
+      <Controller
+        name="configuration.aws_account"
+        defaultValue=""
+        rules={{
+          required: "Account ID is required",
+        }}
+        control={control}
+        render={({ field }) => (
+          <TextField
+            {...field}
+            label="AWS Account ID"
+            fullWidth
+            margin="normal"
+            required
+            placeholder="123456789012"
+            error={!!(errors.configuration as FieldErrors)?.aws_account}
+            helperText={
+              (errors.configuration as any)?.aws_account?.message ||
+              "Your AWS Account ID (12-digit number)"
+            }
+            readOnly={readonly}
           />
+        )}
+      />
+      {authMethod === "access_key" && (
+        <>
           <Controller
             name="configuration.aws_access_key_id"
             control={control}
@@ -551,108 +598,131 @@ export const renderFieldsForProvider = (
               />
             )}
           />
-          <Controller
-            name="configuration.aws_assumed_role_name"
-            control={control}
-            defaultValue=""
-            render={({ field }) => (
-              <TextField
-                {...field}
-                label="AWS Assumed Role Name"
-                placeholder="Your role name"
-                fullWidth
-                margin="normal"
-                error={
-                  !!(errors.configuration as FieldErrors)?.aws_assumed_role_name
-                }
-                helperText="Optional: Role name to assume"
-                readOnly={readonly}
-              />
-            )}
-          />
-          <Controller
-            name="configuration.aws_partition"
-            control={control}
-            defaultValue=""
-            render={({ field }) => (
-              <TextField
-                {...field}
-                label="AWS Partition"
-                placeholder="aws"
-                fullWidth
-                margin="normal"
-                error={!!(errors.configuration as FieldErrors)?.aws_partition}
-                helperText="Optional: partition used to build the assumed role ARN, e.g. aws-cn for AWS China. Defaults to aws if empty"
-                readOnly={readonly}
-              />
-            )}
-          />
-          <Controller
-            name="configuration.aws_session_duration"
-            control={control}
-            defaultValue="3600"
-            render={({ field }) => (
-              <TextField
-                {...field}
-                label="AWS Session Duration (seconds)"
-                placeholder="3600"
-                type="number"
-                fullWidth
-                margin="normal"
-                error={
-                  !!(errors.configuration as FieldErrors)?.aws_session_duration
-                }
-                helperText="Duration for the assumed role session in seconds"
-                readOnly={readonly}
-              />
-            )}
-          />
-          <Controller
-            name="configuration.aws_default_region"
-            control={control}
-            defaultValue=""
-            render={({ field }) => (
-              <TextField
-                {...field}
-                label="AWS Default Region"
-                fullWidth
-                margin="normal"
-                error={
-                  !!(errors.configuration as FieldErrors)?.aws_default_region
-                }
-                helperText={
-                  (errors.configuration as any)?.aws_default_region?.message ||
-                  "Default AWS region for resource management (default to us-east-1 if not specified)"
-                }
-                readOnly={readonly}
-              />
-            )}
-          />
-          {isCreateMode && (
-            <Controller
-              name="createStorage"
-              control={control}
-              defaultValue={false}
-              render={({ field }) => (
-                <>
-                  <FormControlLabel
-                    className="-ml-[3.5px]"
-                    control={<Switch {...field} checked={field.value} />}
-                    label="Automatically create S3 bucket for OpenTofu/Terraform remote state management"
-                  />
-                  <span className="mt-1 block text-caption text-fg-muted">
-                    S3 bucket named{" "}
-                    <InlineCode disableCopy>
-                      infrakitchen-{"{AWS_ACCOUNT_ID}"}-bucket
-                    </InlineCode>{" "}
-                    will be created in{" "}
-                    <InlineCode disableCopy>us-east-1</InlineCode> region.
-                  </span>
-                </>
-              )}
-            />
-          )}
         </>
+      )}
+      <Controller
+        name="configuration.aws_assumed_role_name"
+        control={control}
+        defaultValue=""
+        render={({ field }) => (
+          <TextField
+            {...field}
+            label="AWS Assumed Role Name"
+            placeholder="Your role name"
+            fullWidth
+            margin="normal"
+            error={
+              !!(errors.configuration as FieldErrors)?.aws_assumed_role_name
+            }
+            helperText={
+              authMethod === "service_account"
+                ? "Optional: role in the target account to assume from the pod's role"
+                : "Optional: Role name to assume"
+            }
+            readOnly={readonly}
+          />
+        )}
+      />
+      <Controller
+        name="configuration.aws_partition"
+        control={control}
+        defaultValue=""
+        render={({ field }) => (
+          <TextField
+            {...field}
+            label="AWS Partition"
+            placeholder="aws"
+            fullWidth
+            margin="normal"
+            error={!!(errors.configuration as FieldErrors)?.aws_partition}
+            helperText="Optional: partition used to build the assumed role ARN, e.g. aws-cn for AWS China. Defaults to aws if empty"
+            readOnly={readonly}
+          />
+        )}
+      />
+      <Controller
+        name="configuration.aws_session_duration"
+        control={control}
+        defaultValue="3600"
+        render={({ field }) => (
+          <TextField
+            {...field}
+            label="AWS Session Duration (seconds)"
+            placeholder="3600"
+            type="number"
+            fullWidth
+            margin="normal"
+            error={
+              !!(errors.configuration as FieldErrors)?.aws_session_duration
+            }
+            helperText="Duration for the assumed role session in seconds"
+            readOnly={readonly}
+          />
+        )}
+      />
+      <Controller
+        name="configuration.aws_default_region"
+        control={control}
+        defaultValue=""
+        render={({ field }) => (
+          <TextField
+            {...field}
+            label="AWS Default Region"
+            fullWidth
+            margin="normal"
+            error={!!(errors.configuration as FieldErrors)?.aws_default_region}
+            helperText={
+              (errors.configuration as any)?.aws_default_region?.message ||
+              "Default AWS region for resource management (default to us-east-1 if not specified)"
+            }
+            readOnly={readonly}
+          />
+        )}
+      />
+      {isCreateMode && (
+        <Controller
+          name="createStorage"
+          control={control}
+          defaultValue={false}
+          render={({ field }) => (
+            <>
+              <FormControlLabel
+                className="-ml-[3.5px]"
+                control={<Switch {...field} checked={field.value} />}
+                label="Automatically create S3 bucket for OpenTofu/Terraform remote state management"
+              />
+              <span className="mt-1 block text-caption text-fg-muted">
+                S3 bucket named{" "}
+                <InlineCode disableCopy>
+                  infrakitchen-{"{AWS_ACCOUNT_ID}"}-bucket
+                </InlineCode>{" "}
+                will be created in{" "}
+                <InlineCode disableCopy>us-east-1</InlineCode> region.
+              </span>
+            </>
+          )}
+        />
+      )}
+    </>
+  );
+};
+
+export const renderFieldsForProvider = (
+  provider: string,
+  control: Control<any>,
+  errors: FieldErrors<FormValues>,
+  readonly: boolean = false,
+  isCreateMode: boolean = false,
+) => {
+  switch (provider) {
+    case "aws":
+      return (
+        <AwsProviderFields
+          control={control}
+          errors={errors}
+          readonly={readonly}
+          isCreateMode={isCreateMode}
+        />
       );
 
     case "gcp":

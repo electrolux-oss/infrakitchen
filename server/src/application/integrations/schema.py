@@ -21,8 +21,12 @@ from core.users.schema import UserShort
 
 
 class AWSIntegrationConfig(BaseModel):
-    aws_access_key_id: str = Field(...)
-    aws_secret_access_key: EncryptedSecretStr = Field(...)
+    # "access_key": static IAM user keys stored in the integration.
+    # "service_account": credentials of the Kubernetes service account InfraKitchen runs as
+    # (IRSA / EKS Pod Identity). Restricted to super admins.
+    aws_auth_method: Literal["access_key", "service_account"] = Field(default="access_key")
+    aws_access_key_id: str | None = Field(default=None)
+    aws_secret_access_key: EncryptedSecretStr | None = Field(default=None)
     aws_account: str = Field(..., frozen=True)
     aws_assumed_role_name: str | None = Field(default=None)
     aws_session_duration: int | None = Field(default=3600)
@@ -31,7 +35,25 @@ class AWSIntegrationConfig(BaseModel):
     integration_provider: Literal["aws"] = Field(default="aws", frozen=True)
 
     def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
-        return [("aws_secret_access_key", self.aws_secret_access_key)]
+        if self.aws_secret_access_key:
+            return [("aws_secret_access_key", self.aws_secret_access_key)]
+        return []
+
+    @model_validator(mode="after")
+    def validate_auth_method_configuration(self) -> "AWSIntegrationConfig":
+        if self.aws_auth_method == "access_key" and not (self.aws_access_key_id and self.aws_secret_access_key):
+            raise ValueError("AWS access key ID and secret access key are required for access_key authentication")
+        if self.aws_auth_method == "service_account":
+            # Keys are unused in this mode; drop leftovers from the form or a previous mode.
+            self.aws_access_key_id = None
+            self.aws_secret_access_key = None
+            # Assuming a role from the pod role is role chaining, which AWS limits to one hour.
+            if (self.aws_assumed_role_name or "").strip() and (self.aws_session_duration or 3600) > 3600:
+                raise ValueError(
+                    "AWS session duration cannot exceed 3600 seconds when a role is assumed "
+                    "from the Kubernetes service account"
+                )
+        return self
 
 
 class GCPIntegrationConfig(BaseModel):
