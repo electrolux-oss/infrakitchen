@@ -11,7 +11,7 @@ from ..models.encrypted_secret import EncryptedSecretStr
 
 class JsonEncoder(json.JSONEncoder):
     def default(self, o):
-        if isinstance(o, datetime.datetime):
+        if isinstance(o, datetime.date):  # datetime is a date subclass
             return f"{o.isoformat()}"
         elif isinstance(o, functools.partial):
             return

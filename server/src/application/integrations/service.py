@@ -253,6 +253,11 @@ class IntegrationService:
         if existing_integration.status == ModelStatus.ENABLED:
             raise EntityWrongState("Integration must be disabled before deletion")
 
+        if await self.crud.is_cost_source(existing_integration.id):
+            raise EntityWrongState(
+                "Integration is a cost source: remove it on the Costs page first, which deletes its synced costs"
+            )
+
         dependencies = await self.crud.get_dependencies(existing_integration)
         dependencies_to_raise = []
         if dependencies:

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { useConfig } from "../../common";
 import { Audit } from "../../common/components/activity/Audit";
 import { DangerZoneCard } from "../../common/components/cards/DangerZoneCard";
 import { EntitySidebarLayout } from "../../common/components/cards/EntitySidebar";
@@ -10,6 +11,8 @@ import {
 import { CountLabel } from "../../common/components/labels";
 import { useEntityProvider } from "../../common/context/EntityContext";
 import { EntityExecutors } from "../../executors/components/EntityExecutors";
+import { IntegrationCosts } from "../../finops/components/IntegrationCosts";
+import { isCostProvider } from "../../finops/constants";
 import { EntityResources } from "../../resources/components/EntityResources";
 import { Revision } from "../../revision/Revision";
 import { EntityStorages } from "../../storages/components/EntityStorages";
@@ -22,6 +25,7 @@ import { IntegrationWorkspaceDependencies } from "./IntegrationWorkspaceDependen
 
 export const IntegrationContent = () => {
   const { entity } = useEntityProvider();
+  const { globalConfig } = useConfig();
   const fixedFilters = useMemo(
     () => ({ integration_ids__any: [entity?.id] }),
     [entity?.id],
@@ -31,6 +35,10 @@ export const IntegrationContent = () => {
   const isGit = entity.integrationType === "git";
   const isCloud = entity.integrationType === "cloud";
   const isContainerRegistry = entity.integrationType === "container_registry";
+  const hasCosts =
+    isCloud &&
+    !!globalConfig?.finops &&
+    isCostProvider(entity.integrationProvider);
 
   const tabs: TabDefinition[] = [
     {
@@ -78,6 +86,16 @@ export const IntegrationContent = () => {
                 filterStorageKey="filter_integration_resources"
               />
             ),
+          },
+        ]
+      : []),
+    ...(hasCosts
+      ? [
+          {
+            label: "Costs",
+            content: <IntegrationCosts integrationId={entity.id} />,
+            requiredPermission: "api:cost",
+            permissionAction: "read" as const,
           },
         ]
       : []),

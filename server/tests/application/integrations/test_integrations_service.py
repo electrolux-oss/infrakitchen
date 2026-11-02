@@ -676,6 +676,26 @@ class TestDelete:
         mock_task_entity_crud.delete_by_entity_id.assert_not_awaited()
 
     @pytest.mark.asyncio
+    async def test_delete_error_cost_source(
+        self,
+        mock_integration_service,
+        mock_integration_crud,
+        mocked_integration,
+        mock_user_dto,
+        mock_audit_log_handler,
+    ):
+        # deleting it would silently delete its synced costs
+        mocked_integration.status = ModelStatus.DISABLED
+        mock_integration_crud.get_by_id.return_value = mocked_integration
+        mock_integration_crud.is_cost_source.return_value = True
+
+        with pytest.raises(EntityWrongState, match="cost source"):
+            await mock_integration_service.delete(integration_id=mocked_integration.id, requester=mock_user_dto)
+
+        mock_integration_crud.delete.assert_not_awaited()
+        mock_audit_log_handler.create_log.assert_not_awaited()
+
+    @pytest.mark.asyncio
     async def test_delete_not_found(
         self,
         mock_integration_service,

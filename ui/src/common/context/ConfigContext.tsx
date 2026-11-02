@@ -104,6 +104,7 @@ export const ConfigProvider = ({
             announcementColor
             websocket
             services
+            finops
             cloudProviderRegistry
             gitProviderRegistry
             notificationProviderRegistry
@@ -139,6 +140,7 @@ export const ConfigProvider = ({
         announcement_color: gql.announcementColor,
         websocket: gql.websocket,
         services: gql.services,
+        finops: gql.finops,
         cloud_provider_registry: gql.cloudProviderRegistry,
         git_provider_registry: gql.gitProviderRegistry,
         container_registry_provider_registry:

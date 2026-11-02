@@ -84,6 +84,8 @@ from graphql_api.modules.drift.queries import DriftQuery
 from graphql_api.modules.drift.mutations import DriftMutation
 from graphql_api.modules.general_settings.queries import GeneralSettingsQuery
 from graphql_api.modules.general_settings.mutations import GeneralSettingsMutation
+from graphql_api.modules.finops.queries import FinopsQuery
+from graphql_api.modules.finops.mutations import FinopsMutation
 
 
 @strawberry.type
@@ -132,6 +134,7 @@ class Query(
     GoldenStateQuery,
     DriftQuery,
     GeneralSettingsQuery,
+    FinopsQuery,
 ):
     pass
 
@@ -171,6 +174,7 @@ class Mutation(
     WorkspaceMutation,
     ValidationRuleMutation,
     UseCaseMutation,
+    FinopsMutation,
 ):
     pass
 

@@ -25,6 +25,7 @@ from fixtures.auth_providers import create_auth_provider
 from fixtures.batch_operations import insert_batch_operations
 from fixtures.blueprints import insert_blueprints
 from fixtures.executors import insert_executors
+from fixtures.finops import insert_finops
 from fixtures.insert_secrets import insert_secrets
 from fixtures.integrations import insert_env_integrations, insert_integrations
 from fixtures.resources import insert_resources
@@ -127,6 +128,7 @@ async def create_fixtures(drop_tables: bool = False):
         await insert_resources(session, envs, user)
         await insert_batch_operations(session, envs, user)
         await insert_services(session, user)
+        await insert_finops(session, user)
         logger.info("Fixtures created successfully.")
 
 

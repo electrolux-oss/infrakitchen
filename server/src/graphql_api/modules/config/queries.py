@@ -24,6 +24,7 @@ class GlobalConfigType:
     announcement_color: str
     websocket: bool
     services: bool
+    finops: bool
     cloud_provider_registry: list[str]
     git_provider_registry: list[str]
     notification_provider_registry: list[str]
@@ -147,6 +148,7 @@ class ConfigQuery:
             announcement_color=general_settings.banner.color,
             websocket=config.websocket,
             services=config.services,
+            finops=config.finops,
             cloud_provider_registry=cloud_provider_registry,
             git_provider_registry=git_provider_registry,
             notification_provider_registry=notification_provider_registry,

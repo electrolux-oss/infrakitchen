@@ -18,6 +18,7 @@ import heroArrowUturnRightData from "@iconify-icons/heroicons/arrow-uturn-right"
 import heroArrowsPointingInData from "@iconify-icons/heroicons/arrows-pointing-in";
 import heroArrowsPointingOutData from "@iconify-icons/heroicons/arrows-pointing-out";
 import heroArrowsRightLeftData from "@iconify-icons/heroicons/arrows-right-left";
+import heroBanknotesData from "@iconify-icons/heroicons/banknotes";
 import heroBars3Data from "@iconify-icons/heroicons/bars-3";
 import heroBars3BottomLeftData from "@iconify-icons/heroicons/bars-3-bottom-left";
 import heroBellData from "@iconify-icons/heroicons/bell";
@@ -263,6 +264,10 @@ export const HeroArchiveBoxIcon = /* @__PURE__ */ createIcon(
 export const HeroArrowPathIcon = /* @__PURE__ */ createIcon(
   heroArrowPathData,
   "HeroArrowPath",
+);
+export const HeroBanknotesIcon = /* @__PURE__ */ createIcon(
+  heroBanknotesData,
+  "HeroBanknotes",
 );
 export const HeroArrowPathRoundedSquareIcon = /* @__PURE__ */ createIcon(
   heroArrowPathRoundedSquareData,

@@ -18,5 +18,9 @@
   {
     "name": "MCP",
     "enabled": false
+  },
+  {
+    "name": "FinOps",
+    "enabled": false
   }
 ]

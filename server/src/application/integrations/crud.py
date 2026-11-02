@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, literal, select
+from sqlalchemy import column, exists, func, literal, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import union_all
 
@@ -117,6 +117,13 @@ class IntegrationCRUD:
         )
         result = await self.session.execute(combined_statement)
         return list(result.fetchall())
+
+    async def is_cost_source(self, integration_id: UUID) -> bool:
+        """The integration's costs are synced (FinOps); its synced costs go with it when it is deleted."""
+        # by table name, so integrations don't import the FinOps models
+        cost_sources = table("finops_cost_sources", column("integration_id"))
+        statement = select(exists().where(cost_sources.c.integration_id == integration_id))
+        return bool(await self.session.scalar(statement))
 
     async def refresh(self, integration: Integration) -> None:
         await self.session.refresh(integration)

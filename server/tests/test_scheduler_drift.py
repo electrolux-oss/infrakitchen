@@ -9,6 +9,7 @@ import scheduler
 from application.resource_drifts.model import DriftSettingsDTO
 from application.resources.crud import ResourceCRUD
 from core.constants.model import ModelActions
+from core.users import system as system_users
 from core.utils.event_sender import EventSender
 
 
@@ -124,8 +125,8 @@ class TestSystemUser:
     async def get_user(self, crud, session):
         with (
             patch.object(scheduler, "get_async_session", fake_session_factory(session)),
-            patch.object(scheduler, "UserCRUD", return_value=crud),
-            patch.object(scheduler.UserDTO, "model_validate", side_effect=lambda user: user),
+            patch.object(system_users, "UserCRUD", return_value=crud),
+            patch.object(system_users.UserDTO, "model_validate", side_effect=lambda user: user),
         ):
             return await scheduler.get_drift_system_user()
 

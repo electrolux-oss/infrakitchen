@@ -431,6 +431,15 @@ const allRoutes: LazyRouteDefinition[] = [
     permissionAction: "read",
   },
 
+  // ── FinOps ───────────────────────────────────────────────────────────────────
+  {
+    path: "/finops/:tab?",
+    Component: lz(() => import("./finops/pages/FinopsPage"), "FinopsPage"),
+    requiredPermission: "api:cost",
+    permissionAction: "read",
+    featureFlag: "finops",
+  },
+
   // ── Services ──────────────────────────────────────────────────────────────────
   {
     path: "/services",

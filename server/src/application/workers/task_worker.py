@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
 from application.executors.task import ExecutorTask
+from application.finops.sync.task import FinopsSyncTask, get_finops_sync_task
 from application.resources.task import ResourceTask
 from application.service_builds.task import ServiceBuildTask, get_service_build_task
 from application.source_code_versions.task import SourceCodeVersionTask
@@ -92,6 +93,7 @@ TaskController = (
     | WorkflowTask
     | ToolTask
     | ServiceBuildTask
+    | FinopsSyncTask
 )
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
@@ -595,6 +597,15 @@ class TaskWorker:
                 )
             case "service_build":
                 return await get_service_build_task(
+                    session=session,
+                    obj_id=obj_id,
+                    user=user,
+                    action=action,
+                    trace_id=trace_id,
+                    audit_log_id=audit_log_id,
+                )
+            case "finops_cost_source":
+                return await get_finops_sync_task(
                     session=session,
                     obj_id=obj_id,
                     user=user,
