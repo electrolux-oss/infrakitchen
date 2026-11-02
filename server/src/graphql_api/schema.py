@@ -88,6 +88,8 @@ from graphql_api.modules.mcp_settings.queries import McpSettingsQuery
 from graphql_api.modules.mcp_settings.mutations import McpSettingsMutation
 from graphql_api.modules.announcement.queries import AnnouncementQuery
 from graphql_api.modules.announcement.mutations import AnnouncementMutation
+from graphql_api.modules.finops.queries import FinopsQuery
+from graphql_api.modules.finops.mutations import FinopsMutation
 
 
 @strawberry.type
@@ -138,6 +140,7 @@ class Query(
     GeneralSettingsQuery,
     McpSettingsQuery,
     AnnouncementQuery,
+    FinopsQuery,
 ):
     pass
 
@@ -179,6 +182,7 @@ class Mutation(
     WorkspaceMutation,
     ValidationRuleMutation,
     UseCaseMutation,
+    FinopsMutation,
 ):
     pass
 

@@ -34,6 +34,7 @@ DEFAULT_ENTITIES = [
     "notification_preference",
     "project",
     "service",
+    "cost",
 ]
 
 ADMIN_ENTITIES = [
@@ -48,6 +49,7 @@ INFRA_ENTITIES = [
     "integration",
     "secret",
     "storage",
+    "cost",
 ]
 
 

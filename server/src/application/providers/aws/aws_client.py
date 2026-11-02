@@ -18,7 +18,18 @@ class AwsClient:
         environment_variables: dict[str, str],
         region: str | None = None,
         api_type: Literal[
-            "ec2", "iam", "sts", "ecr", "s3", "dynamodb", "elasticache", "kafka", "eks", "account", "secretsmanager"
+            "ec2",
+            "iam",
+            "sts",
+            "ecr",
+            "s3",
+            "dynamodb",
+            "elasticache",
+            "kafka",
+            "eks",
+            "account",
+            "secretsmanager",
+            "ce",
         ] = "ec2",
     ):
         self.aws_access_key_id: str | None = environment_variables.get("AWS_ACCESS_KEY_ID")

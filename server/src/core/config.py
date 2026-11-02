@@ -97,6 +97,8 @@ class Settings(BaseSettings):
     IMAGE_BUILD_START_TIMEOUT_SECONDS: int = 600
     IMAGE_BUILD_FAILED_RETENTION_SECONDS: int = 3600
     IMAGE_BUILD_STORAGE_LIMIT: str = "20Gi"
+    FINOPS_SYNC_INTERVAL_HOURS: int = 8  # cost sources are synced again after this long
+    FINOPS_CATEGORY_MAPPINGS_PATH: str = ""  # JSON file overriding the default service -> category mappings
 
     class ConfigDict:
         env_file = ".env"
@@ -117,6 +119,7 @@ class InfrakitchenConfig(metaclass=SingletonMeta):
     websocket: bool = True
     services: bool = False
     mcp: bool = False
+    finops: bool = False
     server_version: str = BUILD_INFO["version"]
     git_commit: str = BUILD_INFO["git_commit"]
     git_commit_short: str = BUILD_INFO["git_commit_short"]

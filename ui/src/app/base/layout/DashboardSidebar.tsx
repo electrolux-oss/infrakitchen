@@ -40,6 +40,7 @@ import {
   HeroCubeTransparentIcon,
   HeroCommandLineIcon,
   HeroBoltIcon,
+  HeroBanknotesIcon,
 } from "@/index";
 import { cn } from "@/index";
 import { useConfig } from "@/index";
@@ -286,6 +287,16 @@ export default function DashboardSidebar({
               selected={!!matchPath("/executors/*", pathname)}
               permissionKey="executor"
             />
+            {globalConfig?.finops && (
+              <DashboardSidebarPageItem
+                id="finops"
+                title="Costs"
+                icon={<HeroBanknotesIcon />}
+                href="/finops"
+                selected={!!matchPath("/finops/*", pathname)}
+                permissionKey="cost"
+              />
+            )}
             <DashboardSidebarPageItem
               id="blueprints"
               title="Blueprints"
@@ -468,6 +479,7 @@ export default function DashboardSidebar({
       operationsExpanded,
       managementExpanded,
       globalConfig?.services,
+      globalConfig?.finops,
     ],
   );
 
