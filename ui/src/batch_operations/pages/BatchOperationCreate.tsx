@@ -5,8 +5,9 @@ import { useNavigate } from "react-router";
 
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import { useCreatePageBack } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import {
   Button,
   TextField,
@@ -23,6 +24,7 @@ import { BatchOperationCreate } from "../types";
 export const BatchOperationCreatePage = () => {
   const { ikApi, linkPrefix } = useConfig();
   const navigate = useNavigate();
+  const handleBack = useCreatePageBack("batch_operations");
   const {
     control,
     handleSubmit,
@@ -63,13 +65,11 @@ export const BatchOperationCreatePage = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Batch Operation"
       bottomActions={
         <>
-          <Button onClick={() => navigate(`${linkPrefix}batch_operations`)}>
-            Cancel
-          </Button>
+          <Button onClick={handleBack}>Cancel</Button>
           <Button variant="contained" onClick={handleSubmit(onSubmit)}>
             Save
           </Button>
@@ -162,7 +162,7 @@ export const BatchOperationCreatePage = () => {
           )}
         </div>
       </PropertyCard>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

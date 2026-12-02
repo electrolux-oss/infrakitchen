@@ -1,22 +1,20 @@
 import { EntityTableColumn } from "../../common/components/entity_table/EntityTable";
 import { ENTITY_STATUS } from "../../utils/constants";
-import { providers } from "../constants";
-import { ConnectionType, IntegrationType } from "../types";
+import {
+  integrationTypeLabels,
+  integrationTypes,
+  pickableProviders,
+} from "../constants";
 
-const providerOptions = providers
-  .filter((provider) => provider.connectionType !== ConnectionType.SSH)
-  .sort((a, b) => a.name.localeCompare(b.name))
-  .map((provider) => ({
-    label: provider.name,
-    value: provider.slug,
-  }));
+const providerOptions = pickableProviders.map((provider) => ({
+  label: provider.name,
+  value: provider.slug,
+}));
 
-const typeOptions = [
-  { label: "Git", value: IntegrationType.GIT },
-  { label: "Cloud", value: IntegrationType.CLOUD },
-  { label: "Notification", value: IntegrationType.NOTIFICATION },
-  { label: "Container Registry", value: IntegrationType.CONTAINER_REGISTRY },
-];
+const typeOptions = integrationTypes.map((type) => ({
+  label: integrationTypeLabels[type],
+  value: type,
+}));
 
 export const integrationColumns: EntityTableColumn[] = [
   {

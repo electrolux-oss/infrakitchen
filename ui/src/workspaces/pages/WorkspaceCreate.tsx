@@ -12,8 +12,9 @@ import { LabelInput } from "../../common";
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import { useCreatePageBack } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import AzureDevopsProjects from "../../providers/azure_devops/Projects";
 import AzureDevopsRepos from "../../providers/azure_devops/Repos";
 import BitbucketOrganizations from "../../providers/bitbucket/Organizations";
@@ -50,7 +51,7 @@ const WorkspaceCreatePageInner = () => {
 
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
-  const handleBack = () => navigate(`${linkPrefix}workspaces`);
+  const handleBack = useCreatePageBack("workspaces");
 
   const handleSave = useCallback(
     async (data: WorkspaceCreate) => {
@@ -95,7 +96,7 @@ const WorkspaceCreatePageInner = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Workspace"
       bottomActions={
         <>
@@ -356,7 +357,7 @@ const WorkspaceCreatePageInner = () => {
           </PropertyCard>
         )}
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

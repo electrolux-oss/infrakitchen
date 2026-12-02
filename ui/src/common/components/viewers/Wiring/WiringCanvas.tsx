@@ -5,6 +5,7 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -17,6 +18,11 @@ import {
   HeroLinkIcon,
   HeroXMarkIcon,
 } from "../../../../icons";
+import {
+  isTopOverlay,
+  popOverlay,
+  pushOverlay,
+} from "../../../../ui/overlayStack";
 import { cn } from "../../../../utils/cn";
 import { randomUUID } from "../../../../utils/uuid";
 import { notify } from "../../../hooks/useNotification";
@@ -230,14 +236,23 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
     return () => cancelAnimationFrame(frame);
   }, [editor, fullscreen]);
 
+  // Fullscreen is the top overlay, so Escape leaves fullscreen only, without
+  // also closing a dialog the canvas is in (e.g. the global Create dialog).
+  const fullscreenOverlayId = useId();
   useEffect(() => {
     if (!fullscreen) return;
+    pushOverlay(fullscreenOverlayId);
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setFullscreen(false);
+      if (e.key === "Escape" && isTopOverlay(fullscreenOverlayId)) {
+        setFullscreen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [fullscreen]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      popOverlay(fullscreenOverlayId);
+    };
+  }, [fullscreen, fullscreenOverlayId]);
 
   const autoArrange = async () => {
     if (!editor) return;
@@ -355,6 +370,9 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
       e.preventDefault();
       void editor?.deleteSelection();
     } else if (e.key === "Escape" && !fullscreen) {
+      // Only clears the selection: a dialog around the canvas must not close
+      // and throw the work away.
+      e.stopPropagation();
       void editor?.clearSelection();
     }
   };

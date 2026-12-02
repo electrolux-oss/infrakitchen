@@ -6,8 +6,9 @@ import { useNavigate } from "react-router";
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import { getProviderValue } from "../../common/components/fields/CommonField";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import { useCreatePageBack } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { Autocomplete, Button, MenuItem, TextField } from "../../ui";
 import { WorkerConfigurationForm } from "../components/WorkerConfigurationForm";
 import {
@@ -30,6 +31,7 @@ interface WorkerTemplateForm {
 export const WorkerTemplateCreatePage = () => {
   const { ikApi, linkPrefix } = useConfig();
   const navigate = useNavigate();
+  const handleBack = useCreatePageBack("worker_templates");
 
   const {
     control,
@@ -134,13 +136,11 @@ export const WorkerTemplateCreatePage = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Worker Template"
       bottomActions={
         <>
-          <Button onClick={() => navigate(`${linkPrefix}worker_templates`)}>
-            Cancel
-          </Button>
+          <Button onClick={handleBack}>Cancel</Button>
           <Button
             onClick={handleSubmit(validate)}
             disabled={validating || saving || !configuration}
@@ -290,7 +290,7 @@ export const WorkerTemplateCreatePage = () => {
           </div>
         </PropertyCard>
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

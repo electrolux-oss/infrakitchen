@@ -10,8 +10,9 @@ import { useNavigate } from "react-router";
 
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import { useCreatePageBack } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { Button, TextField } from "../../ui";
 import { CREATE_USER_MUTATION } from "../graphql";
 import { UserCreate } from "../types";
@@ -27,7 +28,7 @@ const UserCreatePageInner = () => {
 
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
-  const handleBack = () => navigate(`${linkPrefix}users`);
+  const handleBack = useCreatePageBack("users");
 
   const handleSave = useCallback(
     async (data: UserCreate) => {
@@ -57,7 +58,7 @@ const UserCreatePageInner = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Service Account User"
       bottomActions={
         <>
@@ -134,7 +135,7 @@ const UserCreatePageInner = () => {
           </div>
         </PropertyCard>
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

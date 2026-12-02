@@ -11,8 +11,9 @@ import { useNavigate } from "react-router";
 
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import { useCreatePageBack } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import {
   Autocomplete,
   Switch,
@@ -46,7 +47,7 @@ const AuthProviderCreatePageInner = () => {
 
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
-  const handleBack = () => navigate(`${linkPrefix}auth_providers`);
+  const handleBack = useCreatePageBack("auth_providers");
 
   const selectedProvider = watch("authProvider");
 
@@ -86,7 +87,7 @@ const AuthProviderCreatePageInner = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Auth Provider"
       bottomActions={
         <>
@@ -212,7 +213,7 @@ const AuthProviderCreatePageInner = () => {
           </PropertyCard>
         )}
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

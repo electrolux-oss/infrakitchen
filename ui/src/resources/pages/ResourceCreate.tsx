@@ -14,11 +14,13 @@ import {
   FormProvider,
   useFieldArray,
 } from "react-hook-form";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import {
+  CreatePrefillState,
   GradientCircularProgress,
   LabelInput,
+  useCreateLocationState,
   useCreatePageBack,
   useCreatePrefill,
 } from "../../common";
@@ -29,8 +31,8 @@ import ArrayReferenceInput from "../../common/components/inputs/ArrayReferenceIn
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { MarkdownViewer } from "../../common/components/viewers/MarkdownViewer";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { HeroLockClosedIcon, HeroLockOpenIcon } from "../../icons";
 import { GqlTemplateShort } from "../../templates/graphql";
 import { ToolSelect } from "../../tools";
@@ -86,6 +88,12 @@ const toCloneDefaults = (source: GqlResource): Partial<ResourceCreate> => ({
   workerTemplateId: source.workerTemplate?.id ?? "",
 });
 
+/** Router state the page accepts, besides the shortcut prefill. */
+type ResourceCreateLocationState = CreatePrefillState & {
+  clone?: GqlResource;
+  template?: GqlTemplateShort;
+};
+
 const ResourceCreatePageInner = () => {
   const { ikApi, linkPrefix } = useConfig();
   const canSelectWorkerTemplate = useCanSelectWorkerTemplate();
@@ -116,8 +124,8 @@ const ResourceCreatePageInner = () => {
     Record<string, ValidationRule | null>
   >({});
   const navigate = useNavigate();
-  const location = useLocation();
-  const cloneSource = location.state?.clone as GqlResource | undefined;
+  const locationState = useCreateLocationState<ResourceCreateLocationState>();
+  const cloneSource = locationState?.clone;
   const prefill = useCreatePrefill();
 
   const [parentSelections, setParentSelections] = useState<
@@ -192,11 +200,11 @@ const ResourceCreatePageInner = () => {
   );
 
   useEffect(() => {
-    const templateId = location.state?.template_id as string | undefined;
+    const templateId = locationState?.template_id;
     if (templateId) {
       setValue("templateId", templateId);
     }
-  }, [location.state, setValue]);
+  }, [locationState, setValue]);
 
   const handleBack = useCreatePageBack("resources");
 
@@ -681,7 +689,7 @@ const ResourceCreatePageInner = () => {
   }, [ikApi, watchedTemplateId]);
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title={
         cloneSource ? `Clone Resource ${cloneSource.name}` : "Create Resource"
       }
@@ -1343,14 +1351,14 @@ const ResourceCreatePageInner = () => {
           )}
         </div>
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 
 const ResourceCreatePage = () => {
-  const location = useLocation();
-  const template = location.state?.template as GqlTemplateShort | undefined;
-  const cloneSource = location.state?.clone as GqlResource | undefined;
+  const locationState = useCreateLocationState<ResourceCreateLocationState>();
+  const template = locationState?.template;
+  const cloneSource = locationState?.clone;
   const prefill = useCreatePrefill();
 
   const methods = useForm<ResourceCreate>({

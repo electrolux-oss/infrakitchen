@@ -12,8 +12,8 @@ import { LabelInput, useCreatePageBack, useCreatePrefill } from "../../common";
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { IkEntity } from "../../types";
 import { Button, TextField, MenuItem } from "../../ui";
 import { CREATE_SOURCE_CODE_MUTATION } from "../graphql";
@@ -71,7 +71,7 @@ const SourceCodeCreatePageInner = () => {
   const handleBack = useCreatePageBack("source_codes");
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Import Code Repository"
       bottomActions={
         <>
@@ -229,7 +229,7 @@ const SourceCodeCreatePageInner = () => {
           </div>
         </PropertyCard>
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

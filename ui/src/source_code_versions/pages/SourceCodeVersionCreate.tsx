@@ -12,8 +12,8 @@ import { LabelInput, useCreatePageBack, useCreatePrefill } from "../../common";
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import VersionLifecycleStateChip from "../../common/VersionLifecycleStateChip";
 import { RefFolders } from "../../source_codes/types";
 import { IkEntity } from "../../types";
@@ -159,7 +159,7 @@ const SourceCodeVersionCreatePageInner = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Template Version"
       bottomActions={
         <>
@@ -396,7 +396,7 @@ const SourceCodeVersionCreatePageInner = () => {
           </div>
         </PropertyCard>
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

@@ -1,6 +1,7 @@
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 
 import { useConfig } from "../context/ConfigContext";
+import { useCreateDialog } from "../context/CreateDialogContext";
 
 /**
  * Navigation state the "Create" shortcuts on entity pages pass to a create
@@ -33,20 +34,48 @@ const PREFILL_KEYS: Record<keyof CreatePrefillState, true> = {
   template_id: true,
 };
 
-/** Prefill values passed to the current create page, if any. */
-export function useCreatePrefill(): CreatePrefillState {
+/**
+ * State passed to the current create page: the global Create dialog's state
+ * when the page is rendered in it, otherwise the router state. Create pages
+ * read this instead of `location.state` so the dialog never picks up the
+ * state of the page underneath it. `T` is the state the page accepts.
+ */
+export function useCreateLocationState<
+  T extends object = CreatePrefillState,
+>(): T | undefined {
   const location = useLocation();
-  return (location.state ?? {}) as CreatePrefillState;
+  const dialog = useCreateDialog();
+  return (dialog ? dialog.state : (location.state ?? undefined)) as
+    T | undefined;
 }
 
 /**
- * Cancel handler for a create page: returns to the page that opened it through
- * a shortcut, otherwise to the entity list at `listPath`.
+ * Route params of the current create page: the global Create dialog's when
+ * the page is rendered in it, since the router's belong to the page underneath.
+ */
+export function useCreateParams(): Readonly<
+  Record<string, string | undefined>
+> {
+  const params = useParams();
+  const dialog = useCreateDialog();
+  return dialog ? dialog.params : params;
+}
+
+/** Prefill values passed to the current create page, if any. */
+export function useCreatePrefill(): CreatePrefillState {
+  return useCreateLocationState<CreatePrefillState>() ?? {};
+}
+
+/**
+ * Cancel handler for a create page: closes the global Create dialog when the
+ * page is rendered in it, otherwise returns to the page that opened it through
+ * a shortcut, or to the entity list at `listPath`.
  */
 export function useCreatePageBack(listPath: string) {
   const location = useLocation();
   const navigate = useNavigate();
   const { linkPrefix } = useConfig();
+  const dialog = useCreateDialog();
 
   const state = location.state as Record<string, unknown> | null;
   const fromShortcut = Object.keys(PREFILL_KEYS).some(
@@ -55,6 +84,7 @@ export function useCreatePageBack(listPath: string) {
   // "default" is the first entry of the session, so there is nothing to go back to.
   const canGoBack = fromShortcut && location.key !== "default";
 
+  if (dialog) return dialog.close;
   return () =>
     canGoBack ? navigate(-1) : navigate(`${linkPrefix}${listPath}`);
 }
