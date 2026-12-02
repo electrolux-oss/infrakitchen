@@ -33,7 +33,7 @@ services:
       context: ./
       dockerfile: ./docs/examples/podman/Backend
     command: >
-      bash -c "/venvs/.venv/bin/watchmedo auto-restart -d ./ -p '*.py' --recursive -- /venvs/.venv/bin/python dev_server.py"
+      bash -c "/venvs/.venv/bin/watchmedo auto-restart -d ./ -p '*.py;**/*.py' --recursive -- /venvs/.venv/bin/python dev_server.py"
     # ports:
     #   - "8000:8000"
     networks:
