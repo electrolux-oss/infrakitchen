@@ -14,7 +14,7 @@ import pytest
 
 from core.personal_access_tokens import service as pat_service
 from core.personal_access_tokens.service import _audit_token_authentication, PersonalAccessTokenService
-from core.request_context import set_current_user_agent
+from core.request_context import set_current_client_ip, set_current_user_agent
 
 
 # A well-formed raw token ("ik_<32hex>_<secret>") so the id lookup parses; the
@@ -264,6 +264,51 @@ async def test_audit_metadata_includes_request_user_agent():
             "token_prefix": "ik_abc12345",
             "token_name": "agent",
             "user_agent": "curl/8.4.0",
+        },
+    )
+
+
+async def test_audit_metadata_includes_request_source_ip():
+    """The captured client IP lands in the audit metadata as source_ip."""
+    handler = SimpleNamespace(create_log=AsyncMock())
+    fake_session = SimpleNamespace(commit=AsyncMock())
+
+    class _FakeSessionCtx:
+        async def __aenter__(self):
+            return fake_session
+
+        async def __aexit__(self, *args):
+            return False
+
+    with (
+        patch(
+            "core.personal_access_tokens.service.get_async_session",
+            return_value=_FakeSessionCtx(),
+        ),
+        patch(
+            "core.personal_access_tokens.service.AuditLogHandler",
+            return_value=handler,
+        ),
+    ):
+        set_current_client_ip("203.0.113.7")
+        try:
+            await _audit_token_authentication(
+                "tid",
+                "uid",
+                token_prefix="ik_abc12345",
+                token_name="agent",
+            )
+        finally:
+            set_current_client_ip(None)
+
+    handler.create_log.assert_awaited_once_with(
+        "tid",
+        "uid",
+        "login",
+        action_metadata={
+            "token_prefix": "ik_abc12345",
+            "token_name": "agent",
+            "source_ip": "203.0.113.7",
         },
     )
 

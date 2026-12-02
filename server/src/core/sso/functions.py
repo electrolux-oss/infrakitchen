@@ -22,7 +22,7 @@ from core.personal_access_tokens.scopes import (
     set_current_token_identity,
     set_current_token_scopes,
 )
-from core.request_context import set_current_user_agent
+from core.request_context import client_ip, set_current_client_ip, set_current_user_agent
 from core.permissions.dependencies import get_permission_service
 from core.sso.dependencies import get_sso_service
 from core.sso.service import SSOService
@@ -345,11 +345,24 @@ async def get_logged_user(
         raise HTTPException(status_code=401, detail="Invalid authentication credentials")
 
     set_current_user_agent(request.headers.get("user-agent"))
+    set_current_client_ip(client_ip(request))
     user = await get_user_from_token(service, token.credentials)
     request.state.user = user
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid authentication credentials")
     return user
+
+
+def login_audit_metadata(request: Request) -> dict[str, str] | None:
+    """Audit metadata for an SSO login: the client's source IP and User-Agent, when known."""
+    metadata: dict[str, str] = {}
+    source_ip = client_ip(request)
+    if source_ip is not None:
+        metadata["source_ip"] = source_ip
+    user_agent = request.headers.get("user-agent")
+    if user_agent:
+        metadata["user_agent"] = user_agent
+    return metadata or None
 
 
 def create_user_token(user: UserDTO, expiration: datetime) -> str:

@@ -8,7 +8,7 @@ from core.errors import AccessUnauthorized, EntityExistsError
 from core.sso.service import SSOService
 from core.users.schema import UserCreateWithProvider
 
-from .functions import create_user_token
+from .functions import create_user_token, login_audit_metadata
 from .dependencies import get_sso_service
 
 from core.config import Settings
@@ -59,7 +59,9 @@ async def guest_login(scope: Literal["default", "super", "infra"], service: SSOS
 
 
 @router.get("/guest/callback/{scope}")
-async def guest_callback(scope: Literal["default", "super", "infra"], service: SSOService = Depends(get_sso_service)):
+async def guest_callback(
+    scope: Literal["default", "super", "infra"], request: Request, service: SSOService = Depends(get_sso_service)
+):
     guest_provider = await service.auth_provider_service.get_all(filter={"auth_provider": "guest"})
     if len(guest_provider) == 0 or not guest_provider[0].enabled:
         raise AccessUnauthorized("Guest login is disabled")
@@ -104,6 +106,7 @@ async def guest_callback(scope: Literal["default", "super", "infra"], service: S
         entity_id=user.id,
         requester_id=user.id,
         action="login",
+        action_metadata=login_audit_metadata(request),
     )
     if reload_permission:
         await service.casbin_enforcer.send_reload_event()
