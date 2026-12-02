@@ -4,6 +4,7 @@ import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButt
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useRegisterCreatePrefill } from "../../common/context/CreateDialogContext";
 import {
   EntityProvider,
   useEntityProvider,
@@ -13,6 +14,11 @@ import { PROJECT_DETAIL_FIELDS } from "../graphql";
 
 const CreateResourceButton = () => {
   const { entity } = useEntityProvider();
+
+  // A service belongs to a project, so the global Create dialog presets it too.
+  useRegisterCreatePrefill(
+    entity?.id ? { "services/create": { project_id: entity.id } } : {},
+  );
 
   if (!entity?.id) return null;
 

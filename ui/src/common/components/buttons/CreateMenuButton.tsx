@@ -11,6 +11,7 @@ import {
   MenuItem,
 } from "../../../ui";
 import { useConfig } from "../../context/ConfigContext";
+import { useRegisterCreatePrefill } from "../../context/CreateDialogContext";
 import { usePermissionProvider } from "../../context/PermissionContext";
 import { CreatePrefillState } from "../../hooks/useCreatePrefill";
 
@@ -31,7 +32,8 @@ export interface CreateMenuOption {
 /**
  * Header shortcut for creating entities from the current page. Only options
  * the user can write are kept: one becomes a "Create <label>" button, several
- * are grouped under a "Create" dropdown.
+ * are grouped under a "Create" dropdown. While mounted, the options' prefill
+ * is also offered to the header's global Create dialog.
  */
 export const CreateMenuButton = ({
   options,
@@ -42,6 +44,13 @@ export const CreateMenuButton = ({
   const { checkActionPermission } = usePermissionProvider();
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+
+  // The header's global Create dialog prefills these create pages the same way.
+  useRegisterCreatePrefill(
+    Object.fromEntries(
+      options.map((option) => [option.path, option.state ?? {}]),
+    ),
+  );
 
   const allowed = options.filter((option) =>
     checkActionPermission(option.permission, "write"),

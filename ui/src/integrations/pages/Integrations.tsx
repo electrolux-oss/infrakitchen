@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useNavigate } from "react-router";
 
@@ -31,13 +31,23 @@ import {
 } from "../../ui";
 import { cn } from "../../utils/cn";
 import { integrationColumns } from "../components/integrationFilterConfig";
-import { providers } from "../constants";
-import { GqlIntegration, INTEGRATIONS_QUERY } from "../graphql";
 import {
-  ConnectionType,
-  IntegrationType,
-  integrationTypeChipColor,
-} from "../types";
+  integrationTypeLabels,
+  integrationTypes,
+  pickableProviders,
+  providers,
+} from "../constants";
+import { GqlIntegration, INTEGRATIONS_QUERY } from "../graphql";
+import { IntegrationType, integrationTypeChipColor } from "../types";
+
+// Provider menus behind the "Connect <type>" buttons.
+const providerGroups: ProviderGroup[] = integrationTypes.map((type) => ({
+  label: integrationTypeLabels[type],
+  value: type,
+  children: pickableProviders
+    .filter((p) => p.type === type)
+    .map((p) => ({ label: p.name, value: p.slug })),
+}));
 
 const IntegrationsPage = () => {
   const { ikApi, linkPrefix } = useConfig();
@@ -79,48 +89,6 @@ const IntegrationsPage = () => {
       setFilterValues(newFilterValues);
     },
     [],
-  );
-
-  const allProviders = useMemo(
-    () =>
-      providers
-        .filter((p) => p.connectionType !== ConnectionType.SSH)
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [],
-  );
-
-  const providerGroups = useMemo<ProviderGroup[]>(
-    () => [
-      {
-        label: "Git",
-        value: IntegrationType.GIT,
-        children: allProviders
-          .filter((p) => p.type === IntegrationType.GIT)
-          .map((p) => ({ label: p.name, value: p.slug })),
-      },
-      {
-        label: "Cloud",
-        value: IntegrationType.CLOUD,
-        children: allProviders
-          .filter((p) => p.type === IntegrationType.CLOUD)
-          .map((p) => ({ label: p.name, value: p.slug })),
-      },
-      {
-        label: "Notification",
-        value: IntegrationType.NOTIFICATION,
-        children: allProviders
-          .filter((p) => p.type === IntegrationType.NOTIFICATION)
-          .map((p) => ({ label: p.name, value: p.slug })),
-      },
-      {
-        label: "Container Registry",
-        value: IntegrationType.CONTAINER_REGISTRY,
-        children: allProviders
-          .filter((p) => p.type === IntegrationType.CONTAINER_REGISTRY)
-          .map((p) => ({ label: p.name, value: p.slug })),
-      },
-    ],
-    [allProviders],
   );
 
   const integrationEntityFields = (integration: GqlIntegration) => (
@@ -194,7 +162,9 @@ const IntegrationsPage = () => {
         {providerGroups
           .find((c) => String(c.value) === activeCategory)
           ?.children?.map((child) => {
-            const provider = allProviders.find((p) => p.slug === child.value);
+            const provider = pickableProviders.find(
+              (p) => p.slug === child.value,
+            );
             return (
               <MenuItem
                 key={String(child.value)}
@@ -289,7 +259,7 @@ const IntegrationsPage = () => {
                 </p>
                 <div className="flex flex-wrap justify-center gap-4">
                   {" "}
-                  {allProviders.map((p) => (
+                  {pickableProviders.map((p) => (
                     <Button
                       key={p.slug}
                       startIcon={<p.icon width="20" height="20" />}

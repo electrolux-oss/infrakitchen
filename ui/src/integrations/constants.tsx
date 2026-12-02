@@ -494,3 +494,24 @@ export const providers: Provider[] = [
     tokenLink: "",
   },
 ];
+
+/**
+ * Providers to pick from, sorted by name: one entry per provider, since the
+ * SSH variants are a tab of the provider's setup form.
+ */
+export const pickableProviders: Provider[] = providers
+  .filter((provider) => provider.connectionType !== ConnectionType.SSH)
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+/** Display name of each integration type, in the order types are listed. */
+export const integrationTypeLabels: Record<IntegrationType, string> = {
+  [IntegrationType.GIT]: "Git",
+  [IntegrationType.CLOUD]: "Cloud",
+  [IntegrationType.NOTIFICATION]: "Notification",
+  [IntegrationType.CONTAINER_REGISTRY]: "Container Registry",
+};
+
+/** Integration types in listing order. */
+export const integrationTypes = Object.keys(
+  integrationTypeLabels,
+) as IntegrationType[];

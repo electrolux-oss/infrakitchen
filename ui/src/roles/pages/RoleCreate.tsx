@@ -11,8 +11,9 @@ import { useNavigate } from "react-router";
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import ReferenceSearchInput from "../../common/components/inputs/ReferenceSearchInput";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import { useCreatePageBack } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { CREATE_ROLE_MUTATION } from "../../permissions/graphql/mutations";
 import { IkEntity } from "../../types";
 import { Button, TextField } from "../../ui";
@@ -27,7 +28,7 @@ const RoleCreatePageInner = () => {
   } = useFormContext<RoleCreate>();
 
   const navigate = useNavigate();
-  const handleBack = () => navigate(`${linkPrefix}roles`);
+  const handleBack = useCreatePageBack("roles");
 
   const [buffer, setBuffer] = useState<Record<string, IkEntity | IkEntity[]>>(
     {},
@@ -57,7 +58,7 @@ const RoleCreatePageInner = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Role"
       bottomActions={
         <>
@@ -109,7 +110,7 @@ const RoleCreatePageInner = () => {
           </div>
         </PropertyCard>
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

@@ -7,8 +7,13 @@ import { LabelInput, MultiSelectEditor } from "../../common";
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { useConfig } from "../../common/context/ConfigContext";
+import { useCreateDialog } from "../../common/context/CreateDialogContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import {
+  useCreatePageBack,
+  useCreatePrefill,
+} from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { IkEntity } from "../../types";
 import { Button, TextField } from "../../ui";
 import { GqlUserShort, USERS_SHORT_QUERY } from "../../users/graphql";
@@ -23,9 +28,14 @@ const getUserLabel = (user: UserOption) => user.displayName || user.identifier;
 export const ServiceCreatePage = () => {
   const { ikApi, linkPrefix } = useConfig();
   const navigate = useNavigate();
+  const handleBack = useCreatePageBack("services");
   const [searchParams] = useSearchParams();
+  const dialog = useCreateDialog();
 
-  const presetProjectId = searchParams.get("project_id");
+  const prefill = useCreatePrefill();
+
+  const presetProjectId =
+    prefill.project_id ?? (dialog ? null : searchParams.get("project_id"));
 
   const {
     control,
@@ -108,13 +118,11 @@ export const ServiceCreatePage = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Service"
       bottomActions={
         <>
-          <Button onClick={() => navigate(`${linkPrefix}services`)}>
-            Cancel
-          </Button>
+          <Button onClick={handleBack}>Cancel</Button>
           <Button variant="contained" onClick={handleSubmit(onSubmit)}>
             Save
           </Button>
@@ -267,7 +275,7 @@ export const ServiceCreatePage = () => {
           </div>
         </PropertyCard>
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

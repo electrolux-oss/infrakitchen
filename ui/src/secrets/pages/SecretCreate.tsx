@@ -13,8 +13,9 @@ import { LabelInput } from "../../common";
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import { useCreatePageBack } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { IkEntity } from "../../types";
 import { Button, TextField, MenuItem } from "../../ui";
 import { renderFieldsForProvider } from "../components/SecretProviderForms";
@@ -49,7 +50,7 @@ const SecretCreatePageInner = () => {
   const selectedProvider = watch("secretProvider");
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
-  const handleBack = () => navigate(`${linkPrefix}secrets`);
+  const handleBack = useCreatePageBack("secrets");
 
   const handleValidation = useCallback(
     async (data: SecretCreate) => {
@@ -130,7 +131,7 @@ const SecretCreatePageInner = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Secret"
       bottomActions={
         <>
@@ -291,7 +292,7 @@ const SecretCreatePageInner = () => {
           </PropertyCard>
         )}
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

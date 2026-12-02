@@ -5,7 +5,7 @@ import { RouteObject } from "react-router";
 import { useConfig, usePermissionProvider } from "./common";
 import { NotFoundPage } from "./dashboard/pages/NotFound";
 
-type LazyRouteDefinition = RouteObject & {
+export type LazyRouteDefinition = RouteObject & {
   requiredPermission?: string;
   permissionAction?: string;
   /** Key in `globalConfig`; the route only exists while that flag is enabled. */
@@ -570,6 +570,31 @@ const allRoutes: LazyRouteDefinition[] = [
   },
 ];
 
+/**
+ * Route of a create page by its path without the leading slash (e.g.
+ * "resources/create"), so the global Create dialog renders the same lazy page
+ * component under the same permission and feature flag.
+ */
+export const getCreateRoute = (path: string): LazyRouteDefinition | undefined =>
+  allRoutes.find((route) => route.path === `/${path}`);
+
+/**
+ * Whether the user may open `route`: its feature flag is on and they hold its
+ * permission. A route without a permission is never accessible.
+ */
+export const isRouteAccessible = (
+  route: LazyRouteDefinition,
+  checkActionPermission: (resource: string, action: string) => boolean,
+  globalConfig: Record<string, any> | undefined,
+): boolean => {
+  if (route.featureFlag && !globalConfig?.[route.featureFlag]) return false;
+  if (!route.requiredPermission || !route.permissionAction) return false;
+  return checkActionPermission(
+    route.requiredPermission,
+    route.permissionAction,
+  );
+};
+
 const DashboardPageLazy = lz(
   () => import("./dashboard/pages/Dashboard"),
   "DashboardPage",
@@ -582,51 +607,13 @@ const NotificationsPageLazy = lz(
 );
 
 export const useFilteredProtectedRoutes = (): RouteObject[] => {
-  const { permissions } = usePermissionProvider();
+  const { checkActionPermission } = usePermissionProvider();
   const { globalConfig } = useConfig();
 
   return React.useMemo(() => {
-    const checkActionPermission = (
-      resource: string,
-      action: string,
-    ): boolean => {
-      if (permissions["*"] === "admin") {
-        return true;
-      }
-
-      const userPermission = permissions[resource];
-
-      if (!userPermission) {
-        return false;
-      }
-
-      if (action === "read") {
-        return true;
-      }
-
-      if (action === "write") {
-        return userPermission === "write" || userPermission === "admin";
-      }
-
-      if (action === "admin") {
-        return userPermission === "admin";
-      }
-
-      return false;
-    };
-
-    const accessibleRoutes = allRoutes.filter((route) => {
-      if (route.featureFlag && !globalConfig?.[route.featureFlag]) {
-        return false;
-      }
-      if (route.requiredPermission && route.permissionAction) {
-        return checkActionPermission(
-          route.requiredPermission,
-          route.permissionAction,
-        );
-      }
-      return false;
-    });
+    const accessibleRoutes = allRoutes.filter((route) =>
+      isRouteAccessible(route, checkActionPermission, globalConfig),
+    );
 
     return [
       ...accessibleRoutes,
@@ -635,5 +622,5 @@ export const useFilteredProtectedRoutes = (): RouteObject[] => {
       { path: "*", Component: NotFoundPage },
     ];
     // `loading` is included so consumers re-run once permissions resolve.
-  }, [permissions, globalConfig]);
+  }, [checkActionPermission, globalConfig]);
 };

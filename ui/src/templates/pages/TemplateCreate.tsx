@@ -8,8 +8,9 @@ import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import ArrayReferenceInput from "../../common/components/inputs/ArrayReferenceInput";
 import { MarkdownEditor } from "../../common/components/inputs/MarkdownEditor";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import { useCreatePageBack } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { IkEntity } from "../../types";
 import { FormControlLabel, Button, Switch, TextField } from "../../ui";
 import {
@@ -22,6 +23,7 @@ import { TemplateCreateRequest } from "../types";
 export const TemplateCreatePage = () => {
   const { ikApi, linkPrefix } = useConfig();
   const navigate = useNavigate();
+  const handleBack = useCreatePageBack("templates");
   const {
     control,
     handleSubmit,
@@ -76,13 +78,11 @@ export const TemplateCreatePage = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Template"
       bottomActions={
         <>
-          <Button onClick={() => navigate(`${linkPrefix}templates`)}>
-            Cancel
-          </Button>
+          <Button onClick={handleBack}>Cancel</Button>
           <Button variant="contained" onClick={handleSubmit(onSubmit)}>
             Save
           </Button>
@@ -262,7 +262,7 @@ export const TemplateCreatePage = () => {
           />
         </div>
       </PropertyCard>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

@@ -6,15 +6,20 @@ import {
   useFormContext,
   FormProvider,
 } from "react-hook-form";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
-import { LabelInput, useCreatePageBack, useCreatePrefill } from "../../common";
+import {
+  LabelInput,
+  useCreateLocationState,
+  useCreatePageBack,
+  useCreatePrefill,
+} from "../../common";
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import ArrayReferenceInput from "../../common/components/inputs/ArrayReferenceInput";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { RefFolders } from "../../source_codes/types";
 import { ToolSelect } from "../../tools";
 import { IkEntity } from "../../types";
@@ -43,6 +48,11 @@ const toCloneDefaults = (source: GqlExecutor): Partial<ExecutorCreate> => ({
   workerTemplateId: source.workerTemplate?.id ?? "",
 });
 
+/** Router state the page accepts, besides the shortcut prefill. */
+interface ExecutorCreateLocationState {
+  clone?: GqlExecutor;
+}
+
 const ExecutorCreatePageInner = () => {
   const { ikApi, linkPrefix } = useConfig();
   const canSelectWorkerTemplate = useCanSelectWorkerTemplate();
@@ -70,8 +80,8 @@ const ExecutorCreatePageInner = () => {
   const [gitFolders, setGitFolders] = useState<string[]>([]);
 
   const navigate = useNavigate();
-  const location = useLocation();
-  const cloneSource = location.state?.clone as GqlExecutor | undefined;
+  const cloneSource =
+    useCreateLocationState<ExecutorCreateLocationState>()?.clone;
 
   const handleBack = useCreatePageBack("executors");
 
@@ -226,7 +236,7 @@ const ExecutorCreatePageInner = () => {
   }, [watchedName, setValue]);
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title={
         cloneSource ? `Clone Executor ${cloneSource.name}` : "Create Executor"
       }
@@ -570,13 +580,13 @@ const ExecutorCreatePageInner = () => {
           </div>
         </PropertyCard>
       </div>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 
 const ExecutorCreatePage = () => {
-  const location = useLocation();
-  const cloneSource = location.state?.clone as GqlExecutor | undefined;
+  const cloneSource =
+    useCreateLocationState<ExecutorCreateLocationState>()?.clone;
   const prefill = useCreatePrefill();
 
   const methods = useForm<ExecutorCreate>({

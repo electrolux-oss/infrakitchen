@@ -3,6 +3,7 @@ import * as React from "react";
 import { Outlet } from "react-router";
 
 import { getAnnouncementColor } from "../../../common/announcementColors";
+import { CreatePrefillRegistryProvider } from "../../../common/context/CreateDialogContext";
 
 import DashboardHeader from "./DashboardHeader";
 import DashboardSidebar from "./DashboardSidebar";
@@ -124,35 +125,38 @@ export default function DashboardLayout() {
           {announcement}
         </Alert>
       ) : null}
-      <div className="relative flex min-h-0 w-full flex-1 flex-col">
-        <DashboardHeader
-          logo={<InfrakitchenLogo />}
-          title="InfraKitchen"
-          subtitle={instanceName}
-          menuOpen={isNavigationExpanded}
-          onToggleMenu={handleToggleHeaderMenu}
-        />
-        <div className="h-12 shrink-0 print:hidden" />
-        <div className="flex min-h-0 w-full flex-1">
-          <DashboardSidebar
-            expanded={isNavigationExpanded}
-            setExpanded={setIsNavigationExpanded}
+      {/* The header's Create dialog prefills from the page below it. */}
+      <CreatePrefillRegistryProvider>
+        <div className="relative flex min-h-0 w-full flex-1 flex-col">
+          <DashboardHeader
+            logo={<InfrakitchenLogo />}
+            title="InfraKitchen"
+            subtitle={instanceName}
+            menuOpen={isNavigationExpanded}
+            onToggleMenu={handleToggleHeaderMenu}
           />
-          <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
-            <main className="flex min-h-0 flex-1 flex-col overflow-auto">
-              <React.Suspense
-                fallback={
-                  <div className="flex flex-1 items-center justify-center">
-                    <GradientCircularProgress />
-                  </div>
-                }
-              >
-                <Outlet />
-              </React.Suspense>
-            </main>
+          <div className="h-12 shrink-0 print:hidden" />
+          <div className="flex min-h-0 w-full flex-1">
+            <DashboardSidebar
+              expanded={isNavigationExpanded}
+              setExpanded={setIsNavigationExpanded}
+            />
+            <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+              <main className="flex min-h-0 flex-1 flex-col overflow-auto">
+                <React.Suspense
+                  fallback={
+                    <div className="flex flex-1 items-center justify-center">
+                      <GradientCircularProgress />
+                    </div>
+                  }
+                >
+                  <Outlet />
+                </React.Suspense>
+              </main>
+            </div>
           </div>
         </div>
-      </div>
+      </CreatePrefillRegistryProvider>
     </div>
   );
 }

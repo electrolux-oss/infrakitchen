@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { Control, useForm } from "react-hook-form";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import { WiringRule } from "../../common/components/viewers/Wiring/types";
 import { useConfig } from "../../common/context/ConfigContext";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import {
+  useCreateLocationState,
+  useCreatePageBack,
+} from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import { Button } from "../../ui";
 import { BlueprintFormFields } from "../components/BlueprintFormFields";
 import { CREATE_BLUEPRINT_MUTATION, GqlBlueprint } from "../graphql";
@@ -22,7 +26,8 @@ export interface BlueprintCreatePrefill {
 export const BlueprintCreatePage = () => {
   const { ikApi, linkPrefix } = useConfig();
   const navigate = useNavigate();
-  const location = useLocation();
+  const handleBack = useCreatePageBack("blueprints");
+  const locationState = useCreateLocationState<BlueprintCreatePrefill>();
 
   const {
     control,
@@ -55,11 +60,11 @@ export const BlueprintCreatePage = () => {
   useEffect(() => {
     if (prefilled.current) return;
     prefilled.current = true;
-    const prefill = location.state as BlueprintCreatePrefill | null;
+    const prefill = locationState;
     if (prefill?.name) setValue("name", prefill.name);
     if (prefill?.templateIds?.length)
       void prefillTemplates(prefill.templateIds);
-  }, [location.state, prefillTemplates, setValue]);
+  }, [locationState, prefillTemplates, setValue]);
 
   const onSubmit = useCallback(
     (data: BlueprintCreateRequest) => {
@@ -105,15 +110,13 @@ export const BlueprintCreatePage = () => {
   );
 
   return (
-    <PageContainer
+    <CreatePageContainer
       title="Create Blueprint"
       description="Fill in the details, drag templates from the library onto the canvas, then wire outputs to inputs."
       fill
       bottomActions={
         <>
-          <Button onClick={() => navigate(`${linkPrefix}blueprints`)}>
-            Cancel
-          </Button>
+          <Button onClick={handleBack}>Cancel</Button>
           <Button variant="contained" onClick={handleSubmit(onSubmit)}>
             Save
           </Button>
@@ -141,7 +144,7 @@ export const BlueprintCreatePage = () => {
           setValue("wiring", newWiring)
         }
       />
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 

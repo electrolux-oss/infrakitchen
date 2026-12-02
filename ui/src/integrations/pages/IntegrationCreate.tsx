@@ -1,17 +1,20 @@
 import { useCallback, useState, useMemo } from "react";
 
 import { Control, useForm, Controller } from "react-hook-form";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate } from "react-router";
 
 import { useConfig, StyledTab, LabelInput } from "../../common";
+import CreatePageContainer from "../../common/CreatePageContainer";
+import {
+  useCreatePageBack,
+  useCreateParams,
+} from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import PageContainer from "../../common/PageContainer";
 import {
   Button,
   TextField,
   Card,
   CardContent,
-  CardActions,
   CardHeader,
   Tabs,
   Link,
@@ -32,8 +35,10 @@ import {
 } from "../types";
 
 const IntegrationCreatePage = () => {
-  const { provider } = useParams();
+  // In the global Create dialog the provider is picked there, not in the URL.
+  const { provider } = useCreateParams();
   const navigate = useNavigate();
+  const handleBack = useCreatePageBack("integrations");
   const { linkPrefix, ikApi } = useConfig();
 
   const providerVariants = useMemo(
@@ -159,22 +164,35 @@ const IntegrationCreatePage = () => {
 
   if (!providerObject) {
     return (
-      <PageContainer title="Integration Not Found">
+      <CreatePageContainer title="Integration Not Found">
         <h5 className="m-0 text-h5">
           The specified integration provider was not found.
         </h5>
-        <Button
-          className="mt-4"
-          onClick={() => navigate(`${linkPrefix}integrations`)}
-        >
+        <Button className="mt-4" onClick={handleBack}>
           Go Back
         </Button>
-      </PageContainer>
+      </CreatePageContainer>
     );
   }
 
   return (
-    <PageContainer title={`Set up ${providerObject?.name} Integration`}>
+    <CreatePageContainer
+      title={`Set up ${providerObject?.name} Integration`}
+      bottomActions={
+        <>
+          <Button onClick={handleValidation}>Test Connection</Button>
+          <Button onClick={handleBack}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={handleSubmit(handleSave, () =>
+              notifyError(new Error("Fix validation errors before saving.")),
+            )}
+          >
+            Save
+          </Button>
+        </>
+      }
+    >
       {hasMultipleAuthMethods && (
         <div className="mb-6 w-full min-w-80">
           <Tabs
@@ -196,7 +214,7 @@ const IntegrationCreatePage = () => {
           </Tabs>
         </div>
       )}
-      <Card className="mb-8 w-full min-w-80">
+      <Card className="w-full min-w-80">
         <CardHeader
           title={
             <div className="flex items-center">
@@ -304,19 +322,8 @@ const IntegrationCreatePage = () => {
             true,
           )}
         </CardContent>
-        <CardActions className="mt-4 mb-2 flex justify-center gap-4">
-          <Button onClick={handleValidation}>Test Connection</Button>
-          <Button
-            variant="contained"
-            onClick={handleSubmit(handleSave, () =>
-              notifyError(new Error("Fix validation errors before saving.")),
-            )}
-          >
-            Save
-          </Button>
-        </CardActions>
       </Card>
-    </PageContainer>
+    </CreatePageContainer>
   );
 };
 
