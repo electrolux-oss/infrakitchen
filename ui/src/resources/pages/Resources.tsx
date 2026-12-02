@@ -47,6 +47,7 @@ export const ResourcesPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Resources"
         entityName="resource"
         columns={resourceColumns}

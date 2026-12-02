@@ -146,6 +146,7 @@ export const WorkerTemplatesPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         ref={tableRef}
         title="Worker Templates"
         entityName="workerTemplate"

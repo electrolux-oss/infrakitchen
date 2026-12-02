@@ -33,6 +33,7 @@ export const ExecutorsPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Executors"
         entityName="executor"
         columns={executorColumns}

@@ -13,17 +13,6 @@ export const TEMPLATE_GRAPHQL_FIELDS = {
     "cloudResourceTypes",
     "entityName",
   ] as const,
-  list: [
-    "id",
-    "name",
-    "description",
-    "labels",
-    "status",
-    "abstract",
-    "createdAt",
-    "updatedAt",
-    "entityName",
-  ] as const,
   detail: [
     "id",
     "name",
@@ -60,10 +49,6 @@ export type TemplateGraphqlRelationField =
 
 export const TEMPLATE_SHORT_FIELDS = `
   ${buildSelection(TEMPLATE_GRAPHQL_FIELDS.short)}
-`;
-
-export const TEMPLATE_LIST_FIELDS = `
-  ${buildSelection(TEMPLATE_GRAPHQL_FIELDS.list)}
 `;
 
 /** Maps snake_case table column fields to their GraphQL selection strings. */

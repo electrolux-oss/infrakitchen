@@ -44,6 +44,7 @@ export const StoragesPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Storages"
         entityName="storage"
         columns={storageColumns}

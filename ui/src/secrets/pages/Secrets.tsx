@@ -37,6 +37,7 @@ export const SecretsPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Secrets"
         entityName="secret"
         columns={secretColumns}

@@ -232,6 +232,7 @@ export const ToolsPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         ref={tableRef}
         title="Tools"
         entityName="tool"

@@ -1,6 +1,6 @@
-import { useParams, useNavigate } from "react-router";
+import { useParams } from "react-router";
 
-import { useConfig } from "../../common";
+import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButton";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
@@ -9,10 +9,8 @@ import {
   EntityProvider,
   useEntityProvider,
 } from "../../common/context/EntityContext";
-import { HeroPlusCircleIcon } from "../../icons";
-import { Button, Tooltip } from "../../ui";
-import { ENTITY_STATUS } from "../../utils/constants";
 import { TemplateContent } from "../components/TemplateContent";
+import { templateCreateOptions } from "../createOptions";
 import { TEMPLATE_DETAIL_FIELDS } from "../graphql";
 
 export const TemplatePage = () => {
@@ -30,22 +28,7 @@ export const TemplatePage = () => {
 };
 
 const TemplatePageContent = () => {
-  const { linkPrefix } = useConfig();
-  const navigate = useNavigate();
   const { entity } = useEntityProvider();
-
-  // The API serializes status with its display casing (e.g. "DISABLED"); the
-  // constants are lowercase, so normalize before comparing.
-  const isDisabled =
-    String(entity?.status ?? "").toLocaleLowerCase() === ENTITY_STATUS.DISABLED;
-
-  const handleUseTemplate = () => {
-    if (entity?.id) {
-      navigate(`${linkPrefix}resources/create`, {
-        state: { template_id: entity.id },
-      });
-    }
-  };
 
   return (
     <EntityContainer
@@ -60,15 +43,8 @@ const TemplatePageContent = () => {
       }
       actions={
         <>
-          {!isDisabled && (
-            <Tooltip title="Create a new resource from this template">
-              <Button
-                onClick={handleUseTemplate}
-                startIcon={<HeroPlusCircleIcon />}
-              >
-                Create Resource
-              </Button>
-            </Tooltip>
+          {entity && (
+            <CreateMenuButton options={templateCreateOptions(entity)} />
           )}
           <EntityRefreshButton />
         </>

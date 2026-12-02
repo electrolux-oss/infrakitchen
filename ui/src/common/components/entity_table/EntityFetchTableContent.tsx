@@ -24,6 +24,7 @@ import { FilterPanel } from "../filter_panel/FilterPanel";
 
 import { EntityFetchTableRef } from "./EntityFetchTable.types";
 import { EntityTable, EntityTableColumn } from "./EntityTable";
+import { EntityListView, ViewToggle } from "./ViewToggle";
 
 interface EntityFetchTableContentProps {
   title: string;
@@ -40,6 +41,9 @@ interface EntityFetchTableContentProps {
   quickFilters?: ReactNode;
   onRowClick?: (row: any, event?: MouseEvent) => void;
   onDataChange?: (data: any[]) => void;
+  view: EntityListView;
+  /** Shows the Grid/Table toggle when set. */
+  onViewChange?: (view: EntityListView) => void;
   buildApiFiltersRef: MutableRefObject<
     ((filterValues: Record<string, any>) => Record<string, any>) | undefined
   >;
@@ -83,6 +87,8 @@ export const EntityFetchTableContent = forwardRef<
     toolbarActions,
     onRowClick,
     onDataChange,
+    view,
+    onViewChange,
     buildApiFiltersRef,
     defaultFilterRef,
     columnsRef,
@@ -109,6 +115,9 @@ export const EntityFetchTableContent = forwardRef<
     useFilterContext();
 
   const appliedInitialFiltersRef = useRef<string | null>(null);
+  // Id of the newest request; responses of older ones are dropped so a slow
+  // earlier fetch can't overwrite the rows of a later filter, sort or page.
+  const latestRequestRef = useRef(0);
   const onDataChangeRef = useRef(onDataChange);
   onDataChangeRef.current = onDataChange;
 
@@ -164,6 +173,8 @@ export const EntityFetchTableContent = forwardRef<
         order: (sort.sort ?? "desc").toUpperCase() as "ASC" | "DESC",
       };
 
+      const requestId = ++latestRequestRef.current;
+      const isLatest = () => requestId === latestRequestRef.current;
       setLoading(true);
 
       try {
@@ -196,6 +207,7 @@ export const EntityFetchTableContent = forwardRef<
             },
           )
           .then((response: any) => {
+            if (!isLatest()) return;
             const listData = response?.[`${entityName}s`] || [];
             const nextTotalRows = response?.[`${entityName}sCount`] || 0;
             const transformedData = transformFn
@@ -209,7 +221,7 @@ export const EntityFetchTableContent = forwardRef<
       } catch (e) {
         notifyError(e);
       } finally {
-        setLoading(false);
+        if (isLatest()) setLoading(false);
       }
     };
   }, [
@@ -241,14 +253,45 @@ export const EntityFetchTableContent = forwardRef<
     [fetchFilteredData],
   );
 
+  // A filter change must start from the first page: a later page of the old
+  // result set is usually empty for the new filters.
+  const filterKey = JSON.stringify(filterValues);
+  const lastFilterKeyRef = useRef(filterKey);
+  const handlePaginationModelChangeRef = useRef(handlePaginationModelChange);
+  handlePaginationModelChangeRef.current = handlePaginationModelChange;
+
   useEffect(() => {
+    const filtersChanged = lastFilterKeyRef.current !== filterKey;
+    lastFilterKeyRef.current = filterKey;
+    if (filtersChanged && paginationPage !== 0) {
+      // The page change re-runs this effect, which then fetches page 0.
+      handlePaginationModelChangeRef.current({
+        page: 0,
+        pageSize: paginationPageSize,
+      });
+      return;
+    }
     fetchFilteredData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchFilteredData already changes with filters and pagination
   }, [fetchFilteredData]);
+
+  const filterRowActions = onViewChange ? (
+    <>
+      {toolbarActions}
+      <ViewToggle
+        value={view}
+        onChange={onViewChange}
+        ariaLabel={`${title} view`}
+      />
+    </>
+  ) : (
+    toolbarActions
+  );
 
   return (
     <div className="w-full max-w-full self-center">
-      {(hasFilters || toolbarActions) && (
-        <FilterPanel actions={toolbarActions} />
+      {(hasFilters || filterRowActions) && (
+        <FilterPanel actions={filterRowActions} />
       )}
       <EntityTable
         entityName={title}
@@ -269,6 +312,7 @@ export const EntityFetchTableContent = forwardRef<
         rowClickable={rowClickable}
         quickFilters={quickFilters}
         onRowClick={onRowClick}
+        view={view}
       />
     </div>
   );

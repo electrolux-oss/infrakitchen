@@ -163,6 +163,8 @@ export const userNotificationColumns = (
     field: "status",
     headerName: "Severity",
     width: 110,
+    // Plain text: keep its "Severity" label rather than the status header slot.
+    card: "meta",
     sortField: "status",
     filter: {
       field: "status",

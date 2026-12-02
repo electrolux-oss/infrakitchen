@@ -1,14 +1,15 @@
 import { Entity } from "../../common/components/entities/Entity";
 import { EntityTableColumn } from "../../common/components/entity_table/EntityTable";
 import {
+  STATUS_FILTER,
   createdUpdatedColumns,
+  descriptionColumn,
   labelsColumn,
+  providerColumn,
 } from "../../common/components/entity_table/tableColumns";
-import { getProviderValue } from "../../common/components/fields/CommonField";
 import { serverSearchReference } from "../../common/components/filter_panel/referenceLoaders";
 import { StatusLabel } from "../../common/components/labels";
 import { ColumnVisibilityModel, RenderCellParams } from "../../ui";
-import { ENTITY_STATUS } from "../../utils/constants";
 
 export const secretColumns: EntityTableColumn[] = [
   {
@@ -28,48 +29,19 @@ export const secretColumns: EntityTableColumn[] = [
       return <Entity entity={params.row} />;
     },
   },
-  {
-    field: "description",
-    headerName: "Description",
-    flex: 1,
-    filter: {
-      field: "description",
-      operators: ["like", "not_like", "eq"],
-      valueType: "text",
-      defaultOperator: "like",
-    },
-  },
+  descriptionColumn({ filterable: true }),
   {
     field: "secretType",
     headerName: "Type",
     flex: 1,
   },
-  {
-    field: "secretProvider",
-    headerName: "Provider",
-    flex: 1,
-    renderCell: (params: RenderCellParams) => (
-      <div className="flex h-full items-center">
-        {getProviderValue(params.value, 18)}
-      </div>
-    ),
-  },
+  providerColumn("secretProvider"),
   {
     field: "state",
     fetchFields: ["state", "status"],
     headerName: "State",
     flex: 1,
-    filter: {
-      field: "status",
-      label: "Status",
-      operators: ["eq", "in"],
-      valueType: "select",
-      defaultOperator: "eq",
-      selectOptions: [
-        { label: "Enabled", value: ENTITY_STATUS.ENABLED },
-        { label: "Disabled", value: ENTITY_STATUS.DISABLED },
-      ],
-    },
+    filter: STATUS_FILTER,
     valueGetter: (_value: any, row: any) => `${row.state}-${row.status}`,
     renderCell: (params: RenderCellParams) => (
       <StatusLabel

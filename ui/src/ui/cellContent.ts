@@ -8,15 +8,20 @@ export function getCellValue<R>(column: DataTableColumn<R>, row: R): unknown {
   return column.valueGetter ? column.valueGetter(raw, row) : raw;
 }
 
-/** What a cell shows: `renderCell`, else the formatted value as text. */
+/**
+ * What a cell shows: `renderCell` (`renderCardCell` first in cards), else the
+ * formatted value as text.
+ */
 export function renderCellContent<R>(
   column: DataTableColumn<R>,
   row: R,
   id: RowId,
+  inCard = false,
 ): ReactNode {
   const value = getCellValue(column, row);
-  if (column.renderCell) {
-    return column.renderCell({ id, row, field: column.field, value });
+  const render = (inCard && column.renderCardCell) || column.renderCell;
+  if (render) {
+    return render({ id, row, field: column.field, value });
   }
   const formatted = column.valueFormatter
     ? column.valueFormatter(value, row)

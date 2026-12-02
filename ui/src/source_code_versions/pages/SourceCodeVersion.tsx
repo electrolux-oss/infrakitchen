@@ -18,10 +18,10 @@ import {
   HeroTagIcon,
 } from "../../icons";
 import { Button, Label } from "../../ui";
-import { ENTITY_STATUS } from "../../utils";
 import { TASK_QUEUE_STATUS_SELECTION } from "../../workers/graphql";
 import { SourceCodeVersionContent } from "../components/SourceCodeVersionContent";
 import { TemplateVersionReorderDialog } from "../components/TemplateVersionReorderDialog";
+import { sourceCodeVersionCreateOptions } from "../createOptions";
 import { GqlSourceCodeVersion, SCV_DETAIL_FIELDS } from "../graphql";
 
 // Queue state is fetched with the entity in the same request
@@ -45,11 +45,6 @@ const SourceCodeVersionPageContent = () => {
   const { entity, refreshEntity } = useEntityProvider();
   const sourceCodeVersion = entity as GqlSourceCodeVersion | undefined;
   const [dialogOpen, setDialogOpen] = useState(false);
-
-  // The resource form only offers versions that finished processing.
-  const canCreateResource =
-    !!sourceCodeVersion?.template?.id &&
-    sourceCodeVersion.status?.toLowerCase() === ENTITY_STATUS.DONE;
 
   // The identifier ("repo/folder/:tag") is unwieldy as a heading; lead with the
   // template name and show the git ref and status next to it.
@@ -86,21 +81,11 @@ const SourceCodeVersionPageContent = () => {
         }
         actions={
           <>
-            {canCreateResource && sourceCodeVersion?.template ? (
+            {sourceCodeVersion && (
               <CreateMenuButton
-                options={[
-                  {
-                    label: "Resource",
-                    path: "resources/create",
-                    state: {
-                      template_id: sourceCodeVersion.template.id,
-                      source_code_version_id: sourceCodeVersion.id,
-                    },
-                    permission: "api:resource",
-                  },
-                ]}
+                options={sourceCodeVersionCreateOptions(sourceCodeVersion)}
               />
-            ) : null}
+            )}
             {sourceCodeVersion?.template?.id ? (
               <PermissionWrapper
                 requiredPermission="api:source_code_version"

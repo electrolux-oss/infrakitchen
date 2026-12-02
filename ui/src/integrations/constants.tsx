@@ -515,3 +515,9 @@ export const integrationTypeLabels: Record<IntegrationType, string> = {
 export const integrationTypes = Object.keys(
   integrationTypeLabels,
 ) as IntegrationType[];
+
+/** Integration types as select options, in listing order. */
+export const integrationTypeOptions = integrationTypes.map((type) => ({
+  label: integrationTypeLabels[type],
+  value: type,
+}));

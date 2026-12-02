@@ -92,7 +92,7 @@ export interface DataTableProps<R = any> {
   /** "compact" tightens rows (36px) and the header. */
   density?: "standard" | "compact";
   hideHeader?: boolean;
-  /** Below `sm`, render rows as stacked cards (see column `mobile`). Not
+  /** Below `sm`, render rows as stacked cards (see column `card`). Not
    * combined with `checkboxSelection`. */
   mobileCards?: boolean;
   emptyLabel?: ReactNode;

@@ -32,6 +32,7 @@ export const RolesPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Roles"
         entityName="role"
         columns={roleColumns}

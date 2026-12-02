@@ -3,8 +3,8 @@ import { EntityTableColumn } from "../../common/components/entity_table/EntityTa
 import {
   createdUpdatedColumns,
   labelsColumn,
+  providerColumn,
 } from "../../common/components/entity_table/tableColumns";
-import { getProviderValue } from "../../common/components/fields/CommonField";
 import { serverSearchReference } from "../../common/components/filter_panel/referenceLoaders";
 import { StatusLabel } from "../../common/components/labels";
 import { RenderCellParams } from "../../ui";
@@ -29,9 +29,7 @@ export const workspaceColumns: EntityTableColumn[] = [
     },
   },
   {
-    field: "workspaceProvider",
-    headerName: "Provider",
-    flex: 1,
+    ...providerColumn("workspaceProvider"),
     filter: {
       field: "workspace_provider",
       operators: ["eq", "in"],
@@ -43,11 +41,6 @@ export const workspaceColumns: EntityTableColumn[] = [
         { label: "Azure DevOps", value: "azure_devops" },
       ],
     },
-    renderCell: (params: RenderCellParams) => (
-      <div className="flex h-full items-center">
-        {getProviderValue(params.value, 18)}
-      </div>
-    ),
   },
   {
     field: "state",

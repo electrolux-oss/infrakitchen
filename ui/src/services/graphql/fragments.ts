@@ -7,15 +7,6 @@ import { USER_SHORT_FIELDS } from "../../users/graphql";
 
 export const SERVICE_GRAPHQL_FIELDS = {
   short: ["id", "name", "entityName"] as const,
-  list: [
-    "id",
-    "name",
-    "description",
-    "labels",
-    "createdAt",
-    "updatedAt",
-    "entityName",
-  ] as const,
   detail: [
     "id",
     "name",
@@ -50,10 +41,6 @@ export type ServiceGraphqlRelationKey =
   keyof typeof SERVICE_GRAPHQL_FIELDS.relations;
 export type ServiceGraphqlRelationField =
   (typeof SERVICE_GRAPHQL_FIELDS.relations)[ServiceGraphqlRelationKey];
-
-export const SERVICE_LIST_FIELDS = `
-  ${buildSelection(SERVICE_GRAPHQL_FIELDS.list)}
-`;
 
 const PROJECT_SHORT_FIELDS = `
   id

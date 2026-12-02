@@ -126,7 +126,7 @@ export const ServiceCommitBuildsDialog = ({
         headerName: "Status",
         width: 120,
         sortable: false,
-        mobile: "badge",
+        card: "badge",
         renderCell: (params: RenderCellParams<GqlServiceBuild>) => (
           <StatusLabel status={params.row.status} />
         ),

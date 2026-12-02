@@ -1,11 +1,187 @@
-import { RenderCellParams } from "../../../ui";
+import { ReactNode } from "react";
+
+import { ProviderIcon } from "../../../icons/Icons";
+import { RenderCellParams, Tooltip } from "../../../ui";
+import { ENTITY_STATUS } from "../../../utils/constants";
+import { useConfig } from "../../context/ConfigContext";
+import { getProviderDisplayName } from "../../utils";
+import {
+  CreateMenuButton,
+  CreateMenuOption,
+} from "../buttons/CreateMenuButton";
 import { Entity } from "../entities/Entity";
+import { EntityLink } from "../entities/EntityLink";
 import { UserAvatar } from "../entities/UserAvatar";
+import { getProviderValue } from "../fields/CommonField";
 import { RelativeTime } from "../fields/RelativeTime";
+import { ColumnFilterSpec } from "../filter_panel/FilterConfig";
 import { serverSearchReference } from "../filter_panel/referenceLoaders";
+import { StatusLabel } from "../labels";
 import { Labels } from "../labels/Labels";
 
 import { EntityTableColumn } from "./EntityTable";
+
+/** Options for {@link entityNameColumn}. */
+export interface EntityNameColumnOptions {
+  /** Entity type in snake_case, e.g. "integration". */
+  entityName: string;
+  /** Prefix a status dot and add the Status filter. */
+  withStatus?: boolean;
+  /** Extra row fields the cell reads (e.g. for the adornment). */
+  fetchFields?: string[];
+  /** Shown after the name, e.g. the ABSTRACT chip. */
+  adornment?: (row: any) => ReactNode;
+}
+
+/**
+ * Name column: a plain link to the entity (no pill, no inline provider
+ * icon), which the card title styles bold. Optionally led by a status dot
+ * and followed by an adornment.
+ */
+export const entityNameColumn = ({
+  entityName,
+  withStatus = false,
+  fetchFields = [],
+  adornment,
+}: EntityNameColumnOptions): EntityTableColumn => ({
+  field: "name",
+  headerName: "Name",
+  fetchFields: [
+    "name",
+    "id",
+    "entityName",
+    ...(withStatus ? ["status"] : []),
+    ...fetchFields,
+  ],
+  flex: 1,
+  hideable: false,
+  filter: withStatus ? [NAME_FILTER, STATUS_FILTER] : NAME_FILTER,
+  renderCell: ({ row }: RenderCellParams) => (
+    <div className="flex min-w-0 items-center gap-2">
+      {withStatus && row.status && <StatusLabel status={row.status} compact />}
+      {row.id && (
+        <EntityLink
+          id={row.id}
+          entityName={entityName}
+          name={row.name}
+          identifier={row.identifier}
+        />
+      )}
+      {adornment?.(row)}
+    </div>
+  ),
+});
+
+/**
+ * Provider logo + name. Cards lead with a large logo instead (name in its
+ * tooltip). Spread it to add a filter or sort field.
+ */
+export const providerColumn = (field: string): EntityTableColumn => ({
+  field,
+  headerName: "Provider",
+  flex: 1,
+  card: "icon",
+  renderCell: (params: RenderCellParams) =>
+    params.value ? (
+      <div className="flex h-full items-center">
+        {getProviderValue(params.value, 18)}
+      </div>
+    ) : null,
+  renderCardCell: (params: RenderCellParams) =>
+    params.value ? (
+      <Tooltip title={getProviderDisplayName(params.value)}>
+        <span className="flex">
+          <ProviderIcon provider={params.value} size={32} />
+        </span>
+      </Tooltip>
+    ) : null,
+});
+
+/** Enabled/Disabled pill with the Status filter; cards show it in the header. */
+export const statusColumn = (): EntityTableColumn => ({
+  field: "status",
+  headerName: "Status",
+  width: 130,
+  filter: STATUS_FILTER,
+  renderCell: (params: RenderCellParams) =>
+    params.value ? <StatusLabel status={params.value} /> : null,
+});
+
+/** Description column; cards show it under the name. */
+export const descriptionColumn = (
+  options: { filterable?: boolean } = {},
+): EntityTableColumn => ({
+  field: "description",
+  headerName: "Description",
+  flex: 2,
+  sortable: false,
+  ...(options.filterable
+    ? {
+        filter: {
+          field: "description",
+          operators: ["like", "not_like", "eq"],
+          valueType: "text",
+          defaultOperator: "like",
+        },
+      }
+    : {}),
+});
+
+type CreateOptionsBuilder = (
+  row: any,
+  globalConfig: Record<string, any> | undefined,
+) => CreateMenuOption[];
+
+function CreateActions({
+  row,
+  buildOptions,
+  className,
+}: {
+  row: any;
+  buildOptions: CreateOptionsBuilder;
+  className?: string;
+}) {
+  const { globalConfig } = useConfig();
+  return (
+    <CreateMenuButton
+      className={className}
+      options={buildOptions(row, globalConfig)}
+      registerPrefill={false}
+    />
+  );
+}
+
+/**
+ * The create shortcuts of the entity's page header, per row: revealed on row
+ * hover in the table (always visible on touch devices), a full-width card
+ * footer in cards. `fetchFields` are the row fields `buildOptions` reads.
+ */
+export const createActionsColumn = (
+  fetchFields: string[],
+  buildOptions: CreateOptionsBuilder,
+): EntityTableColumn => ({
+  field: "createActions",
+  headerName: "",
+  width: 170,
+  align: "right",
+  card: "footer",
+  sortable: false,
+  filterable: false,
+  hideable: false,
+  fetchFields: ["id", ...fetchFields],
+  renderCell: (params: RenderCellParams) => (
+    <div className="flex h-full items-center justify-end transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:hover)]:opacity-0">
+      <CreateActions row={params.row} buildOptions={buildOptions} />
+    </div>
+  ),
+  renderCardCell: (params: RenderCellParams) => (
+    <CreateActions
+      row={params.row}
+      buildOptions={buildOptions}
+      className="w-full"
+    />
+  ),
+});
 
 /**
  * Shared fixed width for every relative-time column (Created, Updated, Time,
@@ -63,6 +239,50 @@ export const relativeTimeColumn = (
   },
 });
 
+/** Text filter on `name`, preselected in the filter bar. */
+export const NAME_FILTER: ColumnFilterSpec = {
+  field: "name",
+  operators: ["like", "not_like", "eq"],
+  valueType: "text",
+  defaultOperator: "like",
+  defaultSelected: true,
+};
+
+/** Enabled / Disabled filter on `status`. */
+export const STATUS_FILTER: ColumnFilterSpec = {
+  field: "status",
+  label: "Status",
+  operators: ["eq", "in"],
+  valueType: "select",
+  defaultOperator: "eq",
+  selectOptions: [
+    { label: "Enabled", value: ENTITY_STATUS.ENABLED },
+    { label: "Disabled", value: ENTITY_STATUS.DISABLED },
+  ],
+};
+
+/** User reference filter on `created_by`. */
+export const CREATOR_FILTER: ColumnFilterSpec = {
+  field: "created_by",
+  label: "Creator",
+  operators: ["eq", "in"],
+  valueType: "reference",
+  defaultOperator: "eq",
+  makeReferenceLoader: serverSearchReference({
+    entityPlural: "users",
+    labelField: "identifier",
+  }),
+};
+
+/**
+ * "Updated" column that also carries the Creator filter, for tables that
+ * don't show a Created column.
+ */
+export const updatedWithCreatorFilterColumn = (): EntityTableColumn => ({
+  ...relativeTimeColumn("updatedAt", "Updated"),
+  filter: CREATOR_FILTER,
+});
+
 /** Created time plus creator avatar in one cell; filters by creator. */
 export const createdByColumn = (
   options: CreatedUpdatedColumnOptions,
@@ -76,24 +296,14 @@ export const createdByColumn = (
   return {
     ...time,
     fetchFields: ["creator", field],
-    filter: {
-      field: "created_by",
-      label: "Creator",
-      operators: ["eq", "in"],
-      valueType: "reference",
-      defaultOperator: "eq",
-      makeReferenceLoader: serverSearchReference({
-        entityPlural: "users",
-        labelField: "identifier",
-      }),
-    },
+    filter: CREATOR_FILTER,
     renderCell: (params: RenderCellParams) => {
       const date = options.createdValue
         ? options.createdValue(params)
         : (params.value as string | Date | null | undefined);
       const user = params.row.creator;
       return (
-        <div className="flex min-w-0 items-center justify-end gap-1.5">
+        <div className="inline-flex min-w-0 items-center gap-1.5">
           {date ? <RelativeTime date={date} compact /> : null}
           {user?.id && <UserAvatar id={user.id} identifier={user.identifier} />}
         </div>

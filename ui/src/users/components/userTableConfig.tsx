@@ -1,8 +1,10 @@
 import { useConfig } from "../../common";
 import { Entity } from "../../common/components/entities/Entity";
 import { EntityTableColumn } from "../../common/components/entity_table/EntityTable";
-import { createdUpdatedColumns } from "../../common/components/entity_table/tableColumns";
-import { getProviderValue } from "../../common/components/fields/CommonField";
+import {
+  createdUpdatedColumns,
+  providerColumn,
+} from "../../common/components/entity_table/tableColumns";
 import { Label } from "../../common/components/labels";
 import { PROVIDER_DISPLAY_NAMES } from "../../common/utils";
 import { RenderCellParams } from "../../ui";
@@ -64,9 +66,7 @@ export const userColumns: EntityTableColumn[] = [
     ),
   },
   {
-    field: "provider",
-    headerName: "Provider",
-    flex: 1,
+    ...providerColumn("provider"),
     filter: {
       field: "provider",
       operators: ["eq", "in"],
@@ -77,11 +77,6 @@ export const userColumns: EntityTableColumn[] = [
         value: provider,
       })),
     },
-    renderCell: (params: RenderCellParams) => (
-      <div className="flex h-full items-center">
-        {getProviderValue(params.value, 18)}
-      </div>
-    ),
   },
   ...createdUpdatedColumns(),
   {

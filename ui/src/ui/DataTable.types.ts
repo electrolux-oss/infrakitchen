@@ -61,8 +61,25 @@ export interface DataTableColumn<R = any> {
   /** Client-side sort order for two cell values. */
   sortComparator?: (a: any, b: any) => number;
   /**
-   * Placement in the phone card layout. Defaults: the first non-hideable
-   * column is the title, header-less columns are badges, the rest are meta.
+   * Placement when rows render as cards (phone list, grid tiles). Defaults:
+   * the first non-hideable column is the title, a `description` field sits
+   * under it, a `status`/`state` field below that, header-less columns are badges beside the title, the rest are
+   * "Label: value" lines in the content. "icon" is a leading visual left of
+   * the title (e.g. a provider logo); "footer" sits at the bottom of the card
+   * (e.g. a create button), aligned across a grid row.
    */
-  mobile?: "title" | "badge" | "meta" | "hidden";
+  card?:
+    | "title"
+    | "icon"
+    | "description"
+    | "status"
+    | "badge"
+    | "meta"
+    | "footer"
+    | "hidden";
+  /**
+   * Replaces `renderCell` when rows render as cards, for cells that need a
+   * different shape there (e.g. a large logo without its label).
+   */
+  renderCardCell?: (params: RenderCellParams<R>) => ReactNode;
 }
