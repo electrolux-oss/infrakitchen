@@ -12,6 +12,7 @@ import {
 import { getRepoNameFromUrl } from "../../common/utils";
 import { TASK_QUEUE_STATUS_SELECTION } from "../../workers/graphql";
 import { SourceCodeContent } from "../components/SourceCodeContent";
+import { sourceCodeCreateOptions } from "../createOptions";
 import { SOURCE_CODE_DETAIL_FIELDS } from "../graphql";
 
 // Queue state is fetched with the entity in the same request
@@ -33,33 +34,8 @@ export const SourceCodePage = () => {
 
 const SourceCodeCreateActions = () => {
   const { entity } = useEntityProvider();
-
-  if (!entity?.id) return null;
-
-  return (
-    <CreateMenuButton
-      options={[
-        {
-          label: "Template Version",
-          buttonLabel: "Create Version",
-          icon: entityIcons.source_code_version,
-          path: "source_code_versions/create",
-          state: {
-            source_code_id: entity.id,
-            source_code_branch: entity.defaultBranch ?? undefined,
-          },
-          permission: "api:source_code_version",
-        },
-        {
-          label: "Executor",
-          icon: entityIcons.executor,
-          path: "executors/create",
-          state: { source_code_id: entity.id },
-          permission: "api:executor",
-        },
-      ]}
-    />
-  );
+  if (!entity) return null;
+  return <CreateMenuButton options={sourceCodeCreateOptions(entity)} />;
 };
 
 const SourceCodePageContent = () => {

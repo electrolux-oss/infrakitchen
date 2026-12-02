@@ -30,15 +30,25 @@ export interface CreateMenuOption {
 }
 
 /**
- * Header shortcut for creating entities from the current page. Only options
- * the user can write are kept: one becomes a "Create <label>" button, several
- * are grouped under a "Create" dropdown. While mounted, the options' prefill
- * is also offered to the header's global Create dialog.
+ * Shortcut for creating entities from an entity (its page header, a table row
+ * or card footer). Only options the user can write are kept: one becomes a
+ * "Create <label>" button, several are grouped under a "Create" dropdown.
+ * With `registerPrefill`, the options' prefill is also offered to the
+ * header's global Create dialog while mounted.
  */
 export const CreateMenuButton = ({
   options,
+  className,
+  registerPrefill = true,
 }: {
   options: CreateMenuOption[];
+  /** Forwarded to the button, e.g. `w-full` in a card footer. */
+  className?: string;
+  /**
+   * Offer the prefill to the global Create dialog. Off for per-row buttons:
+   * every row would register, and the last one would win.
+   */
+  registerPrefill?: boolean;
 }) => {
   const { linkPrefix } = useConfig();
   const { checkActionPermission } = usePermissionProvider();
@@ -47,9 +57,11 @@ export const CreateMenuButton = ({
 
   // The header's global Create dialog prefills these create pages the same way.
   useRegisterCreatePrefill(
-    Object.fromEntries(
-      options.map((option) => [option.path, option.state ?? {}]),
-    ),
+    registerPrefill
+      ? Object.fromEntries(
+          options.map((option) => [option.path, option.state ?? {}]),
+        )
+      : null,
   );
 
   const allowed = options.filter((option) =>
@@ -65,7 +77,11 @@ export const CreateMenuButton = ({
   if (allowed.length === 1) {
     const [option] = allowed;
     return (
-      <Button startIcon={<HeroPlusCircleIcon />} onClick={() => open(option)}>
+      <Button
+        className={className}
+        startIcon={<HeroPlusCircleIcon />}
+        onClick={() => open(option)}
+      >
         {option.buttonLabel ?? `Create ${option.label}`}
       </Button>
     );
@@ -74,6 +90,7 @@ export const CreateMenuButton = ({
   return (
     <>
       <Button
+        className={className}
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
         startIcon={<HeroPlusCircleIcon />}

@@ -33,6 +33,7 @@ export const BatchOperationsPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Batch Operations"
         entityName="batchOperation"
         columns={batchOperationColumns}

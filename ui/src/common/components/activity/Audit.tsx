@@ -256,7 +256,7 @@ export const Audit = ({
         field: "createdAt",
         headerName: "Time",
         width: RELATIVE_TIME_COLUMN_WIDTH,
-        mobile: "badge",
+        card: "badge",
         align: "right",
         headerAlign: "right",
         renderCell: (params: RenderCellParams<AuditLogEntity>) => {

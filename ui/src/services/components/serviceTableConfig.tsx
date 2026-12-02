@@ -1,36 +1,17 @@
 import { EntityTableColumn } from "../../common/components/entity_table/EntityTable";
 import {
+  descriptionColumn,
+  entityNameColumn,
   labelsColumn,
-  relativeTimeColumn,
+  updatedWithCreatorFilterColumn,
 } from "../../common/components/entity_table/tableColumns";
 import { EntityReference } from "../../common/components/fields/CommonField";
 import { serverSearchReference } from "../../common/components/filter_panel/referenceLoaders";
 import { RenderCellParams } from "../../ui";
 
 export const serviceTableColumns: EntityTableColumn[] = [
-  {
-    field: "name",
-    headerName: "Name",
-    fetchFields: ["name", "id", "entityName"],
-    flex: 1,
-    hideable: false,
-    filter: {
-      field: "name",
-      operators: ["like", "not_like", "eq"],
-      valueType: "text",
-      defaultOperator: "like",
-      defaultSelected: true,
-    },
-    renderCell: (params: RenderCellParams) => (
-      <EntityReference {...params.row} entityName="service" />
-    ),
-  },
-  {
-    field: "description",
-    headerName: "Description",
-    flex: 2,
-    sortable: false,
-  },
+  entityNameColumn({ entityName: "service" }),
+  descriptionColumn(),
   {
     field: "project",
     headerName: "Project",
@@ -54,20 +35,6 @@ export const serviceTableColumns: EntityTableColumn[] = [
         <EntityReference {...params.row.project} entityName="project" />
       ) : null,
   },
-  {
-    ...relativeTimeColumn("updatedAt", "Updated"),
-    // The creator filter stays available even though Created isn't shown.
-    filter: {
-      field: "created_by",
-      label: "Creator",
-      operators: ["eq", "in"],
-      valueType: "reference",
-      defaultOperator: "eq",
-      makeReferenceLoader: serverSearchReference({
-        entityPlural: "users",
-        labelField: "identifier",
-      }),
-    },
-  },
+  updatedWithCreatorFilterColumn(),
   labelsColumn("service"),
 ];

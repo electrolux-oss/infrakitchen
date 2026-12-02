@@ -1,4 +1,5 @@
 import {
+  GraphqlFieldMap,
   buildSelection,
   buildNestedSelection,
 } from "../../common/graphql/buildGraphqlFields";
@@ -7,18 +8,6 @@ import { USER_SHORT_FIELDS } from "../../users/graphql";
 
 export const PROJECT_GRAPHQL_FIELDS = {
   short: ["id", "name", "status", "entityName"] as const,
-  list: [
-    "id",
-    "name",
-    "description",
-    "labels",
-    "status",
-    "resourcesCount",
-    "servicesCount",
-    "createdAt",
-    "updatedAt",
-    "entityName",
-  ] as const,
   detail: [
     "id",
     "name",
@@ -59,16 +48,21 @@ export const PROJECT_SHORT_FIELDS = `
   ${buildNestedSelection(PROJECT_GRAPHQL_FIELDS.relations.owners, USER_SHORT_FIELDS)}
 `;
 
-export const PROJECT_LIST_FIELDS = `
-  ${buildSelection(PROJECT_GRAPHQL_FIELDS.list)}
-  ${buildNestedSelection("goldenState", GOLDEN_STATE_PROJECT_REPORT_FIELDS)}
-`;
-
 const WORKSPACE_SHORT_FIELDS = `
   id
   name
   workspaceProvider
 `;
+
+/** Maps table column fields to their GraphQL selection strings. */
+export const PROJECT_FIELD_MAP: GraphqlFieldMap = {
+  workspace: buildNestedSelection(
+    PROJECT_GRAPHQL_FIELDS.relations.workspace,
+    WORKSPACE_SHORT_FIELDS,
+  ),
+  // Lists show only the score; the full report is on the detail page.
+  goldenState: buildNestedSelection("goldenState", "score"),
+};
 
 export const PROJECT_DETAIL_FIELDS = `
   ${buildSelection(PROJECT_GRAPHQL_FIELDS.detail)}

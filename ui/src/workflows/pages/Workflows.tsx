@@ -12,6 +12,7 @@ export const WorkflowsPage = () => {
       description="Orchestrated runs that execute multiple resources in dependency order."
     >
       <EntityFetchTable
+        viewToggle
         title="Workflows"
         entityName="workflow"
         columns={workflowColumns}

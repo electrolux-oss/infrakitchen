@@ -4,6 +4,7 @@ import { ColumnVisibilityModel } from "../../../ui";
 import { GraphqlFieldMap } from "../../graphql/buildGraphqlFields";
 
 import { EntityTableColumn } from "./EntityTable";
+import { EntityListView } from "./ViewToggle";
 
 export interface EntityFetchTableProps {
   title: string;
@@ -30,6 +31,16 @@ export interface EntityFetchTableProps {
   onRowClick?: (row: any, event?: MouseEvent) => void;
   /** Called with the rows of every fetched page. */
   onDataChange?: (data: any[]) => void;
+  /**
+   * Shows a Grid/Table toggle in the filter row. The choice is remembered
+   * with the rest of the table state (sort, visible columns).
+   */
+  viewToggle?: boolean;
+  /**
+   * View shown until the user picks one. Defaults to "table". Grid cards are
+   * built from `columns`, so the column picker chooses their fields too.
+   */
+  defaultView?: EntityListView;
 }
 
 export interface EntityFetchTableRef {

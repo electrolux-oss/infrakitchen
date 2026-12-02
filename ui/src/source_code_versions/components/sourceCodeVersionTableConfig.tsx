@@ -3,6 +3,7 @@ import { EntityTableColumn } from "../../common/components/entity_table/EntityTa
 import {
   NUMERIC_COLUMN_ALIGN,
   createdByColumn,
+  createActionsColumn,
 } from "../../common/components/entity_table/tableColumns";
 import { serverSearchReference } from "../../common/components/filter_panel/referenceLoaders";
 import { StatusLabel } from "../../common/components/labels";
@@ -11,6 +12,7 @@ import VersionLifecycleStateChip from "../../common/VersionLifecycleStateChip";
 import { ProviderIcon } from "../../icons/Icons";
 import { ColumnVisibilityModel, RenderCellParams } from "../../ui";
 import { ENTITY_STATUS, VERSION_LIFECYCLE_STATE } from "../../utils/constants";
+import { sourceCodeVersionCreateOptions } from "../createOptions";
 
 export const sourceCodeVersionDefaultColumnVisibilityModel: ColumnVisibilityModel =
   {
@@ -179,4 +181,5 @@ export const sourceCodeVersionColumns: EntityTableColumn[] = [
     ),
   },
   createdByColumn({ createdValue: (params) => params.row.createdAt }),
+  createActionsColumn(["status", "template"], sourceCodeVersionCreateOptions),
 ];

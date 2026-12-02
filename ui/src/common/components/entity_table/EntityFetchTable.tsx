@@ -12,6 +12,8 @@ import {
   EntityFetchTableRef,
 } from "./EntityFetchTable.types";
 import { EntityFetchTableContent } from "./EntityFetchTableContent";
+import { PAGE_SIZE_OPTIONS } from "./EntityTable";
+import { EntityListView } from "./ViewToggle";
 
 export type {
   EntityFetchTableProps,
@@ -23,6 +25,7 @@ interface DataGridState {
   paginationModel: PaginationModel;
   columnVisibilityModel?: ColumnVisibilityModel;
   fitColumns?: boolean;
+  view?: EntityListView;
 }
 
 export const EntityFetchTable = forwardRef<
@@ -43,13 +46,27 @@ export const EntityFetchTable = forwardRef<
     entityFieldMap,
     transformFn,
     syncFiltersToUrl,
-    defaultSort,
+    defaultSort: defaultSortProp,
     rowClickable,
     quickFilters,
     toolbarActions,
     onRowClick,
     onDataChange,
+    viewToggle = false,
+    defaultView = "table",
   } = props;
+
+  // Callers usually pass `defaultSort` inline; key it by value so a parent
+  // re-render doesn't hand the fetch a "new" sort and trigger a refetch.
+  const defaultSortField = defaultSortProp?.field;
+  const defaultSortOrder = defaultSortProp?.sort;
+  const defaultSort = useMemo(
+    () =>
+      defaultSortField && defaultSortOrder
+        ? { field: defaultSortField, sort: defaultSortOrder }
+        : undefined,
+    [defaultSortField, defaultSortOrder],
+  );
 
   const { get, setKey } = useLocalStorage<Record<string, unknown>>();
 
@@ -103,7 +120,7 @@ export const EntityFetchTable = forwardRef<
   const [paginationModel, setPaginationModel] = usePersistedPagination(
     `${storageKey}_pageSize`,
     10,
-    [10, 25, 50, 100],
+    PAGE_SIZE_OPTIONS,
   );
 
   const [columnVisibilityModel, setColumnVisibilityModel] =
@@ -113,6 +130,13 @@ export const EntityFetchTable = forwardRef<
     }));
 
   const [fitColumns, setFitColumns] = useState(savedState?.fitColumns ?? false);
+
+  const [view, setView] = useState<EntityListView>(() => {
+    const saved = savedState?.view;
+    return viewToggle && (saved === "grid" || saved === "table")
+      ? saved
+      : defaultView;
+  });
 
   const handleSortModelChange = (newSortModel: SortModel) => {
     setPaginationModel((prev) => ({ ...prev, page: 0 }));
@@ -158,8 +182,17 @@ export const EntityFetchTable = forwardRef<
       sortModel,
       columnVisibilityModel,
       fitColumns,
+      ...(viewToggle ? { view } : {}),
     });
-  }, [sortModel, columnVisibilityModel, fitColumns, storageKey, setKey]);
+  }, [
+    sortModel,
+    columnVisibilityModel,
+    fitColumns,
+    view,
+    viewToggle,
+    storageKey,
+    setKey,
+  ]);
 
   return (
     <FilterProvider
@@ -187,6 +220,8 @@ export const EntityFetchTable = forwardRef<
         toolbarActions={toolbarActions}
         onRowClick={onRowClick}
         onDataChange={onDataChange}
+        view={view}
+        onViewChange={viewToggle ? setView : undefined}
         loading={loading}
         setLoading={setLoading}
         data={data}

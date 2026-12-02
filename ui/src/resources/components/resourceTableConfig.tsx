@@ -308,7 +308,6 @@ export const resourceColumns: EntityTableColumn[] = [
     // Wider share: the state reads like "PROVISIONED [DONE]" plus a
     // "Needs review" pill, so it needs more room than a plain name.
     flex: 1.5,
-    mobile: "badge",
     filter: [
       {
         field: "state",

@@ -9,9 +9,10 @@ interface ViewToggleProps {
   ariaLabel: string;
 }
 
-/** Segmented Grid/Table switch, floating so it stays visible while scrolling. */
+/** Segmented Grid/Table switch at the right end of the filter row. Hidden on
+ * phones, where table rows already render as cards. */
 export const ViewToggle = ({ value, onChange, ariaLabel }: ViewToggleProps) => (
-  <div className="fixed bottom-6 z-30 self-center rounded-box border border-base-content/10 bg-base-100/25 shadow-lg backdrop-blur-md backdrop-saturate-150">
+  <div className="shrink-0 max-sm:hidden">
     <Tabs
       appearance="segmented"
       value={value}

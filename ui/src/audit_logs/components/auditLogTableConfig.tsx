@@ -53,7 +53,7 @@ const userTimeColumn = (): EntityTableColumn => ({
   renderCell: (params: RenderCellParams<GqlAuditLog>) => {
     const user = params.row.creator;
     return (
-      <div className="flex min-w-0 items-center justify-end gap-1.5">
+      <div className="inline-flex min-w-0 items-center gap-1.5">
         <RelativeTime date={params.row.createdAt} compact />
         {user?.id ? (
           <UserAvatar id={user.id} identifier={user.identifier} />

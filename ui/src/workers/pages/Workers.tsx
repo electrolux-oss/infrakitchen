@@ -227,6 +227,7 @@ export default function WorkerList() {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Workers"
         entityName="worker"
         columns={columns}

@@ -10,6 +10,7 @@ import {
   useEntityProvider,
 } from "../../common/context/EntityContext";
 import { ProjectContent } from "../components/ProjectContent";
+import { projectCreateOptions } from "../createOptions";
 import { PROJECT_DETAIL_FIELDS } from "../graphql";
 
 const CreateResourceButton = () => {
@@ -20,20 +21,8 @@ const CreateResourceButton = () => {
     entity?.id ? { "services/create": { project_id: entity.id } } : {},
   );
 
-  if (!entity?.id) return null;
-
-  return (
-    <CreateMenuButton
-      options={[
-        {
-          label: "Resource",
-          path: "resources/create",
-          state: { project_id: entity.id },
-          permission: "api:resource",
-        },
-      ]}
-    />
-  );
+  if (!entity) return null;
+  return <CreateMenuButton options={projectCreateOptions(entity)} />;
 };
 
 export const ProjectPage = () => {

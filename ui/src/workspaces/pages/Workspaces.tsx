@@ -34,6 +34,7 @@ export const WorkspacesPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Workspaces"
         entityName="workspace"
         columns={workspaceColumns}

@@ -2,13 +2,16 @@ import { getRepoNameFromUrl } from "../../common";
 import { CodeRepository } from "../../common/components/entities/CodeRepository";
 import { EntityTableColumn } from "../../common/components/entity_table/EntityTable";
 import {
+  descriptionColumn,
   labelsColumn,
   relativeTimeColumn,
   userColumn,
+  createActionsColumn,
 } from "../../common/components/entity_table/tableColumns";
 import { StatusLabel } from "../../common/components/labels";
 import { ColumnVisibilityModel, RenderCellParams } from "../../ui";
 import { ENTITY_STATUS } from "../../utils/constants";
+import { sourceCodeCreateOptions } from "../createOptions";
 
 export const sourceCodeDefaultColumnVisibilityModel: ColumnVisibilityModel = {
   description: false,
@@ -34,10 +37,7 @@ export const sourceCodeColumns: EntityTableColumn[] = [
       <CodeRepository {...params.row} />
     ),
   },
-  {
-    field: "description",
-    headerName: "Description",
-  },
+  descriptionColumn(),
   labelsColumn("source_code"),
   {
     field: "status",
@@ -66,4 +66,5 @@ export const sourceCodeColumns: EntityTableColumn[] = [
     sortField: "updated_at",
   }),
   userColumn(),
+  createActionsColumn(["defaultBranch"], sourceCodeCreateOptions),
 ];

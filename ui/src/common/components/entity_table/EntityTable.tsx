@@ -29,7 +29,10 @@ import { cn } from "../../../utils/cn";
 import { useConfig } from "../../context/ConfigContext";
 import { ColumnFilterSpec } from "../filter_panel/FilterConfig";
 
+import { EntityListView } from "./ViewToggle";
+
 const EMPTY_LABEL = "No Results Found";
+export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export type EntityTableColumn = DataTableColumn<any> & {
   fetchFields?: string[];
@@ -60,6 +63,8 @@ export interface ResourceTableProps {
   quickFilters?: ReactNode;
   /** Replaces the default navigation to the row's detail page. */
   onRowClick?: (row: any, event?: MouseEvent) => void;
+  /** "grid" renders rows as cards in a responsive grid (phones keep the list). */
+  view?: EntityListView;
 }
 
 export const EntityTable = ({
@@ -79,6 +84,7 @@ export const EntityTable = ({
   rowClickable = true,
   quickFilters,
   onRowClick,
+  view = "table",
 }: ResourceTableProps) => {
   const [fitColumns, setFitColumns] = useControllable(
     fitColumnsProp,
@@ -119,8 +125,11 @@ export const EntityTable = ({
   );
 
   // Below `sm` the table is swapped for a stacked card list: a multi-column
-  // table can't fit a phone.
+  // table can't fit a phone, and neither can a grid (the view toggle is
+  // hidden there too).
   const isMobile = useMediaQuery("(max-width: 599.95px)");
+  const isGrid = view === "grid" && !isMobile;
+  const showCards = isMobile || isGrid;
 
   // Headers are gone in card mode, so sorting moves to a select.
   const sortableColumns = useMemo(
@@ -129,17 +138,17 @@ export const EntityTable = ({
         (column) =>
           column.sortable !== false &&
           column.headerName &&
-          column.mobile !== "hidden",
+          column.card !== "hidden",
       ),
     [columns],
   );
   const currentSort = sortModel?.[0];
-  const handleMobileSortFieldChange = (field: string) => {
+  const handleCardSortFieldChange = (field: string) => {
     handleSortModelChange?.(
       field ? [{ field, sort: currentSort?.sort ?? "asc" }] : [],
     );
   };
-  const toggleMobileSortDirection = () => {
+  const toggleCardSortDirection = () => {
     if (!currentSort) return;
     handleSortModelChange?.([
       {
@@ -189,7 +198,7 @@ export const EntityTable = ({
           "flex items-center justify-end gap-0.5",
         )}
       >
-        {isMobile && sortableColumns.length > 0 && (
+        {showCards && sortableColumns.length > 0 && (
           <div className="mr-auto flex min-w-0 items-center gap-0.5">
             <Select
               className="text-(length:--text-body2) text-fg-muted"
@@ -198,7 +207,7 @@ export const EntityTable = ({
               displayEmpty
               value={currentSort?.field ?? ""}
               onChange={(event) =>
-                handleMobileSortFieldChange(event.target.value)
+                handleCardSortFieldChange(event.target.value)
               }
               inputProps={{ "aria-label": "Sort by" }}
               renderValue={(field) => {
@@ -221,7 +230,7 @@ export const EntityTable = ({
                   className="p-1"
                   size="small"
                   aria-label="Toggle sort direction"
-                  onClick={toggleMobileSortDirection}
+                  onClick={toggleCardSortDirection}
                 >
                   {currentSort.sort === "asc" ? (
                     <HeroArrowUpIcon fontSize="small" />
@@ -244,7 +253,7 @@ export const EntityTable = ({
             <HeroArrowPathIcon fontSize="small" />
           </IconButton>
         </Tooltip>
-        {!isMobile && (
+        {!showCards && (
           <Tooltip
             title={
               fitColumns ? "Reset column widths" : "Fit columns to content"
@@ -286,8 +295,14 @@ export const EntityTable = ({
           onChange={(model) => handleColumnVisibilityModelChange?.(model)}
         />
       </div>
-      <div className="overflow-hidden rounded-surface border border-divider bg-paper">
-        {isMobile ? (
+      <div
+        className={
+          isGrid
+            ? undefined
+            : "overflow-hidden rounded-surface border border-divider bg-paper"
+        }
+      >
+        {showCards ? (
           <>
             <DataCardList
               rows={entities}
@@ -297,9 +312,15 @@ export const EntityTable = ({
               skeletonCount={pageSize}
               emptyLabel={EMPTY_LABEL}
               onRowClick={rowClickable ? navigateToRow : undefined}
+              grid={isGrid}
             />
             {totalRows > 0 && (
-              <div className="flex flex-col items-center gap-1 border-t border-t-divider py-2">
+              <div
+                className={cn(
+                  "flex flex-col items-center gap-1 py-2",
+                  isGrid ? "mt-2" : "border-t border-t-divider",
+                )}
+              >
                 {pageCount > 1 && (
                   <Pagination
                     size="small"
@@ -314,9 +335,33 @@ export const EntityTable = ({
                     }
                   />
                 )}
-                <span className="text-caption text-fg-muted">
-                  {firstRow}–{lastRow} of {totalRows}
-                </span>
+                <div className="flex items-center gap-3">
+                  {isGrid && (
+                    <Select
+                      className="text-(length:--text-body2) text-fg-muted"
+                      size="small"
+                      variant="standard"
+                      value={pageSize}
+                      onChange={(event) =>
+                        handlePaginationModelChange?.({
+                          page: 0,
+                          pageSize: Number(event.target.value),
+                        })
+                      }
+                      inputProps={{ "aria-label": "Rows per page" }}
+                      renderValue={(size) => `${size} per page`}
+                    >
+                      {PAGE_SIZE_OPTIONS.map((size) => (
+                        <MenuItem key={size} value={size}>
+                          {size}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  )}
+                  <span className="text-caption text-fg-muted">
+                    {firstRow}–{lastRow} of {totalRows}
+                  </span>
+                </div>
               </div>
             )}
           </>
@@ -335,7 +380,7 @@ export const EntityTable = ({
             onSortModelChange={handleSortModelChange}
             paginationModel={paginationModel}
             onPaginationModelChange={handlePaginationModelChange}
-            pageSizeOptions={[10, 25, 50, 100]}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
             columnVisibilityModel={effectiveColumnVisibilityModel}
             onRowClick={rowClickable ? navigateToRow : undefined}
           />

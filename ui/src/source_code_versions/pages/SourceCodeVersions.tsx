@@ -35,6 +35,7 @@ export const SourceCodeVersionsPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Code Versions"
         entityName="sourceCodeVersion"
         columns={sourceCodeVersionColumns}

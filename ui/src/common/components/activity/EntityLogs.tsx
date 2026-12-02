@@ -121,7 +121,7 @@ export const EntityLogs = ({
         field: "createdAt",
         headerName: "Started",
         width: RELATIVE_TIME_COLUMN_WIDTH,
-        mobile: "badge",
+        card: "badge",
         align: "right",
         headerAlign: "right",
         renderCell: (params) => <RelativeTime date={params.value} compact />,

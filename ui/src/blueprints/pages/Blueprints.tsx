@@ -38,6 +38,7 @@ export const BlueprintsPage = () => {
       actions={actions}
     >
       <EntityFetchTable
+        viewToggle
         title="Blueprints"
         entityName="blueprint"
         columns={blueprintColumns}

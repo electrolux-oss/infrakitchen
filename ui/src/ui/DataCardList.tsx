@@ -2,7 +2,7 @@ import { Fragment, MouseEvent, ReactNode } from "react";
 
 import { cn } from "../utils/cn";
 
-import { renderCellContent } from "./cellContent";
+import { getCellValue, renderCellContent } from "./cellContent";
 import type {
   ColumnVisibilityModel,
   DataTableColumn,
@@ -19,23 +19,30 @@ export interface DataCardListProps<R = any> {
   skeletonCount: number;
   emptyLabel: ReactNode;
   onRowClick?: (row: R, event: MouseEvent<HTMLElement>) => void;
+  /** Lays the cards out as separate tiles in a responsive grid. */
+  grid?: boolean;
 }
 
-type MobileRole = NonNullable<DataTableColumn["mobile"]>;
+type CardRole = NonNullable<DataTableColumn["card"]>;
 
-// Columns without an explicit hint: the first non-hideable column (Name) is
-// the card title, header-less columns (favorite star, action icons) sit next
-// to it, everything else becomes a "Label: value" line.
+// Every card has the same shape. Header: the title (first non-hideable
+// column, i.e. Name), header-less columns (favorite star, action icons) next
+// to it, the "description" column under it, and the "status"/"state" column
+// below that. Content: every other column as a "Label: value" line. Footer:
+// "footer" columns (create actions).
 const resolveRoles = <R,>(columns: DataTableColumn<R>[]) => {
-  const explicitTitle = columns.find((c) => c.mobile === "title");
+  const explicitTitle = columns.find((c) => c.card === "title");
   const title =
     explicitTitle ??
-    columns.find((c) => c.hideable === false && !c.mobile) ??
-    columns.find((c) => !c.mobile && c.headerName);
+    columns.find((c) => c.hideable === false && !c.card) ??
+    columns.find((c) => !c.card && c.headerName);
 
-  return columns.map((column): [DataTableColumn<R>, MobileRole] => {
+  return columns.map((column): [DataTableColumn<R>, CardRole] => {
     if (column === title) return [column, "title"];
-    if (column.mobile) return [column, column.mobile];
+    if (column.card) return [column, column.card];
+    if (column.field === "description") return [column, "description"];
+    if (column.field === "status" || column.field === "state")
+      return [column, "status"];
     return [column, column.headerName ? "meta" : "badge"];
   });
 };
@@ -45,7 +52,23 @@ const isEmptyValue = (value: unknown) =>
 
 const defaultGetRowId = (row: any): RowId => row?.id;
 
-/** Stacked card layout for table rows on phone-width screens. */
+// 1 column on phones up to 6 on >=1920px monitors. `minmax(0, 1fr)` tracks
+// clip a long unbreakable value inside its tile instead of widening the grid.
+const GRID_CLASSES =
+  "grid w-full gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 min-[1920px]:grid-cols-6";
+// `min-w-0` + `overflow-hidden`: a grid item otherwise refuses to shrink below
+// its content, so one nowrap cell would widen its column past the page.
+const TILE_CLASSES =
+  "h-full min-w-0 overflow-hidden rounded-surface border border-divider bg-paper";
+// A tile carries its own paper background, so the hover tint is mixed into
+// paper rather than laid over the page canvas (as `bg-primary/8` would be).
+const TILE_HOVER_CLASSES =
+  "hover:bg-[color-mix(in_oklab,var(--color-primary)_8%,var(--color-paper))]";
+
+/**
+ * Table rows as cards: a stacked list (phones) or, with `grid`, separate
+ * tiles in a grid.
+ */
 export function DataCardList<R = any>({
   rows,
   columns,
@@ -55,22 +78,27 @@ export function DataCardList<R = any>({
   skeletonCount,
   emptyLabel,
   onRowClick,
+  grid: isGrid = false,
 }: DataCardListProps<R>) {
+  const gridClassName = isGrid ? GRID_CLASSES : undefined;
   const visibleColumns = columns.filter(
     (column) =>
-      column.mobile !== "hidden" &&
+      column.card !== "hidden" &&
       columnVisibilityModel?.[column.field] !== false,
   );
   const roles = resolveRoles(visibleColumns);
 
   if (loading && rows.length === 0) {
     return (
-      <div>
-        {Array.from({ length: Math.min(skeletonCount, 5) }).map((_, index) => (
+      <div className={gridClassName}>
+        {Array.from({
+          length: isGrid ? skeletonCount : Math.min(skeletonCount, 5),
+        }).map((_, index) => (
           <div
             className={cn(
-              index === 0 ? "border-t-0" : "border-t",
-              "border-t-divider",
+              isGrid
+                ? TILE_CLASSES
+                : [index === 0 ? "border-t-0" : "border-t", "border-t-divider"],
               "px-4 py-3",
             )}
             key={index}
@@ -97,20 +125,34 @@ export function DataCardList<R = any>({
       {loading && (
         <LinearProgress className="absolute top-0 right-0 left-0 h-0.5" />
       )}
-      <div role="list">
+      <div role="list" className={gridClassName}>
         {rows.map((row, index) => {
           const id = getRowId(row);
           let title: ReactNode = null;
+          let icon: ReactNode = null;
+          let description: ReactNode = null;
+          let descriptionText: string | undefined;
           const badges: ReactNode[] = [];
+          const statuses: ReactNode[] = [];
           const meta: { column: DataTableColumn<R>; value: ReactNode }[] = [];
+          const footer: ReactNode[] = [];
 
           roles.forEach(([column, role]) => {
-            const rendered = renderCellContent(column, row, id);
+            const rendered = renderCellContent(column, row, id, true);
             const value = rendered === "" ? null : rendered;
             if (isEmptyValue(value)) return;
             if (role === "title") title = value;
+            else if (role === "icon") icon = value;
+            else if (role === "description") {
+              description = value;
+              const raw = getCellValue(column, row);
+              if (typeof raw === "string") descriptionText = raw;
+            } else if (role === "status")
+              statuses.push(<Fragment key={column.field}>{value}</Fragment>);
             else if (role === "badge")
               badges.push(<Fragment key={column.field}>{value}</Fragment>);
+            else if (role === "footer")
+              footer.push(<Fragment key={column.field}>{value}</Fragment>);
             else meta.push({ column, value });
           });
 
@@ -122,13 +164,30 @@ export function DataCardList<R = any>({
                 onRowClick ? (event) => onRowClick(row, event) : undefined
               }
               className={cn(
-                "px-4 py-3 text-(length:--text-body2)",
-                index > 0 && "border-t border-divider",
-                onRowClick && "cursor-pointer hover:bg-primary/8",
+                "group/row px-4 py-3 text-(length:--text-body2)",
+                // Grid tiles stretch to the row height; flex-col lets the
+                // footer sit at the bottom so footers line up across a row.
+                isGrid
+                  ? [TILE_CLASSES, "flex flex-col"]
+                  : index > 0 && "border-t border-divider",
+                onRowClick && [
+                  "cursor-pointer",
+                  isGrid ? TILE_HOVER_CLASSES : "hover:bg-primary/8",
+                ],
               )}
             >
-              <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1 font-medium wrap-anywhere">
+              <div className="flex items-center gap-3">
+                {icon && (
+                  <div className="flex shrink-0 items-center">{icon}</div>
+                )}
+                <div
+                  className={cn(
+                    "min-w-0 flex-1 font-semibold wrap-anywhere",
+                    // Grid tiles title like CardHeader (h6), as the old
+                    // entity cards did.
+                    isGrid && "text-(length:--text-h6) leading-[1.334]",
+                  )}
+                >
                   {title}
                 </div>
                 {badges.length > 0 && (
@@ -137,8 +196,28 @@ export function DataCardList<R = any>({
                   </div>
                 )}
               </div>
+              {description && (
+                <div
+                  className="mt-1.5 line-clamp-2 wrap-anywhere text-fg-muted"
+                  title={descriptionText}
+                >
+                  {description}
+                </div>
+              )}
+              {statuses.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1">
+                  {statuses}
+                </div>
+              )}
               {meta.length > 0 && (
-                <dl className="m-0 mt-2 grid grid-cols-[auto_minmax(0,_1fr)] items-center gap-x-3 gap-y-1.5">
+                <dl
+                  className={cn(
+                    "m-0 grid grid-cols-[auto_minmax(0,_1fr)] items-center gap-x-3 gap-y-1.5",
+                    // Grid tiles split the header (name, description, status) from
+                    // the content (the other fields).
+                    isGrid ? "mt-3 border-t border-divider pt-3" : "mt-2",
+                  )}
+                >
                   {meta.map(({ column, value }) => (
                     <Fragment key={column.field}>
                       <dt className="m-0 text-caption text-fg-muted">
@@ -148,6 +227,16 @@ export function DataCardList<R = any>({
                     </Fragment>
                   ))}
                 </dl>
+              )}
+              {footer.length > 0 && (
+                <div
+                  // Empty when the user can't create anything; menu clicks
+                  // (portaled, but bubbling through React) mustn't open the row.
+                  className="mt-auto flex flex-wrap items-center gap-2 pt-3 empty:hidden"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {footer}
+                </div>
               )}
             </div>
           );

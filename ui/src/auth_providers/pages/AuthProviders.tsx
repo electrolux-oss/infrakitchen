@@ -82,6 +82,7 @@ export const AuthProvidersPage = () => {
       }
     >
       <EntityFetchTable
+        viewToggle
         title="Auth Providers"
         entityName="authProvider"
         columns={columns}

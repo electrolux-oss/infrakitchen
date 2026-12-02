@@ -101,16 +101,17 @@ export function useRegisteredCreatePrefills(): CreatePrefillEntries {
 
 /**
  * Offers prefill for create pages to the global Create dialog while the
- * calling component is mounted. A no-op outside the registry provider.
+ * calling component is mounted. A no-op outside the registry provider, or
+ * when `entries` is null.
  */
-export function useRegisterCreatePrefill(entries: CreatePrefillEntries) {
+export function useRegisterCreatePrefill(entries: CreatePrefillEntries | null) {
   const registry = useContext(CreatePrefillRegistryContext);
   const id = useId();
   // Callers build the object inline, so compare by content.
-  const key = JSON.stringify(entries);
+  const key = entries ? JSON.stringify(entries) : null;
 
   useEffect(() => {
-    if (!registry) return;
+    if (!registry || key === null) return;
     registry.register(id, JSON.parse(key) as CreatePrefillEntries);
     return () => registry.unregister(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -38,6 +38,7 @@ export const SourceCodesPage = () => {
       actions={actions}
     >
       <EntityFetchTable
+        viewToggle
         title="Code Repositories"
         entityName="sourceCode"
         columns={sourceCodeColumns}
