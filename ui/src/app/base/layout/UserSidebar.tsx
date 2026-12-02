@@ -84,7 +84,7 @@ export default function UserSidebar() {
           className="min-h-8 py-0.5"
           onClick={() => navigate(`/users/${user.id}`)}
         >
-          <ListItemIcon className="mr-3">
+          <ListItemIcon className="mr-3 w-4 [&_svg]:size-4">
             <HeroUserIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText className="my-0" primaryClassName="font-normal">
@@ -93,7 +93,7 @@ export default function UserSidebar() {
         </MenuItem>
 
         <MenuItem className="min-h-8 py-0.5" onClick={logout}>
-          <ListItemIcon className="mr-3">
+          <ListItemIcon className="mr-3 w-4 [&_svg]:size-4">
             <HeroArrowRightStartOnRectangleIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText className="my-0" primaryClassName="font-normal">
