@@ -13,7 +13,7 @@ from core.sso.service import SSOService
 from core.users.schema import UserCreateWithProvider
 
 from .dependencies import get_sso_service
-from .functions import create_user_token
+from .functions import create_user_token, login_audit_metadata
 from ..auth_providers import GoogleProviderConfig
 
 router = APIRouter()
@@ -174,6 +174,7 @@ async def google_callback(request: Request, service: SSOService = Depends(get_ss
         entity_id=user.id,
         requester_id=user.id,
         action="login",
+        action_metadata=login_audit_metadata(request),
     )
 
     if reload_permission:

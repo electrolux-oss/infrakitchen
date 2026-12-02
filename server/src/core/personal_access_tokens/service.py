@@ -10,7 +10,7 @@ from uuid import UUID
 from core.audit_logs.handler import AuditLogHandler
 from core.dependencies import get_async_session
 from core.models.encrypted_secret import EncryptedSecretStr
-from core.request_context import get_current_user_agent
+from core.request_context import get_current_client_ip, get_current_user_agent
 from core.users.functions import user_apis_permissions
 from core.utils.password_manager import hash_new_password, is_correct_password_async
 from core.users.model import UserDTO
@@ -38,7 +38,8 @@ async def _audit_token_authentication(
     The action is always ``login``; success vs failure is carried in the
     ``action_metadata``: a failure sets ``reason`` (e.g. "expired", "revoked",
     "invalid_credentials"), a successful login has no ``reason``. The metadata
-    always carries the token's ``token_prefix`` and name so the UI can flag
+    always carries the token's ``token_prefix`` and name (plus the client's
+    ``user_agent`` and ``source_ip`` when known) so the UI can flag
     the entry as token authentication and show the outcome in the Result
     column — the audit row's ``user_id`` is the token's owner, so this is what
     distinguishes an agent authenticating with a PAT from the owner logging
@@ -59,6 +60,9 @@ async def _audit_token_authentication(
     user_agent = get_current_user_agent()
     if user_agent is not None:
         metadata["user_agent"] = user_agent
+    source_ip = get_current_client_ip()
+    if source_ip is not None:
+        metadata["source_ip"] = source_ip
     try:
         async with get_async_session() as session:
             await AuditLogHandler(session, entity_name="personal_access_token").create_log(
