@@ -50,6 +50,16 @@ def in_app_notifications_topic(user_id: Any) -> str:
     return f"notifications.in_app.{user_id}"
 
 
+def ai_chat_topic(conversation_id: Any) -> str:
+    """Streamed progress of AI chat responses in a conversation."""
+    return f"ai_chat.{conversation_id}"
+
+
+def ai_chat_control_topic(turn_id: Any) -> str:
+    """Cancel requests for a running AI chat response, received by the process running it."""
+    return f"ai_chat_control.{turn_id}"
+
+
 class PayloadTooLarge(ValueError):
     pass
 

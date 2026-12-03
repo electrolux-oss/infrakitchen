@@ -1,6 +1,7 @@
-import { FC } from "react";
+import { FC, MouseEvent, ReactNode } from "react";
 
 import ReactMarkdown from "react-markdown";
+import { useNavigate } from "react-router";
 
 import remarkGfm from "remark-gfm";
 
@@ -14,6 +15,7 @@ import {
   Link,
 } from "../../../ui";
 import { cn } from "../../../utils/cn";
+import { useConfig } from "../../context/ConfigContext";
 import { InlineCode } from "../code/InlineCode";
 
 interface MarkdownViewerProps {
@@ -21,7 +23,41 @@ interface MarkdownViewerProps {
   className?: string;
   /** Hide the copy affordance on inline code (e.g. read-only contexts). */
   disableInlineCodeCopy?: boolean;
+  /**
+   * Open links that start with `/` inside the app (relative to the link
+   * prefix) instead of in a new tab, e.g. entity links written by AI chat.
+   */
+  internalLinks?: boolean;
+  /**
+   * Load images. Turn off for untrusted content (e.g. AI answers): an image
+   * loads without a click, so its URL could carry data out of the page.
+   * Images are then shown as links.
+   */
+  allowImages?: boolean;
 }
+
+const isInternalHref = (href?: string): href is string =>
+  !!href && href.startsWith("/") && !href.startsWith("//");
+
+const InternalLink: FC<{ href: string; children?: ReactNode }> = ({
+  href,
+  children,
+}) => {
+  const { linkPrefix } = useConfig();
+  const navigate = useNavigate();
+  const path = `${linkPrefix}${href.slice(1)}`;
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    // Cmd/Ctrl+Click keeps the browser's open-in-new-tab behavior
+    if (event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    navigate(path);
+  };
+  return (
+    <Link href={path} onClick={handleClick}>
+      {children}
+    </Link>
+  );
+};
 
 /**
  * Renders Markdown content with the app's typography styles.
@@ -31,6 +67,8 @@ export const MarkdownViewer: FC<MarkdownViewerProps> = ({
   content,
   className,
   disableInlineCodeCopy = false,
+  internalLinks = false,
+  allowImages = true,
 }) => {
   return (
     <div
@@ -71,11 +109,14 @@ export const MarkdownViewer: FC<MarkdownViewerProps> = ({
           p: ({ children }) => (
             <p className="m-0 mb-3 text-body2 leading-[1.7]">{children}</p>
           ),
-          a: ({ href, children }) => (
-            <Link href={href} target="_blank" rel="noopener noreferrer">
-              {children}
-            </Link>
-          ),
+          a: ({ href, children }) =>
+            internalLinks && isInternalHref(href) ? (
+              <InternalLink href={href}>{children}</InternalLink>
+            ) : (
+              <Link href={href} target="_blank" rel="noopener noreferrer">
+                {children}
+              </Link>
+            ),
           ul: ({ children }) => <ul className="mb-3 pl-6">{children}</ul>,
           ol: ({ children }) => <ol className="mb-3 pl-6">{children}</ol>,
           li: ({ children }) => (
@@ -115,13 +156,18 @@ export const MarkdownViewer: FC<MarkdownViewerProps> = ({
           ),
           td: ({ children }) => <TableCell>{children}</TableCell>,
           hr: () => <hr className="my-4 border-0 border-t border-divider" />,
-          img: ({ src, alt }) => (
-            <img
-              className="h-auto max-w-full rounded-surface"
-              src={src}
-              alt={alt}
-            />
-          ),
+          img: ({ src, alt }) =>
+            allowImages ? (
+              <img
+                className="h-auto max-w-full rounded-surface"
+                src={src}
+                alt={alt}
+              />
+            ) : (
+              <Link href={src} target="_blank" rel="noopener noreferrer">
+                {alt || "image"}
+              </Link>
+            ),
         }}
       >
         {content}

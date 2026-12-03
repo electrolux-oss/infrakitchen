@@ -7,7 +7,7 @@ from strawberry.types import Info
 import core.pubsub as pubsub
 from core.config import InfrakitchenConfig
 from core.users.accounts import primary_user_id
-from graphql_api.modules.log.subscriptions import _authenticate_subscription
+from graphql_api.helpers import authenticate_subscription
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ class NotificationSubscription:
         if InfrakitchenConfig().websocket is False:
             raise PermissionError("WebSocket subscriptions are disabled")
 
-        user = await _authenticate_subscription(info)
+        user = await authenticate_subscription(info)
         # Notifications are addressed to the primary account of linked accounts
         recipient_id = primary_user_id(user)
 

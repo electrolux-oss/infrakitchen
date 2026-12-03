@@ -33,3 +33,12 @@ export const VALIDATE_INTEGRATION_CONFIG_MUTATION = `
     }
   }
 `;
+
+export const INTEGRATION_AI_MODELS_MUTATION = `
+  mutation IntegrationAiModels($input: IntegrationAiModelsInput!) {
+    integrationAiModels(input: $input) {
+      id
+      displayName
+    }
+  }
+`;

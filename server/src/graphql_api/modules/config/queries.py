@@ -6,7 +6,12 @@ import strawberry
 from strawberry.scalars import JSON
 from strawberry.types import Info
 
-from core.adapters.provider_adapters import IntegrationProvider, SecretProviderAdapter, StorageProviderAdapter
+from core.adapters.provider_adapters import (
+    AIProviderAdapter,
+    IntegrationProvider,
+    SecretProviderAdapter,
+    StorageProviderAdapter,
+)
 from core.auth_providers.dependencies import get_auth_provider_service
 from application.general_settings.dependencies import get_general_settings_service
 from core.config import InfrakitchenConfig
@@ -24,12 +29,14 @@ class GlobalConfigType:
     announcement_color: str
     websocket: bool
     services: bool
+    ai_chat: bool
     cloud_provider_registry: list[str]
     git_provider_registry: list[str]
     notification_provider_registry: list[str]
     container_registry_provider_registry: list[str]
     storage_provider_registry: list[str]
     secret_provider_registry: list[str]
+    ai_provider_registry: list[str]
 
 
 @strawberry.type
@@ -127,6 +134,7 @@ class ConfigQuery:
         git_provider_registry: list[str] = []
         notification_provider_registry: list[str] = []
         container_registry_provider_registry: list[str] = []
+        ai_provider_registry: list[str] = []
         for provider_name, provider_cls in IntegrationProvider.adapters.items():
             if provider_cls.__integration_provider_type__ == "cloud":
                 cloud_provider_registry.append(provider_name)
@@ -136,6 +144,8 @@ class ConfigQuery:
                 notification_provider_registry.append(provider_name)
             elif provider_cls.__integration_provider_type__ == "container_registry":
                 container_registry_provider_registry.append(provider_name)
+            elif provider_cls.__integration_provider_type__ == "ai" and provider_name in AIProviderAdapter.ai_adapters:
+                ai_provider_registry.append(provider_name)
 
         general_settings = await get_general_settings_service(info.context["session"]).get()
 
@@ -147,12 +157,14 @@ class ConfigQuery:
             announcement_color=general_settings.banner.color,
             websocket=config.websocket,
             services=config.services,
+            ai_chat=config.ai_chat,
             cloud_provider_registry=cloud_provider_registry,
             git_provider_registry=git_provider_registry,
             notification_provider_registry=notification_provider_registry,
             container_registry_provider_registry=container_registry_provider_registry,
             storage_provider_registry=list(StorageProviderAdapter.adapters.keys()),
             secret_provider_registry=list(SecretProviderAdapter.adapters.keys()),
+            ai_provider_registry=ai_provider_registry,
         )
 
     @strawberry.field(permission_classes=[IsAuthenticated])

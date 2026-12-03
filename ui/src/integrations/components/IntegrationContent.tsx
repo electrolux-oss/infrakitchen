@@ -31,6 +31,8 @@ export const IntegrationContent = () => {
   const isGit = entity.integrationType === "git";
   const isCloud = entity.integrationType === "cloud";
   const isContainerRegistry = entity.integrationType === "container_registry";
+  // AI integrations are only used by AI chat, never by executors or storages
+  const isAi = entity.integrationType === "ai";
 
   const tabs: TabDefinition[] = [
     {
@@ -81,7 +83,7 @@ export const IntegrationContent = () => {
           },
         ]
       : []),
-    ...(!isContainerRegistry
+    ...(!isContainerRegistry && !isAi
       ? [
           {
             label: "Executors",

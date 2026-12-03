@@ -3,14 +3,18 @@ import logging
 from typing import Any
 from uuid import UUID
 
+from pydantic import TypeAdapter
 
 from core.models.encrypted_secret import EncryptedSecretStr
-from core.adapters.functions import get_integration_adapter
+from core.adapters.ai_types import AIModelInfo
+from core.adapters.functions import get_integration_adapter, list_ai_models
+from core.adapters.provider_adapters import AIProviderAdapter
 from application.providers.gcp import gcp_oidc
 from application.integrations.schema import (
     AWSECRIntegrationConfig,
     AWSIntegrationConfig,
     GCPIntegrationConfig,
+    IntegrationConfigType,
     PostgreSQLIntegrationConfig,
 )
 from application.providers.postgresql import PostgresqlProvider
@@ -120,6 +124,7 @@ class IntegrationService:
         ]
         notification_providers = ["slack"]
         container_registry_providers = ["aws_ecr"]
+        ai_providers = ["anthropic", "gemini", "llamacpp"]
         if integration.integration_type == "cloud":
             if integration.integration_provider not in cloud_providers:
                 raise ValueError(f"Invalid integration provider, must be one of {', '.join(cloud_providers)}")
@@ -134,6 +139,9 @@ class IntegrationService:
                 raise ValueError(
                     f"Invalid integration provider, must be one of {', '.join(container_registry_providers)}"
                 )
+        elif integration.integration_type == "ai":
+            if integration.integration_provider not in ai_providers:
+                raise ValueError(f"Invalid integration provider, must be one of {', '.join(ai_providers)}")
 
         _ = await self.resolve_linked_aws_configuration(getattr(integration, "configuration", None), requester)
         self._ensure_gcp_oidc_signing_material(getattr(integration, "configuration", None))
@@ -347,6 +355,7 @@ class IntegrationService:
         integration_id: str | UUID | None = None,
         requester: UserDTO | None = None,
     ) -> IntegrationValidationResponse:
+        provider_adapter_instance = None
         try:
             adapter_kwargs: dict[str, Any] = {}
             aws_configuration = await self.resolve_linked_aws_configuration(integration_config, requester)
@@ -364,7 +373,40 @@ class IntegrationService:
             logger.error(f"Unexpected error during connection validation: {e}", exc_info=True)
             integration_is_valid = False
             message = f"Unexpected error: {str(e)}"
+        finally:
+            # AI adapters open an HTTP client in authenticate
+            if isinstance(provider_adapter_instance, AIProviderAdapter):
+                await provider_adapter_instance.aclose()
         return IntegrationValidationResponse(is_valid=integration_is_valid, message=message)
+
+    async def list_ai_models(
+        self,
+        integration_provider: str,
+        configuration: dict[str, Any],
+        existing_integration_id: str | UUID | None = None,
+    ) -> list[AIModelInfo]:
+        """Models an AI integration's credentials can use, for picking one in the form.
+
+        The configuration may be unsaved. With an existing integration, a secret the form shows
+        masked is taken from the saved configuration.
+        """
+        if integration_provider not in AIProviderAdapter.ai_adapters:
+            raise ValueError(f"{integration_provider} is not an AI provider")
+        config = TypeAdapter(IntegrationConfigType).validate_python(
+            {**configuration, "integration_provider": integration_provider}
+        )
+        if existing_integration_id is not None:
+            existing = await self.crud.get_by_id(existing_integration_id)
+            if existing is None:
+                raise EntityNotFound("Integration not found")
+            if existing.integration_provider != integration_provider:
+                raise ValueError("The integration provider cannot change")
+            saved_secrets = dict(IntegrationDTO.model_validate(existing).configuration.get_secrets())
+            for secret_name, secret_value in config.get_secrets():
+                if MASKED_VALUE in secret_value.get_decrypted_value() and secret_name in saved_secrets:
+                    setattr(config, secret_name, saved_secrets[secret_name])
+
+        return await list_ai_models(integration_provider, config)
 
     # PostgreSQL: one integration owns one database, created on integration creation
     @staticmethod

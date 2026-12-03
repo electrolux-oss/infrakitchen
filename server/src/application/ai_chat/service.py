@@ -1,0 +1,235 @@
+import logging
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from application.integrations.model import Integration
+from core.adapters.ai_types import AIContextBlock, AIMessage, AITextBlock
+from core.adapters.functions import get_ai_adapter
+from core.adapters.provider_adapters import AIProviderAdapter
+from core.config import Settings
+from core.constants.model import ModelStatus
+from core.errors import AccessDenied, BusinessLogicError, EntityNotFound
+from core.users.accounts import primary_user_id
+from core.users.functions import user_has_access_to_entity
+from core.users.model import UserDTO
+
+from .crud import AiChatCRUD
+from .history import dump_blocks, error_results, to_ai_message, unanswered_tool_calls
+from .model import AiChatMessage, AiChatTurn, AiChatTurnStatus, AiConversation
+from .prompts import turn_context
+
+logger = logging.getLogger(__name__)
+
+TITLE_MAX_CHARS = 80
+INTERRUPTED_MESSAGE = "The response was interrupted (the server stopped or restarted). Send the message again."
+
+
+def _title_from(text: str) -> str:
+    line = " ".join(text.split())
+    return line if len(line) <= TITLE_MAX_CHARS else line[: TITLE_MAX_CHARS - 1].rstrip() + "…"
+
+
+class AiChatService:
+    def __init__(self, crud: AiChatCRUD, session: AsyncSession):
+        self.crud: AiChatCRUD = crud
+        self.session: AsyncSession = session
+
+    # --- conversations ---
+
+    async def get_conversation(self, conversation_id: UUID | str, requester: UserDTO) -> AiConversation:
+        conversation = await self.crud.get_conversation(conversation_id, primary_user_id(requester))
+        if conversation is None:
+            raise EntityNotFound("Conversation not found")
+        return conversation
+
+    async def list_conversations(self, requester: UserDTO, offset: int = 0, limit: int = 50) -> list[AiConversation]:
+        return await self.crud.list_conversations(primary_user_id(requester), offset=offset, limit=limit)
+
+    async def get_active_turns(self, conversation_ids: list[UUID]) -> dict[UUID, AiChatTurn]:
+        return await self.crud.get_active_turns(conversation_ids)
+
+    async def get_latest_turns(self, conversation_ids: list[UUID]) -> dict[UUID, AiChatTurn]:
+        return await self.crud.get_latest_turns(conversation_ids)
+
+    async def delete_conversation(self, conversation_id: UUID | str, requester: UserDTO) -> UUID | None:
+        """Delete a conversation. Returns the id of its response in progress, which the caller must cancel."""
+        conversation = await self.get_conversation(conversation_id, requester)
+        active = await self.crud.get_active_turn(conversation.id)
+        active_turn_id = active.id if active is not None else None
+        await self.crud.delete_conversation(conversation)
+        return active_turn_id
+
+    async def list_messages(
+        self,
+        conversation_id: UUID | str,
+        requester: UserDTO,
+        after_seq: int | None = None,
+        before_seq: int | None = None,
+        limit: int | None = None,
+    ) -> list[AiChatMessage]:
+        conversation = await self.get_conversation(conversation_id, requester)
+        return await self.crud.list_messages(conversation.id, after_seq=after_seq, before_seq=before_seq, limit=limit)
+
+    async def get_turn(self, turn_id: UUID | str, requester: UserDTO) -> AiChatTurn:
+        turn = await self.crud.get_turn(turn_id)
+        if turn is None:
+            raise EntityNotFound("Response not found")
+        _ = await self.get_conversation(turn.conversation_id, requester)
+        return turn
+
+    # --- integrations ---
+
+    async def resolve_ai_integration(self, integration_id: UUID | str, requester: UserDTO) -> Integration:
+        """The AI integration to chat with, if the user may use it."""
+        integration = await self.session.get(Integration, integration_id)
+        if integration is None or integration.integration_type != "ai":
+            raise EntityNotFound("AI integration not found")
+        if not await user_has_access_to_entity(requester, integration.id, "read", "integration"):
+            raise AccessDenied("You do not have access to this AI integration.")
+        if integration.status != ModelStatus.ENABLED:
+            raise BusinessLogicError("This AI integration is disabled.", error_code="AI_INTEGRATION_DISABLED")
+        if integration.integration_provider not in AIProviderAdapter.ai_adapters:
+            raise BusinessLogicError(
+                f"AI provider {integration.integration_provider} is not supported.",
+                error_code="AI_PROVIDER_UNSUPPORTED",
+            )
+        return integration
+
+    # --- turns ---
+
+    async def start_turn(
+        self,
+        requester: UserDTO,
+        text: str,
+        conversation_id: UUID | None = None,
+        integration_id: UUID | None = None,
+        model: str | None = None,
+    ) -> tuple[AiConversation, AiChatTurn, AiChatMessage]:
+        """Store the user's message and a pending response. The caller commits, then starts the runner."""
+        settings = Settings()
+        text = text.strip()
+        if not text:
+            raise ValueError("The message is empty.")
+        if len(text) > settings.AI_CHAT_MAX_INPUT_CHARS:
+            raise ValueError(f"The message is longer than {settings.AI_CHAT_MAX_INPUT_CHARS} characters.")
+
+        owner_id = primary_user_id(requester)
+        if conversation_id is not None:
+            conversation = await self.get_conversation(conversation_id, requester)
+            _ = await self.expire_stale_turns(conversation_ids=[conversation.id])
+            if await self.crud.get_active_turn(conversation.id) is not None:
+                raise BusinessLogicError(
+                    "A response is already in progress in this conversation.", error_code="AI_TURN_IN_PROGRESS"
+                )
+            if integration_id is not None and integration_id != conversation.integration_id:
+                conversation.integration_id = integration_id
+                # a model of the previous integration would not work with this one
+                conversation.model = None
+            if model is not None:
+                conversation.model = model.strip() or None
+        else:
+            if integration_id is None:
+                raise ValueError("Choose an AI integration to start a conversation.")
+            conversation = await self.crud.create_conversation(
+                {
+                    "user_id": owner_id,
+                    "integration_id": integration_id,
+                    "title": _title_from(text),
+                    "model": (model or "").strip() or None,
+                }
+            )
+
+        if conversation.integration_id is None:
+            raise ValueError("The AI integration of this conversation was deleted. Choose another one.")
+        integration = await self.resolve_ai_integration(conversation.integration_id, requester)
+
+        # responses a crash or restart left "running" in other conversations do not count
+        _ = await self.expire_stale_turns(user_id=requester.id)
+        if await self.crud.count_active_turns_of_user(requester.id) >= settings.AI_CHAT_MAX_ACTIVE_TURNS_PER_USER:
+            raise BusinessLogicError(
+                "You have too many responses in progress. Wait for one to finish.", error_code="AI_TOO_MANY_TURNS"
+            )
+
+        # only reads the default model; no client is opened
+        adapter = await get_ai_adapter(integration.integration_provider, integration.configuration)
+
+        if not conversation.title:
+            conversation.title = _title_from(text)
+        try:
+            turn = await self.crud.create_turn(
+                {
+                    "conversation_id": conversation.id,
+                    "user_id": requester.id,
+                    "integration_id": integration.id,
+                    "provider": integration.integration_provider,
+                    "model": conversation.model or adapter.default_model,
+                    "status": AiChatTurnStatus.PENDING,
+                }
+            )
+        except IntegrityError as e:
+            raise BusinessLogicError(
+                "A response is already in progress in this conversation.", error_code="AI_TURN_IN_PROGRESS"
+            ) from e
+
+        user_message = AIMessage(
+            role="user",
+            content=[AIContextBlock(text=turn_context(settings.INFRAKITCHEN_URL)), AITextBlock(text=text)],
+        )
+        message = await self.crud.append_message(
+            {
+                "conversation_id": conversation.id,
+                "turn_id": turn.id,
+                "role": "user",
+                "content": dump_blocks(user_message.content),
+            }
+        )
+        await self.crud.touch_conversation(conversation.id)
+        return conversation, turn, message
+
+    async def request_cancel(self, turn_id: UUID | str, requester: UserDTO) -> AiChatTurn:
+        """Mark a response for cancelling. The caller commits, then notifies the process running it."""
+        turn = await self.get_turn(turn_id, requester)
+        if turn.status in (AiChatTurnStatus.PENDING, AiChatTurnStatus.RUNNING) and turn.cancel_requested_at is None:
+            turn.cancel_requested_at = datetime.now(UTC)
+            await self.session.flush()
+        return turn
+
+    async def expire_stale_turns(
+        self, conversation_ids: list[UUID] | None = None, user_id: UUID | str | None = None
+    ) -> list[AiChatTurn]:
+        """Responses whose runner stopped reporting (a crash or restart) are marked interrupted.
+
+        Limited to some conversations and/or the responses one account started. Tool calls they
+        left without a result get an error result, so the history can be replayed.
+        """
+        cutoff = datetime.now(UTC) - timedelta(seconds=Settings().AI_CHAT_TURN_LEASE_SECONDS)
+        stale = await self.crud.get_stale_turns(cutoff, conversation_ids=conversation_ids, user_id=user_id)
+        for turn in stale:
+            logger.warning("AI chat response %s stopped reporting, marking it interrupted", turn.id)
+            await append_missing_tool_results(self.crud, turn, "The response was interrupted before this tool ran.")
+            turn.status = AiChatTurnStatus.ERROR
+            turn.stop_reason = "interrupted"
+            turn.error = INTERRUPTED_MESSAGE
+            turn.finished_at = datetime.now(UTC)
+        if stale:
+            await self.session.flush()
+        return stale
+
+
+async def append_missing_tool_results(crud: AiChatCRUD, turn: AiChatTurn, reason: str) -> AiChatMessage | None:
+    """Give every tool call of the conversation without a result an error result."""
+    rows = await crud.list_messages(turn.conversation_id)
+    missing = unanswered_tool_calls([to_ai_message(row) for row in rows])
+    if not missing:
+        return None
+    body: dict[str, Any] = {
+        "conversation_id": turn.conversation_id,
+        "turn_id": turn.id,
+        "role": "tool",
+        "content": dump_blocks(error_results(missing, reason)),
+    }
+    return await crud.append_message(body)

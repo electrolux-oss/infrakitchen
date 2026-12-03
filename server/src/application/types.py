@@ -5,7 +5,7 @@ type GitProviderType = Literal["github", "gitlab", "bitbucket", "azure_devops", 
 type CodeLanguageType = Literal["opentofu"]
 type StorageProviderType = Literal["aws", "azurerm", "gcp", "postgresql"]
 type IacToolType = Literal["tofu"]
-type IntegrationType = Literal["git", "cloud", "notification", "container_registry"]
+type IntegrationType = Literal["git", "cloud", "notification", "container_registry", "ai"]
 
 type IntegrationProviderType = Literal[
     "aws",
@@ -25,6 +25,9 @@ type IntegrationProviderType = Literal[
     "postgresql",
     "slack",
     "aws_ecr",
+    "anthropic",
+    "gemini",
+    "llamacpp",
 ]
 
 # integrations that only provide remote state storage (e.g. pg backend), they are used through

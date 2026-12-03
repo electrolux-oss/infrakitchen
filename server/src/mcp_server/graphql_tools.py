@@ -7,6 +7,7 @@ from graphql.utilities import print_type
 
 from fastmcp import FastMCP
 
+from .annotations import READ_ONLY
 from .context import request_auth_token
 
 
@@ -168,7 +169,7 @@ def _normalize_resource_tree_node(node: dict[str, Any]) -> dict[str, Any]:
 def register_graphql_tools(mcp: FastMCP, client: httpx.AsyncClient, schema: GraphQLSchema) -> None:
     """Register the three GraphQL discovery + query tools on the MCP server."""
 
-    @mcp.tool(description=LIST_SCHEMA_TYPES_DESCRIPTION)
+    @mcp.tool(description=LIST_SCHEMA_TYPES_DESCRIPTION, annotations=READ_ONLY)
     def list_schema_types() -> str:
         query_type = schema.query_type
         if query_type is None:
@@ -178,7 +179,7 @@ def register_graphql_tools(mcp: FastMCP, client: httpx.AsyncClient, schema: Grap
             lines.append(_format_field_signature(name, field))
         return "\n".join(lines)
 
-    @mcp.tool(description=GET_SCHEMA_TOOL_DESCRIPTION)
+    @mcp.tool(description=GET_SCHEMA_TOOL_DESCRIPTION, annotations=READ_ONLY)
     def get_schema(type_name: str) -> str:
         target = schema.get_type(type_name)
         if target is None:
@@ -195,7 +196,7 @@ def register_graphql_tools(mcp: FastMCP, client: httpx.AsyncClient, schema: Grap
 
         return "\n\n".join(sections)
 
-    @mcp.tool(description=QUERY_TOOL_DESCRIPTION)
+    @mcp.tool(description=QUERY_TOOL_DESCRIPTION, annotations=READ_ONLY)
     async def graphql_query(query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
         try:
             document = parse(query)
@@ -260,7 +261,7 @@ resource. For detailed fields on individual resources (integrations, variables,
 source code, etc.), follow up with `graphql_query` on specific resource IDs.
 """
 
-    @mcp.tool(description=RESOURCE_TREE_DESCRIPTION)
+    @mcp.tool(description=RESOURCE_TREE_DESCRIPTION, annotations=READ_ONLY)
     async def resource_tree(
         resource_id: str,
         direction: str = "children",

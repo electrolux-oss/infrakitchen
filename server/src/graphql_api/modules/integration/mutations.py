@@ -1,4 +1,5 @@
 import uuid
+from typing import Any, cast
 
 import strawberry
 from strawberry.scalars import JSON
@@ -12,6 +13,7 @@ from core.constants.model import ModelActions
 from core.errors import AccessDenied, EntityNotFound
 from core.users.functions import user_has_access_to_api, user_has_access_to_entity
 from graphql_api.helpers import IsAuthenticated, check_api_permission
+from graphql_api.modules.ai_chat.types import AiModelType
 from graphql_api.modules.integration.types import IntegrationType, IntegrationValidationType
 
 
@@ -31,6 +33,14 @@ class IntegrationUpdateInput:
     description: str | None = None
     labels: list[str] | None = None
     configuration: JSON | None = None
+
+
+@strawberry.input
+class IntegrationAiModelsInput:
+    integration_provider: str
+    configuration: JSON
+    # set when editing: a masked secret then comes from the saved integration
+    integration_id: uuid.UUID | None = None
 
 
 @strawberry.input
@@ -128,3 +138,29 @@ class IntegrationMutation:
             requester=requester,
         )
         return IntegrationValidationType(is_valid=result.is_valid, message=result.message)
+
+    @strawberry.mutation(permission_classes=[IsAuthenticated])
+    async def integration_ai_models(self, info: Info, input: IntegrationAiModelsInput) -> list[AiModelType]:
+        """Models an AI integration's (possibly unsaved) credentials can use, for the model picker."""
+        session = info.context["session"]
+        requester = info.context["request"].state.user
+        service = get_integration_service(session)
+
+        if input.integration_id is not None:
+            allowed = await user_has_access_to_entity(
+                requester, str(input.integration_id), action="write", entity_name="integration"
+            )
+        else:
+            allowed = await user_has_access_to_api(requester, "integration", action="write")
+        if not allowed:
+            raise AccessDenied("Access denied")
+
+        configuration: Any = input.configuration
+        if not isinstance(configuration, dict):
+            raise ValueError("configuration must be an object")
+        models = await service.list_ai_models(
+            integration_provider=input.integration_provider,
+            configuration=cast(dict[str, Any], configuration),
+            existing_integration_id=input.integration_id,
+        )
+        return [AiModelType(id=model.id, display_name=model.display_name) for model in models]

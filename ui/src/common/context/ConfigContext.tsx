@@ -104,12 +104,14 @@ export const ConfigProvider = ({
             announcementColor
             websocket
             services
+            aiChat
             cloudProviderRegistry
             gitProviderRegistry
             notificationProviderRegistry
             containerRegistryProviderRegistry
             storageProviderRegistry
             secretProviderRegistry
+            aiProviderRegistry
           }
           entities
           userApiPolicies
@@ -139,12 +141,14 @@ export const ConfigProvider = ({
         announcement_color: gql.announcementColor,
         websocket: gql.websocket,
         services: gql.services,
+        ai_chat: gql.aiChat,
         cloud_provider_registry: gql.cloudProviderRegistry,
         git_provider_registry: gql.gitProviderRegistry,
         container_registry_provider_registry:
           gql.containerRegistryProviderRegistry,
         storage_provider_registry: gql.storageProviderRegistry,
         secret_provider_registry: gql.secretProviderRegistry,
+        ai_provider_registry: gql.aiProviderRegistry,
         entities: response.entities,
       };
 

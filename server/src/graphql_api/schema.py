@@ -48,6 +48,9 @@ from graphql_api.modules.scheduler.mutations import SchedulerMutation
 from graphql_api.modules.executor.queries import ExecutorQuery
 from graphql_api.modules.executor.mutations import ExecutorMutation
 from graphql_api.modules.favorite.queries import FavoriteQuery
+from graphql_api.modules.ai_chat.queries import AiChatQuery
+from graphql_api.modules.ai_chat.mutations import AiChatMutation
+from graphql_api.modules.ai_chat.subscriptions import AiChatSubscription
 from graphql_api.modules.favorite.mutations import FavoriteMutation
 from graphql_api.modules.permission.queries import PermissionQuery
 from graphql_api.modules.permission.mutations import PermissionMutation
@@ -88,6 +91,7 @@ from graphql_api.modules.general_settings.mutations import GeneralSettingsMutati
 
 @strawberry.type
 class Query(
+    AiChatQuery,
     AdministrationQuery,
     ConfigQuery,
     CloudResourceQuery,
@@ -138,6 +142,7 @@ class Query(
 
 @strawberry.type
 class Mutation(
+    AiChatMutation,
     AdministrationMutation,
     DriftMutation,
     GeneralSettingsMutation,
@@ -177,6 +182,7 @@ class Mutation(
 
 @strawberry.type
 class Subscription(
+    AiChatSubscription,
     EventSubscription,
     LogSubscription,
     NotificationSubscription,

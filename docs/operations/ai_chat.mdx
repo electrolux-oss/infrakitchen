@@ -1,0 +1,101 @@
+---
+title: AI Chat
+---
+
+AI Chat lets users ask questions about their infrastructure and have an AI make changes, from
+the InfraKitchen web UI. The AI uses the same tools as the [MCP endpoint](/operations/mcp): it
+discovers and queries the GraphQL API, reads documentation, and can create and change resources,
+templates, code repositories, storages, integrations and executors.
+
+## Enabling AI Chat
+
+1. Turn on the [**AI Chat** feature flag](/operations/feature_flags#ai-chat) in **Administration > Feature Flags**.
+2. Create an [AI integration](/integrations/ai) with an Anthropic or Google Gemini API key, or your own llama.cpp server.
+3. Share the integration: users need **read** access to it to chat. The creator has access already.
+
+Users then open **AI Chat** from the chat icon in the header, or at `/ai-chat`.
+**Open chat** on an enabled AI integration (its card, table row or page) starts a new chat with that integration.
+Next to **Send**, users can pick the model for the conversation from the models the integration's key can use;
+**Integration default model** uses the model set on the integration. The conversation keeps the picked model.
+
+## Permissions
+
+- **Using AI chat** needs the `ai_chat` API permission, which the default role has.
+  Scoped personal access tokens need `read:ai_chat`.
+- **Choosing a provider**: a user can only chat with enabled AI integrations they can read. This is
+  how administrators decide who can use AI chat and whose key pays for it.
+- **What the AI can do**: every tool call runs as the user who sent the message, with their roles
+  and entity permissions. If the request came with a scoped personal access token, the token's
+  scopes apply to the AI's tool calls too.
+- **Conversations** are private: only their owner (and the owner's linked accounts) can see them.
+
+## Changes Made by the AI
+
+The AI can change InfraKitchen without asking for approval in the chat, within the user's permissions.
+The usual safeguards still apply:
+
+- New and changed **resources** go through the [approval flow](/operations/feature_flags#approval-flow)
+  when it is on: they wait in `approval_pending` until someone approves them.
+- Changes to other entities (templates, code repositories, storages, integrations, executors) take
+  effect immediately, as they do through the API.
+- Every change is in the **audit log** under the user's name, with the user agent
+  `infrakitchen-ai-chat/<conversation id>`, so changes made through AI chat can be told apart.
+- Each tool call is shown in the chat; calls that change something are marked **Write**.
+- The AI is told to treat tool results as data, to change things only when asked, and to confirm
+  before destroying, deleting, disabling or rejecting something. Users can stop a response at any time.
+
+### Prompt injection
+
+Those instructions are a request to the model, not a control: nothing in InfraKitchen stops a tool call
+that changes something. The AI reads text other people wrote (resource names and descriptions, logs,
+documentation, results of external systems), and such text can contain instructions meant to steer it,
+for example to run a lifecycle action such as destroy or approve. Keep this in mind when deciding who may
+use AI chat:
+
+- The AI can never do more than the user can, so least-privilege roles limit the damage.
+- A personal access token with read-only scopes keeps the AI read-only for that user.
+- Watch the **Write** tool calls in the chat, and review changes in the audit log by the
+  `infrakitchen-ai-chat/` user agent.
+- Images in AI answers are never loaded, so an injected image link cannot send data out of the
+  page without a click. They are shown as links instead.
+
+## How Responses Run
+
+A response runs in the background on the API server that received the message, so it continues if
+the user leaves the page and can be watched again when they come back. Each step (a model reply or
+a round of tool calls) is stored as soon as it finishes.
+
+- With the **Websocket** flag on, text and tool calls stream live.
+- With it off, the page polls and shows each step when it is stored.
+- If the server stops while a response runs, the response is marked **interrupted** after the lease
+  below runs out; send the message again to retry.
+
+## Settings
+
+Environment variables of the API server:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AI_CHAT_MAX_TOOL_ITERATIONS` | `25` | Model calls per response. The AI stops and says so when it reaches the limit. |
+| `AI_CHAT_TURN_TIMEOUT_SECONDS` | `900` | A response running longer is stopped. |
+| `AI_CHAT_TOOL_TIMEOUT_SECONDS` | `120` | Time limit of one tool call. |
+| `AI_CHAT_MAX_TOOL_RESULT_CHARS` | `40000` | Longer tool results are cut, with a note telling the AI to narrow its query. |
+| `AI_CHAT_MAX_TOKENS` | `64000` | Output tokens per model call. |
+| `AI_CHAT_MAX_PARALLEL_TOOL_CALLS` | `4` | Tool calls of one step that run at the same time. |
+| `AI_CHAT_MAX_ACTIVE_TURNS_PER_USER` | `2` | Responses one user can have running at once. |
+| `AI_CHAT_MAX_INPUT_CHARS` | `100000` | Longest message a user can send. |
+| `AI_CHAT_TURN_LEASE_SECONDS` | `90` | A running response that has not reported for this long is marked interrupted. |
+| `AI_CHAT_HEARTBEAT_SECONDS` | `20` | How often a running response reports. |
+| `AI_CHAT_STREAM_FLUSH_MS` | `100` | Streamed text is sent to the browser in batches this often. |
+
+## Cost
+
+Every model call is billed by the provider to the integration's key. To keep cost down:
+
+- Use the integration's **Effort** (Anthropic) or **Thinking level** (Gemini) or **Reasoning** (llama.cpp) setting: lower levels are cheaper for everyday questions.
+- Keep the iteration and token limits above at sensible values.
+- Start a new chat for a new topic: the whole conversation is sent with each model call.
+  Repeated parts are cached by the provider, which makes them much cheaper. A conversation that no
+  longer fits the model's context window ends with an error that says so; continue in a new chat.
+
+The token usage of each response is shown under it in the chat.

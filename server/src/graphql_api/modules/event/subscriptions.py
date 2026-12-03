@@ -12,8 +12,7 @@ from core.task_queue.enqueue import QUEUE_ITEM_EVENT
 from core.personal_access_tokens.scopes import get_current_token_scopes, scope_allows
 from core.users.functions import user_has_access_to_api
 from core.users.model import UserDTO
-from graphql_api.helpers import mask_sensitive_values
-from graphql_api.modules.log.subscriptions import _authenticate_subscription
+from graphql_api.helpers import authenticate_subscription, mask_sensitive_values
 from graphql_api.modules.task_queue.types import ENTITY_DATA_LOADER
 
 logger = logging.getLogger(__name__)
@@ -60,7 +59,7 @@ class EventSubscription:
         if InfrakitchenConfig().websocket is False:
             raise PermissionError("WebSocket subscriptions are disabled")
 
-        user = await _authenticate_subscription(info)
+        user = await authenticate_subscription(info)
         if user.deactivated is True:
             raise PermissionError("User account is deactivated")
 

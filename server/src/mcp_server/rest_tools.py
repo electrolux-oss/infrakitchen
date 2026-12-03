@@ -5,6 +5,7 @@ import httpx
 
 from fastmcp import FastMCP
 
+from .annotations import DESTRUCTIVE, WRITE
 from .context import request_auth_token
 
 GRAPHQL_PATH = "/api/graphql"
@@ -244,7 +245,7 @@ def _register_create(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrit
             return await _graphql_create(client, entity, body)
         return await _post(client, entity.path, body)
 
-    mcp.tool(name=f"create_{entity.name}", description=description)(create)
+    mcp.tool(name=f"create_{entity.name}", description=description, annotations=WRITE)(create)
 
 
 def _register_patch(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrites) -> None:
@@ -260,7 +261,7 @@ def _register_patch(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrite
             return await _graphql_patch(client, entity, entity_id, body)
         return await _patch(client, f"{entity.path}/{entity_id}", body)
 
-    mcp.tool(name=f"patch_{entity.name}", description=description)(patch)
+    mcp.tool(name=f"patch_{entity.name}", description=description, annotations=WRITE)(patch)
 
 
 def _register_action(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrites) -> None:
@@ -278,7 +279,7 @@ def _register_action(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrit
             raise ValueError("`action` must be a non-empty string.")
         return await _graphql_action(client, entity, entity_id, action)
 
-    mcp.tool(name=f"patch_action_{entity.name}", description=description)(patch_action)
+    mcp.tool(name=f"patch_action_{entity.name}", description=description, annotations=DESTRUCTIVE)(patch_action)
 
 
 async def _post(client: httpx.AsyncClient, path: str, body: dict[str, Any]) -> dict[str, Any]:

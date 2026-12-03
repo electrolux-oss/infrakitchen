@@ -34,6 +34,7 @@ DEFAULT_ENTITIES = [
     "notification_preference",
     "project",
     "service",
+    "ai_chat",
 ]
 
 ADMIN_ENTITIES = [

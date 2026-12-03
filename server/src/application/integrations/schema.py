@@ -219,6 +219,98 @@ class CloudflareIntegrationConfig(BaseModel):
         return [("cloudflare_api_token", self.cloudflare_api_token)]
 
 
+type AnthropicEffort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
+class AnthropicIntegrationConfig(BaseModel):
+    anthropic_api_key: EncryptedSecretStr = Field(...)
+    # model used for AI chat; a conversation can pick another one
+    anthropic_model: str = Field(default="claude-opus-5-5", min_length=1)
+    anthropic_effort: AnthropicEffort = Field(default="medium")
+    # on a policy decline Anthropic re-runs the request on a fallback model instead of stopping
+    anthropic_server_side_fallback: bool = Field(default=True)
+    integration_provider: Literal["anthropic"] = Field(default="anthropic", frozen=True)
+
+    @field_validator("anthropic_model", mode="before")
+    @classmethod
+    def strip_model(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            value = value.strip()
+        return value or "claude-opus-5-5"
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("anthropic_api_key", self.anthropic_api_key)]
+
+
+type GeminiThinkingLevel = Literal["default", "minimal", "low", "medium", "high", "xhigh"]
+
+# free tier and paid; gemini-4-neon and gemini-4-carbon need a paid project
+GEMINI_DEFAULT_MODEL = "gemini-4-hydrogen"
+
+
+class GeminiIntegrationConfig(BaseModel):
+    """Google Gemini through the Gemini API, with a key from Google AI Studio."""
+
+    gemini_api_key: EncryptedSecretStr = Field(...)
+    # model used for AI chat; a conversation can pick another one
+    gemini_model: str = Field(default=GEMINI_DEFAULT_MODEL, min_length=1)
+    # "default" leaves the level to the model; not every model accepts every level
+    gemini_thinking_level: GeminiThinkingLevel = Field(default="default")
+    integration_provider: Literal["gemini"] = Field(default="gemini", frozen=True)
+
+    @field_validator("gemini_model", mode="before")
+    @classmethod
+    def strip_model(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            value = value.strip().removeprefix("models/")
+        return value or GEMINI_DEFAULT_MODEL
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("gemini_api_key", self.gemini_api_key)]
+
+
+type LlamaCppReasoning = Literal["default", "off", "low", "medium", "high"]
+
+
+class LlamaCppIntegrationConfig(BaseModel):
+    """A self-hosted llama.cpp server (llama-server), through its OpenAI-compatible API."""
+
+    # e.g. http://llama.internal:8080; a trailing /v1 is removed
+    llamacpp_base_url: str = Field(..., min_length=1)
+    # only when the server runs with --api-key
+    llamacpp_api_key: EncryptedSecretStr | None = Field(default=None)
+    # blank uses the model the server runs; a server in router mode needs one
+    llamacpp_model: str = Field(default="")
+    # "default" leaves it to the server and the chat template; "off" disables reasoning
+    llamacpp_reasoning: LlamaCppReasoning = Field(default="default")
+    # output tokens per model call; 0 leaves it to the server (until the context is full)
+    llamacpp_max_tokens: int = Field(default=0, ge=0)
+    llamacpp_verify_tls: bool = Field(default=True)
+    integration_provider: Literal["llamacpp"] = Field(default="llamacpp", frozen=True)
+
+    @field_validator("llamacpp_base_url", mode="before")
+    @classmethod
+    def normalize_base_url(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            value = value.strip().rstrip("/").removesuffix("/v1").rstrip("/")
+            if not re.match(r"^https?://[^/\s]+", value):
+                raise ValueError("The server URL must start with http:// or https://")
+        return value
+
+    @field_validator("llamacpp_model", mode="before")
+    @classmethod
+    def strip_model(cls, value: str | None) -> str:
+        return value.strip() if isinstance(value, str) else ""
+
+    @field_validator("llamacpp_api_key", mode="before")
+    @classmethod
+    def blank_key_is_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("llamacpp_api_key", self.llamacpp_api_key)] if self.llamacpp_api_key else []
+
+
 class PostgreSQLIntegrationConfig(BaseModel):
     pg_host: str = Field(...)
     pg_port: int = Field(default=5432, ge=1, le=65535)
@@ -347,7 +439,10 @@ type IntegrationConfigType = Annotated[
     | PostgreSQLIntegrationConfig
     | GitPublicIntegrationConfig
     | SlackIntegrationConfig
-    | AWSECRIntegrationConfig,
+    | AWSECRIntegrationConfig
+    | AnthropicIntegrationConfig
+    | GeminiIntegrationConfig
+    | LlamaCppIntegrationConfig,
     Field(discriminator="integration_provider"),
 ]
 

@@ -22,6 +22,7 @@ export enum IntegrationType {
   CLOUD = "cloud",
   NOTIFICATION = "notification",
   CONTAINER_REGISTRY = "container_registry",
+  AI = "ai",
 }
 
 export enum ConnectionType {
@@ -33,7 +34,8 @@ export enum ConnectionType {
  * Maps an integration type to the chip color used on integration cards and
  * overviews, so every type chip renders the same hue everywhere. Cloud is
  * info (blue), notification is warning (orange), container registry is
- * success (green), and everything else (git) falls back to secondary.
+ * success (green), AI is primary, and everything else (git) falls back to
+ * secondary.
  */
 export const integrationTypeChipColor = (integrationType: string): LabelTone =>
   integrationType === IntegrationType.CLOUD
@@ -42,7 +44,9 @@ export const integrationTypeChipColor = (integrationType: string): LabelTone =>
       ? "warning"
       : integrationType === IntegrationType.CONTAINER_REGISTRY
         ? "success"
-        : "secondary";
+        : integrationType === IntegrationType.AI
+          ? "primary"
+          : "secondary";
 
 export interface Provider {
   type: IntegrationType;

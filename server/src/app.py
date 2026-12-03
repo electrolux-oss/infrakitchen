@@ -8,7 +8,8 @@ from contextlib import asynccontextmanager
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 from application.tools.notification_manager import start_notification_dispatcher
-from mcp_server import setup_mcp_server
+from application.ai_chat.runner import ai_chat_runner
+from mcp_server.server import setup_mcp_server
 from sqlalchemy.exc import IntegrityError
 from starlette.responses import JSONResponse, StreamingResponse
 
@@ -76,6 +77,8 @@ async def lifespan(app: FastAPI):
     async with mcp_context:
         yield
 
+    # responses still running are stored as interrupted before the database connections go away
+    await ai_chat_runner.shutdown()
     for task in background:
         _ = task.cancel()
     for task in background:

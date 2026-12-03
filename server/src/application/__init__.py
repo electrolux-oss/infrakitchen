@@ -23,6 +23,7 @@ from .batch_operations import BatchOperationDTO
 from .blueprints import BlueprintShort
 from .workflows import Workflow
 from .favorites import Favorite
+from .ai_chat import AiConversation
 from .services import ServiceDTO
 from .service_builds import ServiceBuild
 from .worker_templates import WorkerTemplateDTO
@@ -59,6 +60,7 @@ __all__ = [
     "BlueprintShort",
     "Workflow",
     "Favorite",
+    "AiConversation",
     "ServiceDTO",
     "ServiceBuild",
     "WorkerTemplateDTO",

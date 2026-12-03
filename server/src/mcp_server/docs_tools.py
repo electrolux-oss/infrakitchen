@@ -3,6 +3,8 @@ from fastmcp import FastMCP
 from fastmcp.resources import TextResource
 from pydantic import AnyUrl
 
+from .annotations import READ_ONLY
+
 
 def register_docs(mcp: FastMCP, docs_dir: Path) -> None:
     """Register documentation as MCP resources and tools."""
@@ -30,7 +32,7 @@ def register_docs(mcp: FastMCP, docs_dir: Path) -> None:
             )
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_docs(query: str | None = None) -> list[str]:
         """List available documentation files, optionally filtered by filename."""
         files = list(docs_content.keys())
@@ -38,7 +40,7 @@ def register_docs(mcp: FastMCP, docs_dir: Path) -> None:
             files = [f for f in files if query.lower() in f.lower()]
         return sorted(files)
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def read_doc(path: str) -> str:
         """Read a documentation file's content."""
         if path not in docs_content:

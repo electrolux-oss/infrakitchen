@@ -1,0 +1,128 @@
+---
+title: AI Providers
+---
+
+AI integrations connect an AI provider (an API key, or your own llama.cpp server) to [AI Chat](/operations/ai_chat).
+Users chat with an AI integration they have read access to, and the AI uses InfraKitchen's
+[MCP tools](/operations/mcp) with that user's own permissions.
+
+## Anthropic
+
+Follow these steps to connect **Claude** models from Anthropic. Use **Test Connection** before saving:
+it checks the key and that the chosen model is available, without spending tokens.
+
+### Create an API Key
+
+1. In the [Claude Console](https://console.anthropic.com/settings/keys) go to **Settings > API Keys**.
+2. Click **Create Key**. Consider a dedicated workspace with a spend limit for InfraKitchen.
+3. Copy the key; it is shown only once.
+
+### Add the Integration to InfraKitchen
+
+| Field | Description | Default |
+| --- | --- | --- |
+| **Anthropic API Key** | The key from the Claude Console. Stored encrypted and never shown again. | |
+| **Model** | Default model for AI chat, e.g. `claude-opus-5-5`, `claude-sonnet-5-5` or `claude-haiku-5-5`. Once the API key is entered, the field lists the models the key can use; any model ID can also be typed. | `claude-opus-5-5` |
+| **Effort** | How thoroughly the model works: `low`, `medium`, `high`, `xhigh` or `max`. Higher effort is slower and uses more tokens. | `medium` |
+| **Fall back to another model when a request is declined** | When the model declines a request for policy reasons, Anthropic continues it on a fallback model instead of stopping. Only for models that support server-side fallback. | On |
+
+### Share the Integration
+
+The creator of an integration gets admin access to it. To let other users chat with it, give them
+(or their roles) **read** access from the integration's **Policies** tab.
+Everyone with read access uses the same key, so the integration is also where you control cost.
+
+### What Is Sent to the Provider
+
+The same applies to every AI provider:
+
+- The conversation: the user's messages and the AI's replies.
+- Results of the tools the AI calls. These contain whatever InfraKitchen data the user can read
+  through the API: entity names, configuration, statuses, documentation. Encrypted secret values
+  are masked before the AI sees them.
+- A fixed system prompt and the list of InfraKitchen tools.
+
+Review your organization's data policies before enabling AI chat for sensitive environments.
+
+## Google Gemini
+
+Follow these steps to connect **Gemini** models through the Gemini API, with a key from Google AI Studio.
+**Test Connection** checks the key and that the chosen model is available, without spending tokens.
+
+### Create an API Key
+
+1. In [Google AI Studio](https://aistudio.google.com/api-keys) go to **API Keys**.
+2. Click **Create API key** and pick the Google Cloud project it belongs to. Billing and quotas
+   are those of that project; a project on the free tier has low rate limits, and Google may use
+   free-tier data to improve its products.
+3. Copy the key.
+
+### Add the Integration to InfraKitchen
+
+| Field | Description | Default |
+| --- | --- | --- |
+| **Gemini API Key** | The key from Google AI Studio. Stored encrypted and never shown again. | |
+| **Model** | Default model for AI chat, e.g. `gemini-4-hydrogen`, `gemini-4-neon` or `gemini-3.8-flash`. Once the API key is entered, the field lists the models the key can use; any model ID can also be typed. The list includes paid-only models, even for a free-tier key. | `gemini-4-hydrogen` |
+| **Thinking level** | How much the model reasons: `minimal`, `low`, `medium`, `high` or `xhigh`, or **Model default**. Not every model accepts every level, and Test Connection does not check it: an unsupported level fails the first chat message. | Model default |
+
+Some models need a paid project (billing enabled): `gemini-4-neon`, `gemini-4-carbon` and
+`gemini-3.1-pro-preview` have no free tier. Test Connection does not detect this; with a free-tier key
+the first chat message fails with a quota or permission error. The default `gemini-4-hydrogen` works on
+both tiers. See [Gemini API pricing](https://aistudio.google.com/docs/pricing) for the current list.
+
+Share the integration the same way as an [Anthropic](#share-the-integration) one.
+
+Gemini caches repeated parts of the conversation automatically; cached tokens show up in the usage
+under each response. A conversation can switch between an Anthropic and a Gemini integration: the
+earlier replies are sent to the new provider as plain text and tool calls, without the other
+model's reasoning.
+
+## llama.cpp
+
+Follow these steps to chat with a model you host yourself, served by
+[llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` through its OpenAI-compatible API.
+Prompts and tool results stay on your server. **Test Connection** checks that the server is up and
+accepts the API key, without running the model.
+
+### Run llama-server
+
+1. Pick a model that supports tool calling (see llama.cpp's
+   [function calling](https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md)
+   notes); small models often call tools poorly.
+2. Start the server where InfraKitchen's server can reach it, for example:
+
+   ```shell
+   llama-server -m model.gguf --host 0.0.0.0 --port 8080 -c 32768 --api-key "$LLAMA_API_KEY"
+   ```
+
+   - `-c` sets the context size. Every call carries a long system prompt and the tool list, so give it
+     a large context; a request that does not fit fails with an error from the server.
+   - `--api-key` is optional but recommended on a shared network.
+   - The Jinja chat templates that tool calling needs are on by default; do not pass `--no-jinja`.
+3. In router mode (no `-m`), the server serves several models and each request must name one: set
+   **Model** on the integration.
+
+### Add the Integration to InfraKitchen
+
+| Field | Description | Default |
+| --- | --- | --- |
+| **Server URL** | Address of `llama-server` as InfraKitchen's server reaches it, e.g. `http://llama.internal:8080`. A trailing `/v1` is removed. | |
+| **API Key** | The server's `--api-key`, if it has one. Stored encrypted and never shown again. | |
+| **Model** | Leave blank to use the model the server runs. Once the server URL is entered, the field lists the server's models. Required for a server in router mode. | blank |
+| **Reasoning** | For reasoning models: **Off**, **Low**, **Medium** or **High**, or **Server default**. The model's chat template decides what each level does. | Server default |
+| **Max output tokens** | Output tokens per model call. `0` lets the model write until the context is full. | `0` |
+| **Verify the server's TLS certificate** | Turn off only for an `https` server with a self-signed certificate. | On |
+
+Share the integration the same way as an [Anthropic](#share-the-integration) one.
+
+llama.cpp reuses the KV cache for the unchanged start of the conversation, so later messages in a
+chat start faster; reused tokens show up as cached in the usage under each response. A server that is
+still loading its model answers with an error; InfraKitchen retries a few times before giving up.
+
+## Adding Providers
+
+AI providers implement one adapter interface (`AIProviderAdapter` in
+`server/src/core/adapters/provider_adapters.py`). An adapter turns one model call into
+provider-neutral messages and stream events; the chat service runs the conversation and the tools.
+To add a provider, write an adapter that also subclasses `IntegrationProvider`, add its
+configuration to the integration schema, and add its form to the UI.
