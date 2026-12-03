@@ -9,6 +9,7 @@ import {
   updatedWithCreatorFilterColumn,
 } from "../../common/components/entity_table/tableColumns";
 import { Label } from "../../common/components/labels";
+import { ProviderIcon } from "../../icons/Icons";
 import { RenderCellParams } from "../../ui";
 import { integrationTypeOptions, pickableProviders } from "../constants";
 import { integrationCreateOptions } from "../createOptions";
@@ -43,6 +44,12 @@ export const integrationTableColumns: EntityTableColumn[] = [
   },
   {
     ...providerColumn("integrationProvider"),
+    renderCardCell: (params: RenderCellParams) =>
+      params.value ? (
+        <span className="flex size-10 items-center justify-center rounded-surface border border-solid border-divider bg-canvas">
+          <ProviderIcon provider={params.value} size={24} />
+        </span>
+      ) : null,
     filter: {
       field: "integration_provider",
       label: "Provider",

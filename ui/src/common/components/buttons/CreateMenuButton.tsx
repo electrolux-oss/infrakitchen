@@ -107,9 +107,19 @@ export const CreateMenuButton = ({
         transformOrigin={{ vertical: "top", horizontal: "right" }}
       >
         {allowed.map((option) => (
-          <MenuItem key={option.path} onClick={() => open(option)}>
-            {option.icon && <ListItemIcon>{option.icon}</ListItemIcon>}
-            <ListItemText>{option.label}</ListItemText>
+          <MenuItem
+            key={option.path}
+            className="min-h-8 py-0.5"
+            onClick={() => open(option)}
+          >
+            {option.icon && (
+              <ListItemIcon className="w-4 [&_svg]:size-4">
+                {option.icon}
+              </ListItemIcon>
+            )}
+            <ListItemText className="my-0" primaryClassName="font-normal">
+              {option.label}
+            </ListItemText>
           </MenuItem>
         ))}
       </Menu>
