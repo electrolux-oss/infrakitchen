@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { useNavigate } from "react-router";
 
@@ -7,81 +7,36 @@ import { entityIcons } from "../../common/components/entities/entityIcons";
 import { EntityFetchTable } from "../../common/components/entity_table/EntityFetchTable";
 import { useConfig } from "../../common/context/ConfigContext";
 import PageContainer from "../../common/PageContainer";
-import {
-  HeroArchiveBoxIcon,
-  HeroBellIcon,
-  HeroCloudIcon,
-  HeroCodeBracketSquareIcon,
-} from "../../icons";
-import {
-  Button,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Link,
-} from "../../ui";
+import { HeroPlusCircleIcon } from "../../icons";
+import { Button, Link } from "../../ui";
+import { IntegrationCreateDialog } from "../components/IntegrationCreateDialog";
 import { integrationTableColumns } from "../components/integrationTableConfig";
-import { integrationTypeOptions, pickableProviders } from "../constants";
-import { IntegrationType } from "../types";
-
-const CONNECT_ICONS: Record<IntegrationType, ReactNode> = {
-  [IntegrationType.GIT]: <HeroCodeBracketSquareIcon />,
-  [IntegrationType.CLOUD]: <HeroCloudIcon />,
-  [IntegrationType.NOTIFICATION]: <HeroBellIcon />,
-  [IntegrationType.CONTAINER_REGISTRY]: <HeroArchiveBoxIcon />,
-};
 
 const IntegrationsPage = () => {
   const { linkPrefix } = useConfig();
   const navigate = useNavigate();
-  const [connectMenu, setConnectMenu] = useState<{
-    anchor: HTMLElement;
-    type: IntegrationType;
-  } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const actions = (
     <PermissionWrapper
       requiredPermission="api:integration"
       permissionAction="write"
     >
-      <div className="flex gap-2">
-        {integrationTypeOptions.map(({ label, value }) => (
-          <Button
-            key={value}
-            startIcon={CONNECT_ICONS[value]}
-            onClick={(e) =>
-              setConnectMenu({ anchor: e.currentTarget, type: value })
-            }
-          >
-            Connect {label}
-          </Button>
-        ))}
-      </div>
-      <Menu
-        anchorEl={connectMenu?.anchor}
-        open={Boolean(connectMenu)}
-        onClose={() => setConnectMenu(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-        transformOrigin={{ vertical: "top", horizontal: "left" }}
+      <Button
+        startIcon={<HeroPlusCircleIcon />}
+        onClick={() => setCreateOpen(true)}
       >
-        {pickableProviders
-          .filter((provider) => provider.type === connectMenu?.type)
-          .map((provider) => (
-            <MenuItem
-              key={provider.slug}
-              onClick={() => {
-                setConnectMenu(null);
-                navigate(`${linkPrefix}integrations/${provider.slug}/setup`);
-              }}
-            >
-              <ListItemIcon className="text-fg">
-                <provider.icon width="20" height="20" />
-              </ListItemIcon>
-              <ListItemText>{provider.name}</ListItemText>
-            </MenuItem>
-          ))}
-      </Menu>
+        Create
+      </Button>
+      {createOpen && (
+        <IntegrationCreateDialog
+          onClose={() => setCreateOpen(false)}
+          onSelect={(provider) => {
+            setCreateOpen(false);
+            navigate(`${linkPrefix}integrations/${provider.slug}/setup`);
+          }}
+        />
+      )}
     </PermissionWrapper>
   );
 
@@ -91,7 +46,7 @@ const IntegrationsPage = () => {
       icon={entityIcons.integration}
       description={
         <>
-          Manage your Git and Cloud{" "}
+          Manage your{" "}
           <Link
             href="https://opensource.electrolux.one/infrakitchen/integrations/overview/"
             target="_blank"

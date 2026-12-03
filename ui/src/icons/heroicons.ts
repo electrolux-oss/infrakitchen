@@ -58,6 +58,7 @@ import heroEyeSlashData from "@iconify-icons/heroicons/eye-slash";
 import heroFingerPrintData from "@iconify-icons/heroicons/finger-print";
 import heroFolderData from "@iconify-icons/heroicons/folder";
 import heroFolderOpenData from "@iconify-icons/heroicons/folder-open";
+import heroFunnelData from "@iconify-icons/heroicons/funnel";
 import heroHashtagData from "@iconify-icons/heroicons/hashtag";
 import heroHeartData from "@iconify-icons/heroicons/heart";
 import heroHeartSolidData from "@iconify-icons/heroicons/heart-solid";
@@ -403,6 +404,10 @@ export const HeroFingerPrintIcon = /* @__PURE__ */ createIcon(
 export const HeroFolderIcon = /* @__PURE__ */ createIcon(
   heroFolderData,
   "HeroFolder",
+);
+export const HeroFunnelIcon = /* @__PURE__ */ createIcon(
+  heroFunnelData,
+  "HeroFunnel",
 );
 export const HeroKeyIcon = /* @__PURE__ */ createIcon(heroKeyData, "HeroKey");
 export const HeroMoonIcon = /* @__PURE__ */ createIcon(

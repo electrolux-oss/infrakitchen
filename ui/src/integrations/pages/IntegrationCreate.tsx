@@ -3,7 +3,7 @@ import { useCallback, useState, useMemo } from "react";
 import { Control, useForm, Controller } from "react-hook-form";
 import { useNavigate } from "react-router";
 
-import { useConfig, StyledTab, LabelInput } from "../../common";
+import { useConfig, LabelInput } from "../../common";
 import CreatePageContainer from "../../common/CreatePageContainer";
 import {
   useCreatePageBack,
@@ -16,6 +16,7 @@ import {
   Card,
   CardContent,
   CardHeader,
+  Tab,
   Tabs,
   Link,
   StepNumber,
@@ -162,6 +163,10 @@ const IntegrationCreatePage = () => {
     }
   }, [ikApi, getValues, trigger, formProviderSlug]);
 
+  const hasInstructions =
+    (providerObject?.instructions.length ?? 0) > 0 ||
+    Boolean(providerObject?.tokenLink);
+
   if (!providerObject) {
     return (
       <CreatePageContainer title="Integration Not Found">
@@ -194,23 +199,17 @@ const IntegrationCreatePage = () => {
       }
     >
       {hasMultipleAuthMethods && (
-        <div className="mb-6 w-full min-w-80">
+        <div className="mb-6">
           <Tabs
-            hideIndicator
+            appearance="segmented"
             value={connectionType}
             onChange={(_, newValue: ConnectionType) => {
               setConnectionType(newValue);
             }}
-            variant="fullWidth"
+            aria-label="Authentication method"
           >
-            <StyledTab
-              label="Token Authentication"
-              value={ConnectionType.TOKEN}
-            />
-            <StyledTab
-              label="SSH Key Authentication"
-              value={ConnectionType.SSH}
-            />
+            <Tab label="Token Authentication" value={ConnectionType.TOKEN} />
+            <Tab label="SSH Key Authentication" value={ConnectionType.SSH} />
           </Tabs>
         </div>
       )}
@@ -219,7 +218,9 @@ const IntegrationCreatePage = () => {
           title={
             <div className="flex items-center">
               {providerObject.icon && (
-                <providerObject.icon width="50" height="50" />
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-surface border border-solid border-divider bg-canvas">
+                  <providerObject.icon width="28" height="28" />
+                </span>
               )}
               <div className="ml-4">
                 <h2 className="m-0 text-h6">
@@ -232,28 +233,30 @@ const IntegrationCreatePage = () => {
             </div>
           }
         />
-        <CardContent>
-          {/* Inline code inside instruction steps renders through the shared
+        {hasInstructions && (
+          <CardContent>
+            {/* Inline code inside instruction steps renders through the shared
               InlineCode component; block snippets keep the code-font look. */}
-          <div className="mx-6 rounded-surface bg-hover p-4 [&_pre]:m-1 [&_pre]:overflow-x-auto [&_pre]:rounded-code [&_pre]:bg-hover [&_pre]:p-2 [&_pre]:font-mono [&_pre]:text-[0.85em] [&_pre]:whitespace-pre-wrap">
-            <p className="m-0 mb-2 text-body2 font-semibold">
-              How to connect to {providerObject.name}:
-            </p>
-            <div className="flex flex-col gap-2">
-              {providerObject.instructions.map((line, index) => (
-                <div className="flex gap-3" key={index}>
-                  <StepNumber className="mt-[0.8px]" step={index + 1} />
-                  <span className="self-center">{line}</span>
-                </div>
-              ))}
+            <div className="mx-6 rounded-surface bg-hover p-4 [&_pre]:m-1 [&_pre]:overflow-x-auto [&_pre]:rounded-code [&_pre]:bg-hover [&_pre]:p-2 [&_pre]:font-mono [&_pre]:text-[0.85em] [&_pre]:whitespace-pre-wrap">
+              <p className="m-0 mb-2 text-body2 font-semibold">
+                How to connect to {providerObject.name}:
+              </p>
+              <div className="flex flex-col gap-2">
+                {providerObject.instructions.map((line, index) => (
+                  <div className="flex gap-3" key={index}>
+                    <StepNumber className="mt-[0.8px]" step={index + 1} />
+                    <span className="self-center">{line}</span>
+                  </div>
+                ))}
+              </div>
+              {providerObject.tokenLink && (
+                <Link className="mt-4 block" href={providerObject.tokenLink}>
+                  Open {providerObject.name} Settings
+                </Link>
+              )}
             </div>
-            {providerObject.tokenLink && (
-              <Link className="mt-4 block" href={providerObject.tokenLink}>
-                Open {providerObject.name} Settings
-              </Link>
-            )}
-          </div>
-        </CardContent>
+          </CardContent>
+        )}
       </Card>{" "}
       <Card className="w-full min-w-80 rounded-surface border border-divider shadow-none">
         <CardHeader

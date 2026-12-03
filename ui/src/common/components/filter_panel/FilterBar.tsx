@@ -1,6 +1,6 @@
 import { ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { HeroAdjustmentsHorizontalIcon } from "../../../icons";
+import { HeroFunnelIcon } from "../../../icons";
 import { Button, Label } from "../../../ui";
 import { cn } from "../../../utils/cn";
 
@@ -92,7 +92,7 @@ export const FilterBar = ({
     <div className={cn("flex w-full flex-wrap items-center gap-2", className)}>
       <Button
         variant="outlined"
-        startIcon={<HeroAdjustmentsHorizontalIcon />}
+        startIcon={<HeroFunnelIcon />}
         onClick={(e) => setPickerAnchor(e.currentTarget)}
         aria-haspopup="listbox"
         aria-expanded={Boolean(pickerAnchor)}
