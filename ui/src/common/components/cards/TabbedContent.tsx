@@ -2,9 +2,13 @@ import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useLocation, useNavigate, useParams } from "react-router";
 
-import { HeroChevronDownIcon } from "../../../icons";
-import { Menu, MenuItem, Tab, Tabs } from "../../../ui";
-import { usePermissionProvider } from "../../context";
+import {
+  HeroChevronDownIcon,
+  HeroChevronLeftIcon,
+  HeroChevronRightIcon,
+} from "../../../icons";
+import { Menu, MenuItem, Tab, Tabs, Tooltip } from "../../../ui";
+import { useLocalStorage, usePermissionProvider } from "../../context";
 
 import { useEntitySidebar } from "./EntitySidebar";
 
@@ -26,6 +30,9 @@ interface TabbedContentProps {
 const moreButtonClass =
   "ml-6 inline-flex shrink-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-sans text-body2 font-medium whitespace-nowrap text-fg-muted hover:text-fg";
 
+/** Local storage key for the entity sidebar's collapsed state. */
+const SIDEBAR_COLLAPSED_KEY = "entitySidebarCollapsed";
+
 export const TabbedContent = ({
   tabs,
   defaultTab,
@@ -34,6 +41,8 @@ export const TabbedContent = ({
 }: TabbedContentProps) => {
   const { permissions } = usePermissionProvider();
   const sidebar = useEntitySidebar();
+  const { get: getStored, setKey: setStored } = useLocalStorage();
+  const sidebarCollapsed = Boolean(getStored(SIDEBAR_COLLAPSED_KEY));
   const { tab: activeTabFromPath } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -170,87 +179,114 @@ export const TabbedContent = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        className="relative flex min-w-0 items-center border-b border-divider"
-        ref={tabBarRef}
-      >
-        <Tabs
-          className="min-w-0"
-          value={activeTab.label}
-          onChange={(_, v) => selectTab(v)}
+      <div className="flex items-center gap-2 border-b border-divider">
+        <div
+          className="relative flex min-w-0 flex-1 items-center"
+          ref={tabBarRef}
         >
-          {orderedBarTabs.map(({ label, tabLabel }) => (
-            <Tab key={label} label={tabLabel ?? label} value={label} />
-          ))}
-        </Tabs>
-        {overflowTabs.length > 0 && (
-          <>
+          <Tabs
+            className="min-w-0"
+            value={activeTab.label}
+            onChange={(_, v) => selectTab(v)}
+          >
+            {orderedBarTabs.map(({ label, tabLabel }) => (
+              <Tab key={label} label={tabLabel ?? label} value={label} />
+            ))}
+          </Tabs>
+          {overflowTabs.length > 0 && (
+            <>
+              <button
+                type="button"
+                className={moreButtonClass}
+                onClick={(e) => setMoreAnchor(e.currentTarget)}
+                aria-haspopup="menu"
+                aria-expanded={Boolean(moreAnchor)}
+                aria-label={`More tabs (${overflowTabs.length})`}
+              >
+                More
+                <HeroChevronDownIcon className="size-4 shrink-0" />
+              </button>
+              <Menu
+                anchorEl={moreAnchor}
+                open={Boolean(moreAnchor)}
+                onClose={() => setMoreAnchor(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}
+              >
+                {overflowTabs.map(({ label, tabLabel }) => (
+                  <MenuItem
+                    key={label}
+                    onClick={() => {
+                      setMoreAnchor(null);
+                      selectTab(label);
+                    }}
+                  >
+                    {tabLabel ?? label}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </>
+          )}
+          {/* Hidden, non-interactive copy of every tab plus the "More" button,
+            used only to measure how many tabs fit. */}
+          <div
+            className="pointer-events-none invisible absolute top-0 left-0 flex h-0 w-max overflow-hidden whitespace-nowrap"
+            ref={measureRef}
+            aria-hidden
+          >
+            {/* Tabs must be rendered inside a Tabs container. */}
+            <Tabs className="shrink-0" value={false}>
+              {visibleTabs.map(({ label, tabLabel }) => (
+                <Tab
+                  key={label}
+                  data-measure-tab
+                  tabIndex={-1}
+                  label={tabLabel ?? label}
+                  value={label}
+                />
+              ))}
+            </Tabs>
             <button
               type="button"
+              data-measure-more
+              tabIndex={-1}
               className={moreButtonClass}
-              onClick={(e) => setMoreAnchor(e.currentTarget)}
-              aria-haspopup="menu"
-              aria-expanded={Boolean(moreAnchor)}
-              aria-label={`More tabs (${overflowTabs.length})`}
             >
               More
               <HeroChevronDownIcon className="size-4 shrink-0" />
             </button>
-            <Menu
-              anchorEl={moreAnchor}
-              open={Boolean(moreAnchor)}
-              onClose={() => setMoreAnchor(null)}
-              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-              transformOrigin={{ vertical: "top", horizontal: "right" }}
-            >
-              {overflowTabs.map(({ label, tabLabel }) => (
-                <MenuItem
-                  key={label}
-                  onClick={() => {
-                    setMoreAnchor(null);
-                    selectTab(label);
-                  }}
-                >
-                  {tabLabel ?? label}
-                </MenuItem>
-              ))}
-            </Menu>
-          </>
-        )}
-        {/* Hidden, non-interactive copy of every tab plus the "More" button,
-            used only to measure how many tabs fit. */}
-        <div
-          className="pointer-events-none invisible absolute top-0 left-0 flex h-0 w-max overflow-hidden whitespace-nowrap"
-          ref={measureRef}
-          aria-hidden
-        >
-          {/* Tabs must be rendered inside a Tabs container. */}
-          <Tabs className="shrink-0" value={false}>
-            {visibleTabs.map(({ label, tabLabel }) => (
-              <Tab
-                key={label}
-                data-measure-tab
-                tabIndex={-1}
-                label={tabLabel ?? label}
-                value={label}
-              />
-            ))}
-          </Tabs>
-          <button
-            type="button"
-            data-measure-more
-            tabIndex={-1}
-            className={moreButtonClass}
-          >
-            More
-            <HeroChevronDownIcon className="size-4 shrink-0" />
-          </button>
+          </div>
         </div>
+        {sidebar && (
+          <Tooltip title={sidebarCollapsed ? "Show details" : "Hide details"}>
+            <button
+              type="button"
+              aria-label={sidebarCollapsed ? "Show details" : "Hide details"}
+              aria-expanded={!sidebarCollapsed}
+              onClick={() =>
+                setStored(SIDEBAR_COLLAPSED_KEY, !sidebarCollapsed)
+              }
+              className="hidden size-7 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-fg-muted transition-colors hover:bg-hover hover:text-fg lg:grid"
+            >
+              {sidebarCollapsed ? (
+                <HeroChevronLeftIcon fontSize="small" />
+              ) : (
+                <HeroChevronRightIcon fontSize="small" />
+              )}
+            </button>
+          </Tooltip>
+        )}
       </div>
       {sidebar ? (
-        <div className="grid grid-cols-[minmax(0,_1fr)] items-start gap-4 lg:grid-cols-[minmax(0,_1fr)_360px]">
+        <div
+          className={`grid grid-cols-[minmax(0,_1fr)] items-start gap-4 ${
+            sidebarCollapsed ? "" : "lg:grid-cols-[minmax(0,_1fr)_360px]"
+          }`}
+        >
           <div className="flex min-w-0 flex-col gap-4">{activeTab.content}</div>
-          {sidebar}
+          <div className={sidebarCollapsed ? "lg:hidden" : undefined}>
+            {sidebar}
+          </div>
         </div>
       ) : (
         activeTab.content
