@@ -48,10 +48,13 @@ function TypeOption({ type }: { type: AllowedCreateEntityType }) {
  */
 export function GlobalCreateDialog({
   types,
+  initialTypeKey,
   onClose,
 }: {
   /** Entity types the user may create, in menu order. */
   types: AllowedCreateEntityType[];
+  /** Type to preselect, overriding the page/last-used default. */
+  initialTypeKey?: string;
   onClose: () => void;
 }) {
   const prefills = useRegisteredCreatePrefills();
@@ -60,6 +63,8 @@ export function GlobalCreateDialog({
   // Mounted per opening: start from the type the current page offers prefill
   // for, else the type created last.
   const [typeKey, setTypeKey] = useState(() => {
+    const initial = types.find((type) => type.key === initialTypeKey);
+    if (initial) return initial.key;
     const fromPage = types.find((type) => prefills[type.path]);
     const last = types.find(
       (type) => type.key === getStored(LAST_TYPE_STORAGE_KEY),
