@@ -82,6 +82,34 @@ export const REMOVE_SERVICE_BASE_IMAGE_REGISTRY_MUTATION = `
   }
 `;
 
+export const SET_SERVICE_BUILD_SECRET_MUTATION = `
+  mutation SetServiceBuildSecret(
+    $serviceId: UUID!
+    $name: String!
+    $value: String
+    $secretId: UUID
+    $secretKey: String
+  ) {
+    setServiceBuildSecret(
+      serviceId: $serviceId
+      name: $name
+      value: $value
+      secretId: $secretId
+      secretKey: $secretKey
+    ) {
+      id
+    }
+  }
+`;
+
+export const REMOVE_SERVICE_BUILD_SECRET_MUTATION = `
+  mutation RemoveServiceBuildSecret($serviceId: UUID!, $name: String!) {
+    removeServiceBuildSecret(serviceId: $serviceId, name: $name) {
+      id
+    }
+  }
+`;
+
 export const SYNC_SERVICE_SOURCE_CODE_MUTATION = `
   mutation SyncServiceSourceCode($id: UUID!) {
     syncServiceSourceCode(id: $id) {

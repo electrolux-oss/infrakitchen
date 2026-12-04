@@ -6,6 +6,7 @@ from strawberry.types import Info
 from strawberry.experimental import pydantic as strawberry_pydantic
 
 from application.services.dependencies import get_service_service
+from application.services.model import ServiceSecretScope
 from application.services.schema import ServiceCreate, ServiceUpdate
 from application.services.service import ServiceService
 from application.source_codes.dependencies import get_source_code_service
@@ -122,6 +123,34 @@ class ServiceMutation:
     ) -> ServiceType:
         service = await _editable_service(info, service_id)
         return await service.remove_base_image_registry(service_id, integration_id, info.context["request"].state.user)
+
+    @strawberry.mutation(permission_classes=[IsAuthenticated])
+    async def set_service_build_secret(
+        self,
+        info: Info,
+        service_id: uuid.UUID,
+        name: str,
+        value: str | None = None,
+        secret_id: uuid.UUID | None = None,
+        secret_key: str | None = None,
+    ) -> ServiceType:
+        service = await _editable_service(info, service_id)
+        return await service.set_secret(
+            service_id,
+            ServiceSecretScope.BUILD,
+            name,
+            info.context["request"].state.user,
+            value=value,
+            secret_id=secret_id,
+            secret_key=secret_key,
+        )
+
+    @strawberry.mutation(permission_classes=[IsAuthenticated])
+    async def remove_service_build_secret(self, info: Info, service_id: uuid.UUID, name: str) -> ServiceType:
+        service = await _editable_service(info, service_id)
+        return await service.remove_secret(
+            service_id, ServiceSecretScope.BUILD, name, info.context["request"].state.user
+        )
 
     @strawberry.mutation(permission_classes=[IsAuthenticated])
     async def sync_service_source_code(self, info: Info, id: uuid.UUID) -> SourceCodeType:

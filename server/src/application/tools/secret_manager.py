@@ -1,3 +1,4 @@
+import json
 import logging
 
 
@@ -31,6 +32,19 @@ class SecretManager:
         self.integration_service: IntegrationService = integration_service
 
     async def get_credentials(self, secret: SecretDTO, environment_variables: dict[str, str]) -> None:
+        self.logger.info(f"Exporting secrets with provider {secret.secret_provider}")
+        secret_provider_adapter_instance = await self._secret_provider(secret)
+        await secret_provider_adapter_instance.add_secrets_to_env()
+        environment_variables.update(**secret_provider_adapter_instance.environment_variables)
+
+    async def get_values(self, secret: SecretDTO) -> dict[str, str]:
+        secret_provider_adapter_instance = await self._secret_provider(secret)
+        return {
+            key: value if isinstance(value, str) else json.dumps(value)
+            for key, value in (await secret_provider_adapter_instance.get_secret_values()).items()
+        }
+
+    async def _secret_provider(self, secret: SecretDTO) -> SecretProviderAdapter:
         secret_provider_adapter: type[SecretProviderAdapter] | None = SecretProviderAdapter.adapters.get(
             secret.secret_provider
         )
@@ -38,7 +52,6 @@ class SecretManager:
         if not secret_provider_adapter:
             raise CannotProceed(f"Provider {secret.secret_provider} is not supported")
 
-        self.logger.info(f"Exporting secrets with provider {secret.secret_provider}")
         # use separate environment for authentication to avoid mixing credentials
         ev: dict[str, str] = {}
 
@@ -65,16 +78,13 @@ class SecretManager:
             await integration_provider_adapter_instance.authenticate()
             ev.update(**integration_provider_adapter_instance.environment_variables)
 
-        secret_provider_adapter_instance: SecretProviderAdapter = secret_provider_adapter(
+        return secret_provider_adapter(
             **{
                 "logger": self.logger,
                 "configuration": secret.configuration,
                 "environment_variables": ev,
             }
         )
-
-        await secret_provider_adapter_instance.add_secrets_to_env()
-        environment_variables.update(**secret_provider_adapter_instance.environment_variables)
 
 
 def get_secret_manager(

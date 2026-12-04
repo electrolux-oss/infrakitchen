@@ -6,15 +6,22 @@ interface PlatformSelectorProps {
   value: string[];
   onChange: (value: string[]) => void;
   disabled?: boolean;
+  labelledBy?: string;
 }
 
 export const PlatformSelector = ({
   value,
   onChange,
   disabled,
+  labelledBy,
 }: PlatformSelectorProps) => (
   <div>
-    <div className="flex flex-wrap gap-x-4">
+    <div
+      role="group"
+      aria-labelledby={labelledBy}
+      aria-label={labelledBy ? undefined : "Platforms"}
+      className="flex flex-wrap gap-x-4"
+    >
       {IMAGE_PLATFORMS.map((platform) => (
         <FormControlLabel
           key={platform.id}

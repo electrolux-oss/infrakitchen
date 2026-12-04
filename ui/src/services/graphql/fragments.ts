@@ -29,6 +29,7 @@ export const SERVICE_GRAPHQL_FIELDS = {
     sourceCode: "sourceCode",
     registries: "registries",
     baseImageRegistries: "baseImageRegistries",
+    buildSecrets: "buildSecrets",
   } as const,
 };
 
@@ -72,6 +73,15 @@ const SERVICE_REGISTRY_FIELDS = `
   ${buildNestedSelection("registryIntegration", REGISTRY_INTEGRATION_FIELDS)}
 `;
 
+const SERVICE_BUILD_SECRET_FIELDS = `
+  id
+  name
+  source
+  secretKey
+  updatedAt
+  ${buildNestedSelection("secret", "id name secretProvider entityName")}
+`;
+
 const SERVICE_BUILD_IMAGE_FIELDS = `
   registryIntegrationId
   registryName
@@ -105,6 +115,7 @@ export const SERVICE_DETAIL_FIELDS = `
   ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.sourceCode, SOURCE_CODE_FIELDS)}
   ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.registries, SERVICE_REGISTRY_FIELDS)}
   ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.baseImageRegistries, REGISTRY_INTEGRATION_FIELDS)}
+  ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.buildSecrets, SERVICE_BUILD_SECRET_FIELDS)}
 `;
 
 export const SERVICE_BUILD_FIELDS = `
@@ -113,6 +124,7 @@ export const SERVICE_BUILD_FIELDS = `
   commitSha
   tag
   platforms
+  secretNames
   imageDigest
   status
   startedAt

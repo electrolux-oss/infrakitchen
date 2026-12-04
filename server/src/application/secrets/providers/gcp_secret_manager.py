@@ -43,13 +43,12 @@ class GcpSecretManagerProvider(SecretProviderAdapter):
             raise e
 
     @override
-    async def add_secrets_to_env(self, **kwargs) -> None:
+    async def get_secret_values(self) -> dict[str, str]:
         secret = await self.client.get_secret(self.secret_name, self.region)
         try:
             secrets_dict = json.loads(secret.payload.data.decode("UTF-8"))
-            if not isinstance(secrets_dict, dict):
-                raise ValueError("The secret retrieved is not a valid JSON object")
-            for key, value in secrets_dict.items():
-                self.environment_variables[f"TF_VAR_{key}"] = value
         except json.JSONDecodeError as e:
             raise ValueError("The secret retrieved is not a valid JSON") from e
+        if not isinstance(secrets_dict, dict):
+            raise ValueError("The secret retrieved is not a valid JSON object")
+        return secrets_dict
