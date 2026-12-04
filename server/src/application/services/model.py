@@ -1,4 +1,5 @@
 from datetime import datetime, UTC
+from enum import StrEnum
 import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -6,9 +7,23 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from application.integrations.model import Integration
 from application.projects.model import Project
+from application.secrets.model import Secret
 from application.source_codes.model import SourceCode
 from core.base_models import Base, BaseRevision
-from sqlalchemy import UUID, Column, DateTime, ForeignKey, Index, JSON, Table, UniqueConstraint, func, text
+from sqlalchemy import (
+    UUID,
+    CheckConstraint,
+    Column,
+    DateTime,
+    Enum as SQLAlchemyEnum,
+    ForeignKey,
+    Index,
+    JSON,
+    Table,
+    UniqueConstraint,
+    func,
+    text,
+)
 
 from core.users.model import User, UserDTO
 
@@ -49,6 +64,44 @@ class ServiceRegistry(Base):
     )
 
 
+class ServiceSecretScope(StrEnum):
+    BUILD = "build"
+
+
+class ServiceSecret(Base):
+    __tablename__: str = "service_secrets"
+
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("services.id", name="fk_service_secret_service_id", ondelete="CASCADE"),
+    )
+    scope: Mapped[ServiceSecretScope] = mapped_column(
+        SQLAlchemyEnum(ServiceSecretScope, name="service_secret_scope", native_enum=False, length=32),
+        default=ServiceSecretScope.BUILD,
+    )
+    name: Mapped[str] = mapped_column()
+    value: Mapped[str | None] = mapped_column(nullable=True)
+    secret_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("secrets.id", name="fk_service_secret_secret_id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    secret: Mapped["Secret | None"] = relationship("Secret", lazy="joined")
+    secret_key: Mapped[str | None] = mapped_column(nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), onupdate=func.now(), default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("service_id", "scope", "name", name="uq_service_secret_name"),
+        CheckConstraint(
+            "(value IS NOT NULL AND secret_id IS NULL AND secret_key IS NULL)"
+            " OR (value IS NULL AND secret_id IS NOT NULL AND secret_key IS NOT NULL)",
+            name="ck_service_secret_source",
+        ),
+    )
+
+
 class Service(BaseRevision):
     __tablename__: str = "services"
 
@@ -77,6 +130,11 @@ class Service(BaseRevision):
     )
     base_image_registries: Mapped[list[Integration]] = relationship(
         secondary=service_base_image_registries, lazy="selectin"
+    )
+    secrets: Mapped[list[ServiceSecret]] = relationship(
+        lazy="selectin",
+        order_by=(ServiceSecret.scope, ServiceSecret.name),
+        cascade="all, delete-orphan",
     )
     dockerfile_path: Mapped[str] = mapped_column(default="Dockerfile", server_default="Dockerfile")
     build_context: Mapped[str] = mapped_column(default=".", server_default=".")

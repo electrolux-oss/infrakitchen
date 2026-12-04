@@ -16,6 +16,7 @@ import { GqlServiceSourceCode } from "../graphql/transforms";
 import { ServiceCommits } from "./ServiceCommits";
 import { ServiceNotificationSubscribersTable } from "./ServiceNotificationSubscribersTable";
 import { ServicePermissions } from "./ServicePermissions";
+import { ServiceSecrets } from "./ServiceSecrets";
 import { ServiceSidebar } from "./ServiceSidebar";
 
 export const ServiceContent = () => {
@@ -43,6 +44,13 @@ export const ServiceContent = () => {
           Set a code repository on this service to see its commits.
         </Alert>
       ),
+    },
+    {
+      label: "Secrets",
+      tabLabel: entity.buildSecrets?.length ? (
+        <CountLabel label="Secrets" count={entity.buildSecrets.length} />
+      ) : undefined,
+      content: <ServiceSecrets service={entity} />,
     },
     {
       label: "Policies",

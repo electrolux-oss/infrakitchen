@@ -328,6 +328,9 @@ export const ServiceCommits = ({
           commit={buildCommit}
           registries={registries}
           defaultPlatforms={service.buildPlatforms}
+          secretNames={(service.buildSecrets ?? []).map(
+            (secret) => secret.name,
+          )}
           usedTags={usedTags}
           loading={startingSha === buildCommit.sha}
           onClose={() => setBuildCommit(null)}
@@ -344,6 +347,7 @@ interface BuildTagDialogProps {
   commit: GqlSourceCodeCommit;
   registries: GqlServiceRegistry[];
   defaultPlatforms: string[];
+  secretNames: string[];
   usedTags: Set<string>;
   loading: boolean;
   onClose: () => void;
@@ -354,6 +358,7 @@ const BuildTagDialog = ({
   commit,
   registries,
   defaultPlatforms,
+  secretNames,
   usedTags,
   loading,
   onClose,
@@ -400,10 +405,24 @@ const BuildTagDialog = ({
           margin="normal"
           autoFocus
         />
-        <div className="mt-2 text-body2 font-medium text-fg-muted">
+        <div
+          id="build-platforms-label"
+          className="mt-2 text-body2 font-medium text-fg-muted"
+        >
           Platforms
         </div>
-        <PlatformSelector value={platforms} onChange={setPlatforms} />
+        <PlatformSelector
+          value={platforms}
+          onChange={setPlatforms}
+          labelledBy="build-platforms-label"
+        />
+        <div className="mt-2 text-body2 font-medium text-fg-muted">Secrets</div>
+        <p
+          className="m-0 mt-1 text-body2 break-all text-fg-muted"
+          style={secretNames.length ? { fontFamily: CODE_FONT_FAMILY } : {}}
+        >
+          {secretNames.length ? secretNames.join(", ") : "None"}
+        </p>
         <div className="mt-2 text-body2 font-medium text-fg-muted">
           Pushed as
         </div>

@@ -9,15 +9,19 @@ from uuid import UUID
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from application.integrations.dependencies import get_integration_service
 from application.integrations.model import Integration, IntegrationDTO
+from application.secrets.model import SecretDTO
 from application.services.crud import ServiceCRUD
-from application.services.model import Service
+from application.services.model import Service, ServiceSecretScope
 from application.source_codes.model import SourceCode
+from application.tools.secret_manager import SecretManager, get_secret_manager
 from core.adapters.provider_adapters import ContainerRegistryProvider, IntegrationProvider
 from core.constants.model import ModelActions, ModelStatus
 from core.custom_entity_log_controller import EntityLogger
 from core.config import Settings
-from core.errors import CannotProceed, CloudWrongCredentials
+from core.errors import CannotProceed, CloudWrongCredentials, EntityNotFound
+from core.models.encrypted_secret import decrypt_secret
 from core.tools.git_client import GitClient
 from core.users.model import UserDTO
 from core.utils.event_sender import EventSender
@@ -65,6 +69,7 @@ class ServiceBuildTask:
         event_sender: EventSender,
         action: ModelActions,
         builder: KubernetesJobBuilder,
+        secret_manager: SecretManager,
     ) -> None:
         self.session: AsyncSession = session
         self.crud: ServiceBuildCRUD = crud
@@ -75,6 +80,7 @@ class ServiceBuildTask:
         self.event_sender: EventSender = event_sender
         self.action: ModelActions = action
         self.builder: KubernetesJobBuilder = builder
+        self.secret_manager: SecretManager = secret_manager
 
     async def start_pipeline(self):
         if self.action != ModelActions.BUILD:
@@ -83,7 +89,7 @@ class ServiceBuildTask:
         build = self.service_build_instance
         if build.status == ModelStatus.IN_PROGRESS:
             self.logger.info("Following the build Job again from its start")
-            await self.wait_for_job()
+            await self.wait_for_job(await self.secret_values_to_mask())
             return
         if build.status != ModelStatus.QUEUED:
             self.logger.info(f"Build is {build.status}, nothing to do")
@@ -148,6 +154,9 @@ class ServiceBuildTask:
                 )
             pull_logins[login.registry] = login
 
+        secrets = await self.resolve_build_secrets()
+        build.secret_names = sorted(secrets)
+
         build.started_at = datetime.now(UTC)
         workspace_root = tempfile.mkdtemp(prefix="ik-build-")
         try:
@@ -171,13 +180,43 @@ class ServiceBuildTask:
                 "org.opencontainers.image.source": without_credentials(source_code.source_code_url),
             },
             platforms=tuple(build.platforms),
+            secrets=secrets,
         )
         platforms = f" for {', '.join(request.platforms)}" if request.platforms else ""
         for name in request.images:
             self.logger.info(f"Building {name}{platforms}")
+        if secrets:
+            self.logger.info(f"Build secrets: {', '.join(sorted(secrets))}")
         await self.builder.start(build.id, source, request, self.logger)
         await self.change_status(ModelStatus.IN_PROGRESS)
-        await self.wait_for_job()
+        await self.wait_for_job(list(secrets.values()))
+
+    async def resolve_build_secrets(self) -> dict[str, str]:
+        secrets: dict[str, str] = {}
+        secret_values: dict[UUID, dict[str, str]] = {}
+        for build_secret in self.service.secrets:
+            if build_secret.scope != ServiceSecretScope.BUILD:
+                continue
+            name = build_secret.name
+            if build_secret.value is not None:
+                secrets[name] = decrypt_secret(build_secret.value)
+                continue
+
+            secret = build_secret.secret
+            if secret is None or build_secret.secret_key is None:
+                raise CannotProceed(f"Build secret {name}: its secret no longer exists")
+            if secret.status != ModelStatus.ENABLED:
+                raise CannotProceed(f"Build secret {name}: secret {secret.name} is disabled")
+            if secret.id not in secret_values:
+                try:
+                    secret_values[secret.id] = await self.secret_manager.get_values(SecretDTO.model_validate(secret))
+                except (CannotProceed, ValueError, EntityNotFound) as e:
+                    raise CannotProceed(f"Build secret {name}: could not read secret {secret.name}: {e}") from e
+            value = secret_values[secret.id].get(build_secret.secret_key)
+            if not value:
+                raise CannotProceed(f"Build secret {name}: secret {secret.name} has no key {build_secret.secret_key}")
+            secrets[name] = value
+        return secrets
 
     async def registry_login(self, integration: Integration) -> tuple[ContainerRegistryProvider, RegistryLogin]:
         registry = await get_container_registry(self.session, integration, self.logger)
@@ -187,12 +226,19 @@ class ServiceBuildTask:
             raise CannotProceed(f"Could not log in to {integration.name}: {e}") from e
         return registry, RegistryLogin(credentials.registry_host, credentials.username, credentials.password)
 
-    async def wait_for_job(self) -> None:
+    async def secret_values_to_mask(self) -> list[str]:
+        try:
+            return list((await self.resolve_build_secrets()).values())
+        except CannotProceed as e:
+            self.logger.warning(f"Build secret values can't be masked in the rest of the log: {e}")
+            return []
+
+    async def wait_for_job(self, secret_values: list[str]) -> None:
         started_at = self.service_build_instance.started_at
         if started_at:
             self.logger.execution_start = int(started_at.timestamp())
         try:
-            result = await self.builder.wait(self.service_build_instance.id, self.logger)
+            result = await self.builder.wait(self.service_build_instance.id, self.logger, secret_values)
         except ValueError as e:
             raise CannotProceed(f"Image build failed: {e}") from e
         await self.finish(result)
@@ -278,19 +324,24 @@ async def get_service_build_task(
     if not service:
         raise CannotProceed(f"Service {build.service_id} not found")
 
+    build_logger = EntityLogger(
+        entity_name="service_build",
+        entity_id=build.id,
+        trace_id=trace_id,
+        audit_log_id=audit_log_id,
+    )
     return ServiceBuildTask(
         session=session,
         crud=crud,
         service_build_instance=build,
         service=service,
-        logger=EntityLogger(
-            entity_name="service_build",
-            entity_id=build.id,
-            trace_id=trace_id,
-            audit_log_id=audit_log_id,
-        ),
+        logger=build_logger,
         user=user,
         event_sender=EventSender(entity_name="service_build"),
         action=action,
         builder=KubernetesJobBuilder(Settings()),
+        secret_manager=get_secret_manager(
+            logger=build_logger,
+            integration_service=get_integration_service(session=session),
+        ),
     )

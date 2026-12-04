@@ -402,7 +402,7 @@ const AddRegistryDialog = ({
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>Add container registry</DialogTitle>
-      <DialogContent>
+      <DialogContent className="[[data-dialog-title]+&]:pt-2">
         <ReferenceInput
           ikApi={ikApi}
           buffer={buffer}

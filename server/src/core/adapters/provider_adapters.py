@@ -35,12 +35,12 @@ class SecretProviderAdapter:
         """
         raise NotImplementedError("Subclasses must implement is_valid method.")
 
-    async def add_secrets_to_env(self, **kwargs) -> None:
-        """Add secrets to environment variables.
+    async def get_secret_values(self) -> dict[str, str]:
+        raise NotImplementedError("Subclasses must implement get_secret_values method.")
 
-        Must be implemented by subclasses.
-        """
-        raise NotImplementedError("Subclasses must implement add_secrets_to_env method.")
+    async def add_secrets_to_env(self, **kwargs) -> None:
+        for key, value in (await self.get_secret_values()).items():
+            self.environment_variables[f"TF_VAR_{key}"] = value
 
 
 class StorageProviderAdapter:

@@ -6,9 +6,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, computed_fiel
 
 from application.integrations.schema import IntegrationShort
 from application.projects.schema import ProjectShort
+from application.secrets.schema import SecretShort
 from application.source_codes.repository import repository_key
 from application.source_codes.schema import SourceCodeShort
 from core.users.schema import UserShort
+
+from .model import ServiceSecretScope
 
 
 class ServiceShort(BaseModel):
@@ -126,6 +129,34 @@ class ServiceRegistryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+SECRET_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+
+
+def validate_secret_name(value: str) -> str:
+    value = value.strip()
+    if not SECRET_NAME_RE.match(value):
+        raise ValueError(
+            "Secret name must be letters, digits and '_', not starting with a digit, at most 128 characters"
+        )
+    return value
+
+
+class ServiceSecretResponse(BaseModel):
+    id: uuid.UUID
+    scope: ServiceSecretScope
+    name: str
+    secret_id: uuid.UUID | None = Field(default=None)
+    secret: SecretShort | None = Field(default=None)
+    secret_key: str | None = Field(default=None)
+    updated_at: datetime | None = Field(default=None)
+
+    model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    def source(self) -> str:
+        return "secret" if self.secret_id else "inline"
+
+
 class ServiceResponse(BaseModel):
     id: uuid.UUID = Field(...)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC), frozen=True)
@@ -141,6 +172,7 @@ class ServiceResponse(BaseModel):
     source_code: SourceCodeShort | None = Field(default=None)
     registries: list[ServiceRegistryResponse] = Field(default_factory=list)
     base_image_registries: list[IntegrationShort] = Field(default_factory=list)
+    secrets: list[ServiceSecretResponse] = Field(default_factory=list)
     dockerfile_path: str = Field(default="Dockerfile")
     build_context: str = Field(default=".")
     build_platforms: list[str] = Field(default_factory=lambda: list(DEFAULT_IMAGE_PLATFORMS))

@@ -8,7 +8,7 @@ import { notify, notifyError } from "../../common/hooks/useNotification";
 import { LogsDialog } from "../../common/LogsComponent/LogsDialog";
 import { CODE_FONT_FAMILY } from "../../common/theme";
 import { copyToClipboard } from "../../common/utils/clipboard";
-import { HeroDocumentDuplicateIcon } from "../../icons";
+import { HeroDocumentDuplicateIcon, HeroKeyIcon } from "../../icons";
 import { GqlSourceCodeCommit } from "../../source_codes/graphql";
 import {
   Button,
@@ -74,9 +74,22 @@ export const ServiceCommitBuildsDialog = ({
                 {params.row.tag}
               </span>
             </Tooltip>
-            <span className="truncate text-body2 text-fg-muted">
+            <span className="text-body2 text-fg-muted">
               {params.row.platforms.map(platformLabel).join(", ")}
             </span>
+            {params.row.secretNames.length > 0 && (
+              <Tooltip title={params.row.secretNames.join(", ")}>
+                <span
+                  className="inline-flex w-fit items-center gap-1 text-body2 text-fg-muted"
+                  aria-label={`Secrets: ${params.row.secretNames.join(", ")}`}
+                >
+                  <HeroKeyIcon fontSize="small" />
+                  {params.row.secretNames.length === 1
+                    ? "1 secret"
+                    : `${params.row.secretNames.length} secrets`}
+                </span>
+              </Tooltip>
+            )}
           </div>
         ),
       },
