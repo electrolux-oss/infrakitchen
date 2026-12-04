@@ -55,6 +55,7 @@ export const serviceTableColumns: EntityTableColumn[] = [
           entityName="source_code"
           identifier={params.row.sourceCode.identifier}
           provider={params.row.sourceCode.sourceCodeProvider}
+          disableLink
         />
       ) : null,
   },
