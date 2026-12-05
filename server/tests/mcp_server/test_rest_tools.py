@@ -37,8 +37,25 @@ async def test_every_entity_gets_create_and_patch_tool():
     for entity in ENTITIES:
         assert f"create_{entity.name}" in names
         assert f"patch_{entity.name}" in names
-        if entity.action_mutation is not None:
+        if entity.actions:
             assert f"patch_action_{entity.name}" in names
+
+
+def test_derived_graphql_fields_exist_in_the_api():
+    """The action, delete and cascade destroy fields are derived from the entity name; the API must have them."""
+    from graphql_api.schema import schema
+
+    query_type, mutation_type = schema._schema.query_type, schema._schema.mutation_type
+    assert query_type is not None and mutation_type is not None
+    queries = query_type.fields
+    mutations = mutation_type.fields
+    for entity in ENTITIES:
+        if not entity.actions:
+            continue
+        assert entity.action_query_field in queries, entity.name
+        assert entity.action_mutation in mutations, entity.name
+        for mutation in (entity.delete_mutation, entity.cascade_destroy_mutation):
+            assert mutation is None or mutation in mutations, (entity.name, mutation)
 
 
 @pytest.mark.asyncio
@@ -479,6 +496,77 @@ async def test_patch_action_resource_uses_graphql_mutation():
     assert captured["path"] == "/api/graphql"
     assert captured["body"]["variables"] == {"id": "abc", "action": "approve"}
     assert "resourceAction(id: $id, input: { action: $action })" in captured["body"]["query"]
+
+
+@pytest.mark.asyncio
+async def test_patch_action_sends_the_action_the_policy_checked():
+    """The tool policy checks the stripped, lowercased action, so that is what reaches the API."""
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"data": {"resourceAction": {"id": "abc", "entityName": "resource"}}})
+
+    server = _build_server(handler)
+    await server.call_tool("patch_action_resource", {"entity_id": "abc", "action": "  Approve "})
+
+    assert captured["body"]["variables"] == {"id": "abc", "action": "approve"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("tool", "mutation"),
+    [(f"patch_action_{entity.name}", entity.delete_mutation) for entity in ENTITIES if entity.delete_mutation],
+)
+async def test_patch_action_delete_uses_the_delete_mutation(tool, mutation):
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"data": {mutation: True}})
+
+    server = _build_server(handler)
+    result = await server.call_tool(tool, {"entity_id": "abc", "action": " Delete "})
+
+    assert f"{mutation}(id: $id)" in captured["body"]["query"]
+    assert captured["body"]["variables"] == {"id": "abc"}
+    block = result.content[0]
+    assert isinstance(block, TextContent)
+    assert json.loads(block.text)["deleted"] is True
+
+
+@pytest.mark.asyncio
+async def test_patch_action_resource_cascade_destroy_starts_a_workflow():
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        workflow = {"id": "wf-1", "action": "destroy", "status": "pending", "entityName": "workflow"}
+        return httpx.Response(200, json={"data": {"cascadeDestroyResource": workflow}})
+
+    server = _build_server(handler)
+    result = await server.call_tool("patch_action_resource", {"entity_id": "abc", "action": "cascade_destroy"})
+
+    assert "cascadeDestroyResource(id: $id)" in captured["body"]["query"]
+    assert captured["body"]["variables"] == {"id": "abc"}
+    block = result.content[0]
+    assert isinstance(block, TextContent)
+    assert json.loads(block.text)["id"] == "wf-1"
+
+
+@pytest.mark.asyncio
+async def test_cascade_destroy_is_only_routed_for_resources():
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"data": {"storageAction": {"id": "st-1"}}})
+
+    server = _build_server(handler)
+    _ = await server.call_tool("patch_action_storage", {"entity_id": "st-1", "action": "cascade_destroy"})
+
+    # storages have no cascade destroy mutation; the generic action mutation answers for itself
+    assert "storageAction(id: $id, input: { action: $action })" in captured["body"]["query"]
 
 
 @pytest.mark.asyncio

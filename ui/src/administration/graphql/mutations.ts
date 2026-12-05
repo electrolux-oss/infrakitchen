@@ -67,10 +67,50 @@ export const UPDATE_DRIFT_SETTINGS_MUTATION = `
 export const UPDATE_GENERAL_SETTINGS_MUTATION = `
   mutation UpdateGeneralSettings($input: GeneralSettingsInput!) {
     updateGeneralSettings(input: $input) {
-      name
-      bannerEnabled
-      bannerMessage
-      bannerColor
+      platformNameSuffix
+    }
+  }
+`;
+
+const ANNOUNCEMENT_FIELDS = `
+  id
+  message
+  color
+  enabled
+  updatedAt
+`;
+
+export const CREATE_ANNOUNCEMENT_MUTATION = `
+  mutation CreateAnnouncement($input: AnnouncementInput!) {
+    createAnnouncement(input: $input) {
+      ${ANNOUNCEMENT_FIELDS}
+    }
+  }
+`;
+
+export const UPDATE_ANNOUNCEMENT_MUTATION = `
+  mutation UpdateAnnouncement($id: UUID!, $input: AnnouncementInput!) {
+    updateAnnouncement(id: $id, input: $input) {
+      ${ANNOUNCEMENT_FIELDS}
+    }
+  }
+`;
+
+export const DELETE_ANNOUNCEMENT_MUTATION = `
+  mutation DeleteAnnouncement($id: UUID!) {
+    deleteAnnouncement(id: $id)
+  }
+`;
+
+export const UPDATE_MCP_SETTINGS_MUTATION = `
+  mutation UpdateMcpSettings($changes: [McpOptionChangeInput!]!) {
+    updateMcpSettings(changes: $changes) {
+      key
+      group
+      label
+      kind
+      destructive
+      enabled
     }
   }
 `;

@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
@@ -6,12 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from strawberry.dataloader import DataLoader
 from strawberry.types import Info
 
+from application.announcements.model import Announcement
 from application.executors.model import Executor
 from application.favorites.model import Favorite
 from application.integrations.model import Integration
 from application.projects.model import Project
 from application.resource_drifts.crud import ResourceDriftCRUD
-from application.general_settings.model import GENERAL_SETTINGS_ID
+from application.general_settings.model import GENERAL_SETTINGS_ID, MCP_SETTINGS_ID
 from application.resource_drifts.model import DRIFT_SETTINGS_ID, ResourceDrift
 from application.resource_temp_state.model import ResourceTempState
 from application.resources.model import Resource
@@ -320,26 +322,43 @@ async def _load_feature_flags(keys: list[str], session: AsyncSession) -> list[di
     return [mapping.get(key) for key in keys]
 
 
-async def _load_drift_settings(keys: list[str]) -> list[dict[str, Any] | None]:
-    """Name the global drift settings in entity links (e.g. audit log rows).
+ANNOUNCEMENT_NAME_LENGTH = 60
+
+
+async def _load_announcements(keys: list[str], session: AsyncSession) -> list[dict[str, Any] | None]:
+    """Name announcements in entity links (e.g. audit log rows) by the start of their message.
+
+    They are managed in the admin panel, not on a detail route.
+    """
+    stmt = select(Announcement.id, Announcement.message).where(Announcement.id.in_(keys))
+    result = await session.execute(stmt)
+    mapping: dict[str, dict[str, Any]] = {}
+    for row in result:
+        message: str = row.message
+        name = message if len(message) <= ANNOUNCEMENT_NAME_LENGTH else f"{message[: ANNOUNCEMENT_NAME_LENGTH - 1]}…"
+        mapping[str(row.id)] = {"id": str(row.id), "name": name, "entityName": "announcement"}
+    return [mapping.get(key) for key in keys]
+
+
+def _settings_loader(
+    settings_id: UUID, name: str, entity_name: str
+) -> Callable[[list[str]], Awaitable[list[dict[str, Any] | None]]]:
+    """Name global settings in entity links (e.g. audit log rows).
 
     Like feature flags, they are managed in the admin panel, not on a detail route.
-    They are a single row with a fixed id, so nothing has to be read.
+    Their audit logs use a fixed id, so nothing has to be read.
     """
-    settings_id = str(DRIFT_SETTINGS_ID)
-    return [
-        {"id": key, "name": "Drift detection settings", "entityName": "drift_settings"} if key == settings_id else None
-        for key in keys
-    ]
+    settings_key = str(settings_id)
+
+    async def load(keys: list[str]) -> list[dict[str, Any] | None]:
+        return [{"id": key, "name": name, "entityName": entity_name} if key == settings_key else None for key in keys]
+
+    return load
 
 
-async def _load_general_settings(keys: list[str]) -> list[dict[str, Any] | None]:
-    """Name the global general settings in entity links (e.g. audit log rows); a single row with a fixed id."""
-    settings_id = str(GENERAL_SETTINGS_ID)
-    return [
-        {"id": key, "name": "General settings", "entityName": "general_settings"} if key == settings_id else None
-        for key in keys
-    ]
+_load_drift_settings = _settings_loader(DRIFT_SETTINGS_ID, "Drift detection settings", "drift_settings")
+_load_general_settings = _settings_loader(GENERAL_SETTINGS_ID, "General settings", "general_settings")
+_load_mcp_settings = _settings_loader(MCP_SETTINGS_ID, "MCP settings", "mcp_settings")
 
 
 async def _load_users(keys: list[str], session: AsyncSession) -> list[dict[str, Any] | None]:
@@ -463,6 +482,10 @@ def entity_loaders(session: AsyncSession) -> dict[str, DataLoader[str, Any]]:
         "drift_settings": DataLoader[str, dict[str, Any] | None](load_fn=lambda keys: _load_drift_settings(list(keys))),
         "general_settings": DataLoader[str, dict[str, Any] | None](
             load_fn=lambda keys: _load_general_settings(list(keys))
+        ),
+        "mcp_settings": DataLoader[str, dict[str, Any] | None](load_fn=lambda keys: _load_mcp_settings(list(keys))),
+        "announcement": DataLoader[str, dict[str, Any] | None](
+            load_fn=lambda keys: _load_announcements(list(keys), session)
         ),
     }
 

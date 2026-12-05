@@ -5,6 +5,9 @@ import httpx
 
 from fastmcp import FastMCP
 
+from application.general_settings.mcp_catalog import MCP_ENTITIES, normalize_action
+from core.constants.model import ModelActions
+
 from .context import request_auth_token
 
 GRAPHQL_PATH = "/api/graphql"
@@ -22,10 +25,35 @@ class EntityWrites:
     patch_graphql_mutation: str | None = None
     patch_graphql_input_type: str | None = None
     graphql_selection: str = "id entityName"
-    action_query_field: str | None = None
-    action_mutation: str | None = None
     create_hint: str = ""
     patch_hint: str = ""
+
+    # the lifecycle actions and the GraphQL fields that run them come from the MCP catalog and the
+    # API's naming convention, so the tools and the admin switches always cover the same actions
+
+    @property
+    def actions(self) -> tuple[ModelActions, ...]:
+        return MCP_ENTITIES[self.name].actions
+
+    @property
+    def action_query_field(self) -> str:
+        return f"{_snake_to_camel(self.name)}Actions"
+
+    @property
+    def action_mutation(self) -> str:
+        return f"{_snake_to_camel(self.name)}Action"
+
+    @property
+    def delete_mutation(self) -> str | None:
+        """Delete runs through its own mutation instead of `action_mutation`."""
+        return f"delete{_pascal_case(self.name)}" if ModelActions.DELETE in self.actions else None
+
+    @property
+    def cascade_destroy_mutation(self) -> str | None:
+        """Cascade destroy runs through its own mutation instead of `action_mutation`."""
+        if ModelActions.CASCADE_DESTROY not in self.actions:
+            return None
+        return f"cascadeDestroy{_pascal_case(self.name)}"
 
 
 ENTITIES: list[EntityWrites] = [
@@ -37,8 +65,6 @@ ENTITIES: list[EntityWrites] = [
         patch_graphql_mutation="updateResource",
         patch_graphql_input_type="ResourceUpdateInput!",
         graphql_selection="id name description entityName",
-        action_query_field="resourceActions",
-        action_mutation="resourceAction",
         create_hint=(
             "Resources are created in the `provision` state (equivalent to `approval_pending`). "
             "With the approval flow enabled (default) the new resource waits for a human to "
@@ -77,8 +103,6 @@ ENTITIES: list[EntityWrites] = [
         patch_graphql_mutation="updateTemplate",
         patch_graphql_input_type="TemplateUpdateInput!",
         graphql_selection="id name template entityName",
-        action_query_field="templateActions",
-        action_mutation="templateAction",
         create_hint=(
             "Templates are the IaC definitions developers consume. Use the GraphQL "
             "`get_schema TemplateType` to discover required fields. Templates can be abstract "
@@ -98,8 +122,6 @@ ENTITIES: list[EntityWrites] = [
         patch_graphql_mutation="updateSourceCode",
         patch_graphql_input_type="SourceCodeUpdateInput!",
         graphql_selection="id sourceCodeUrl entityName",
-        action_query_field="sourceCodeActions",
-        action_mutation="sourceCodeAction",
         create_hint=(
             "A source code is a pointer to a git repo / IaC module location. "
             "Typical required fields: `source_code_url`, `source_code_provider`, and "
@@ -124,8 +146,6 @@ ENTITIES: list[EntityWrites] = [
         patch_graphql_mutation="updateSourceCodeVersion",
         patch_graphql_input_type="SourceCodeVersionUpdateInput!",
         graphql_selection="id sourceCodeFolder sourceCodeVersion sourceCodeBranch entityName",
-        action_query_field="sourceCodeVersionActions",
-        action_mutation="sourceCodeVersionAction",
         create_hint=(
             "Pins a specific version (branch/tag, folder) of a `source_code` and is what a "
             "concrete template instantiates. Typical required fields: `template_id`, "
@@ -149,8 +169,6 @@ ENTITIES: list[EntityWrites] = [
         patch_graphql_mutation="updateStorage",
         patch_graphql_input_type="StorageUpdateInput!",
         graphql_selection="id name storageType storageProvider entityName",
-        action_query_field="storageActions",
-        action_mutation="storageAction",
         create_hint=(
             "Configures a Terraform/OpenTofu state backend that resources can store state in. "
             "Typical required fields: `name`, `storage_type`, `storage_provider`, `integration_id`, "
@@ -176,8 +194,6 @@ ENTITIES: list[EntityWrites] = [
         patch_graphql_mutation="updateIntegration",
         patch_graphql_input_type="IntegrationUpdateInput!",
         graphql_selection="id name integrationProvider entityName",
-        action_query_field="integrationActions",
-        action_mutation="integrationAction",
         create_hint=(
             "Integrations hold provider credentials and connection configuration. Typical required "
             "fields: `name`, `integration_type`, `integration_provider`, and provider-specific "
@@ -200,8 +216,6 @@ ENTITIES: list[EntityWrites] = [
         patch_graphql_mutation="updateExecutor",
         patch_graphql_input_type="ExecutorUpdateInput!",
         graphql_selection="id name runtime entityName",
-        action_query_field="executorActions",
-        action_mutation="executorAction",
         create_hint=(
             "Executors run IaC code directly against a source repository/version. Typical required "
             "fields: `name`, `source_code_id`; commonly needed: one of `source_code_version` or "
@@ -224,8 +238,12 @@ def register_rest_write_tools(mcp: FastMCP, client: httpx.AsyncClient) -> None:
     """Register create + patch tools for every entity in `ENTITIES`.
 
     Each entity gets `create_<name>` and `patch_<name>`. Entities with lifecycle
-    action mutations also get `patch_action_<name>`.
+    actions in the MCP catalog also get `patch_action_<name>`.
     """
+    names = {entity.name for entity in ENTITIES}
+    if names != MCP_ENTITIES.keys():
+        # a tool without a catalog entry is never callable, a catalog entry without a tool is a dead switch
+        raise RuntimeError(f"MCP write tools and the MCP catalog differ: {sorted(names ^ MCP_ENTITIES.keys())}")
     for entity in ENTITIES:
         _register_create(mcp, client, entity)
         _register_patch(mcp, client, entity)
@@ -264,19 +282,34 @@ def _register_patch(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrite
 
 
 def _register_action(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrites) -> None:
-    if entity.action_query_field is None or entity.action_mutation is None:
+    if not entity.actions:
         return
 
     description = (
         f"Run a lifecycle action on an existing {entity.name}. "
-        f"Call `{entity.action_query_field}` first to see allowed actions for the current entity state, "
-        f"then pass one of those values as `action`."
+        f"Actions available through MCP: {', '.join(f'`{action}`' for action in entity.actions)}; "
+        f"an administrator may have disabled some of them. "
+        f"Call `{entity.action_query_field}` first to see which actions the current entity state allows, "
+        f"then pass one that is in both lists as `action`."
     )
+    if entity.cascade_destroy_mutation:
+        description += (
+            f" `{ModelActions.CASCADE_DESTROY}` immediately starts a workflow that destroys this {entity.name} "
+            f"and every descendant, leaves first, with no approval step; it returns the workflow."
+        )
+    if entity.delete_mutation:
+        description += f" `{ModelActions.DELETE}` permanently removes the {entity.name} record."
 
     async def patch_action(entity_id: str, action: str) -> dict[str, Any]:
-        if not action.strip():
+        # normalized the same way as `tool_policy`, so the API runs exactly the action the policy allowed
+        requested = normalize_action(action)
+        if not requested:
             raise ValueError("`action` must be a non-empty string.")
-        return await _graphql_action(client, entity, entity_id, action)
+        if requested == ModelActions.DELETE and entity.delete_mutation:
+            return await _graphql_delete(client, entity, entity_id)
+        if requested == ModelActions.CASCADE_DESTROY and entity.cascade_destroy_mutation:
+            return await _graphql_cascade_destroy(client, entity, entity_id)
+        return await _graphql_action(client, entity, entity_id, requested)
 
     mcp.tool(name=f"patch_action_{entity.name}", description=description)(patch_action)
 
@@ -342,7 +375,6 @@ async def _graphql_action(
     client: httpx.AsyncClient, entity: EntityWrites, entity_id: str, action: str
 ) -> dict[str, Any]:
     mutation_name = entity.action_mutation
-    assert mutation_name is not None
 
     query = f"""
     mutation PatchAction{_pascal_case(entity.name)}($id: UUID!, $action: String!) {{
@@ -359,13 +391,40 @@ async def _graphql_action(
     )
 
 
+async def _graphql_delete(client: httpx.AsyncClient, entity: EntityWrites, entity_id: str) -> dict[str, Any]:
+    mutation_name = entity.delete_mutation
+    assert mutation_name is not None
+
+    query = f"""
+    mutation Delete{_pascal_case(entity.name)}($id: UUID!) {{
+      {mutation_name}(id: $id)
+    }}
+    """
+    deleted = await _graphql_request(client, query=query, variables={"id": entity_id}, result_key=mutation_name)
+    return {"id": entity_id, "entityName": entity.name, "deleted": bool(deleted)}
+
+
+async def _graphql_cascade_destroy(client: httpx.AsyncClient, entity: EntityWrites, entity_id: str) -> dict[str, Any]:
+    mutation_name = entity.cascade_destroy_mutation
+    assert mutation_name is not None
+
+    query = f"""
+    mutation CascadeDestroy{_pascal_case(entity.name)}($id: UUID!) {{
+      {mutation_name}(id: $id) {{
+        id action status entityName
+      }}
+    }}
+    """
+    return await _graphql_request(client, query=query, variables={"id": entity_id}, result_key=mutation_name)
+
+
 async def _graphql_request(
     client: httpx.AsyncClient,
     *,
     query: str,
     variables: dict[str, Any],
     result_key: str,
-) -> dict[str, Any]:
+) -> Any:
     response = await client.post(
         GRAPHQL_PATH,
         json={"query": query, "variables": variables},
@@ -425,7 +484,7 @@ def _pascal_case(value: str) -> str:
 
 
 def _action_reference(entity: EntityWrites) -> str:
-    if entity.action_query_field is None or entity.action_mutation is None:
+    if not entity.actions:
         return ""
     return (
         f" Lifecycle actions are modeled separately: query `{entity.action_query_field}(id: ...)` "

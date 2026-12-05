@@ -1,18 +1,17 @@
 import { useContext, useEffect } from "react";
 
-import { ConfigContext } from "../context/ConfigContext";
-
-const APP_TITLE = "InfraKitchen";
+import { ConfigContext, PRODUCT_NAME } from "../context/ConfigContext";
 
 export const useDocumentTitle = (title?: string) => {
-  const instanceName = useContext(ConfigContext)?.instanceName;
+  // ConfigContext already falls back to the default name; this covers use outside its provider
+  const platformName = useContext(ConfigContext)?.platformName ?? PRODUCT_NAME;
 
   useEffect(() => {
     if (!title) return;
     const previousTitle = document.title;
-    document.title = `${title} | ${APP_TITLE}${instanceName ? ` (${instanceName})` : ""}`;
+    document.title = `${title} | ${platformName}`;
     return () => {
       document.title = previousTitle;
     };
-  }, [title, instanceName]);
+  }, [title, platformName]);
 };
