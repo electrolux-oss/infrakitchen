@@ -6,7 +6,7 @@ interface PendingChangeBadgeProps {
 }
 
 export const PendingChangeBadge = ({
-  label = "Awaiting approval",
+  label = "Pending approval",
 }: PendingChangeBadgeProps) => {
   return (
     <Tooltip title="This update is staged and will take effect after approval.">

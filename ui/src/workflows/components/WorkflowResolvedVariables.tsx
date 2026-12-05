@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { CodeFileViewer } from "../../common/components/code/CodeFileViewer";
 import { Label } from "../../common/components/labels";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import { copyToClipboard } from "../../common/utils/clipboard";
@@ -141,9 +142,13 @@ const StepVariablesBlock = ({
           No resolved variables.
         </p>
       ) : (
-        <pre className="m-0 max-h-100 overflow-auto rounded-code bg-canvas px-4 py-3 font-mono text-(length:--text-body2) whitespace-pre">
-          {jsonText}
-        </pre>
+        <div className="max-h-100 overflow-auto">
+          <CodeFileViewer
+            filename="variables.json"
+            content={jsonText}
+            hideHeader
+          />
+        </div>
       )}
     </div>
   );

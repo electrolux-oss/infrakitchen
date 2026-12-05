@@ -306,7 +306,7 @@ export const resourceColumns: EntityTableColumn[] = [
     fetchFields: ["state", "status", "tempState"],
     headerName: "State",
     // Wider share: the state reads like "PROVISIONED [DONE]" plus a
-    // "Needs review" pill, so it needs more room than a plain name.
+    // "Pending approval" pill, so it needs more room than a plain name.
     flex: 1.5,
     filter: [
       {

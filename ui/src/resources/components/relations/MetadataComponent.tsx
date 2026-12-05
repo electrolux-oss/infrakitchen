@@ -1,9 +1,7 @@
 import { useState, useEffect } from "react";
 
-import { json } from "@codemirror/lang-json";
-import CodeMirror from "@uiw/react-codemirror";
-
 import { useConfig, GradientCircularProgress } from "../../../common";
+import { CodeFileViewer } from "../../../common/components/code/CodeFileViewer";
 import { notifyError } from "../../../common/hooks/useNotification";
 import { Alert } from "../../../ui";
 import { GqlResource } from "../../graphql";
@@ -67,16 +65,13 @@ export function MetadataComponent(props: ResourceMetadataProps) {
 
   return (
     <div className="h-full w-full overflow-auto">
-      <CodeMirror
-        value={JSON.stringify(metadata, null, 2)}
-        extensions={[json()]}
-        readOnly={true}
-        style={{
-          border: "1px solid var(--color-divider)",
-          borderRadius: "var(--ik-surface-radius)",
-          overflow: "hidden",
-        }}
-      />
+      <div className="rounded-surface border border-divider">
+        <CodeFileViewer
+          filename="metadata.json"
+          content={JSON.stringify(metadata, null, 2)}
+          hideHeader
+        />
+      </div>
     </div>
   );
 }

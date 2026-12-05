@@ -399,7 +399,7 @@ export const BatchOperationEntities = ({
         field: "state",
         headerName: "State",
         // Wider than the Name column: the state reads like
-        // "PROVISIONED [DONE]" plus a "Needs review" pill.
+        // "PROVISIONED [DONE]" plus a "Pending approval" pill.
         flex: 1.5,
         valueGetter: (_value: any, row: any) => `${row.state}-${row.status}`,
         renderCell: (params: RenderCellParams) => (

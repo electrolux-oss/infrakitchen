@@ -1,6 +1,7 @@
 import React from "react";
 
 import { useEntityProvider } from "../../common/context/EntityContext";
+import { HeroClockIcon } from "../../icons";
 import { Alert, Button } from "../../ui";
 import { ENTITY_ACTION } from "../../utils";
 
@@ -18,6 +19,7 @@ export const ResourceReviewView = () => {
       {hasCheckStateDifferencePermission && (
         <Alert
           severity="warning"
+          icon={<HeroClockIcon fontSize="inherit" />}
           className="items-center py-1 [&>div]:py-0 [&>span]:py-0"
           action={
             <Button
@@ -30,8 +32,8 @@ export const ResourceReviewView = () => {
           }
         >
           {actions.includes(ENTITY_ACTION.APPROVE)
-            ? "Review required before proceeding."
-            : "Temporary changes detected. Awaiting owner confirmation."}
+            ? "This resource has pending changes awaiting your approval."
+            : "This resource has pending changes awaiting owner approval."}
         </Alert>
       )}
       <ResourceStateReviewDialog

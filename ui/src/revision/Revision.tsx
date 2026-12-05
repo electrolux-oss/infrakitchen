@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useConfig } from "../common";
-import { DiffEditor } from "../common/components/activity/DiffEditor";
+import { DiffViewer } from "../common/components/code/DiffViewer";
 import { getDateValue } from "../common/components/fields/CommonField";
 import GradientCircularProgress from "../common/GradientCircularProgress";
 import { HeroArrowsRightLeftIcon, HeroDocumentDuplicateIcon } from "../icons";
@@ -223,8 +223,11 @@ export const Revision = ({ resourceId, resourceRevision }: RevisionProps) => {
               <GradientCircularProgress />
             </div>
           ) : leftRevision && rightRevision ? (
-            <div className="min-h-0 flex-1">
-              <DiffEditor
+            <div className="min-h-0 flex-1 overflow-auto">
+              <DiffViewer
+                splitView
+                originalTitle={`v${selectedRevisionLeft}`}
+                modifiedTitle={`v${selectedRevisionRight}`}
                 originalText={
                   leftRevision?.data
                     ? JSON.stringify(leftRevision.data, null, 2)
