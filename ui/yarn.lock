@@ -436,6 +436,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@iconify-icons/devicon@npm:^2.0.27":
+  version: 2.0.27
+  resolution: "@iconify-icons/devicon@npm:2.0.27"
+  dependencies:
+    "@iconify/types": "npm:*"
+  checksum: 10/30a1f25e1b473df687d28bd7c961d06d4b4497daf660853d4c988b0b701690d645e22e3053ba71592cdb2928efc385d210947c23fb2762d0fda0d45d10bc1dcb
+  languageName: node
+  linkType: hard
+
 "@iconify-icons/heroicons@npm:^2.0.1":
   version: 2.0.1
   resolution: "@iconify-icons/heroicons@npm:2.0.1"
@@ -3328,6 +3337,7 @@ __metadata:
     "@eslint/js": "npm:^10.0.1"
     "@fontsource/geist-mono": "npm:^5.3.0"
     "@fontsource/geist-sans": "npm:^5.3.0"
+    "@iconify-icons/devicon": "npm:^2.0.27"
     "@iconify-icons/devicon-plain": "npm:^2.0.18"
     "@iconify-icons/heroicons": "npm:^2.0.1"
     "@iconify-icons/simple-icons": "npm:^2.0.10"
