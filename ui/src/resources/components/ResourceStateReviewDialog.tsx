@@ -1,13 +1,14 @@
 import React from "react";
 
 import { useEntityProvider } from "../../common";
-import { DiffEditor } from "../../common/components/activity/DiffEditor";
 import { ActionButton } from "../../common/components/buttons/ActionButton";
+import { DiffViewer } from "../../common/components/code/DiffViewer";
 import { CommonDialog } from "../../common/components/dialogs/CommonDialog";
 import { IkEntity } from "../../types";
 import { Spinner } from "../../ui";
 import { ENTITY_ACTION, ENTITY_STATUS } from "../../utils/constants";
 import { GqlResourceTempState } from "../graphql";
+import { describeNewResource, pickCurrentState } from "../utils/pendingState";
 
 export interface ResourceStateReviewDialogProps {
   open: boolean;
@@ -35,6 +36,34 @@ export const ResourceStateReviewDialog: React.FC<
   error,
 }) => {
   const { refreshEntity } = useEntityProvider();
+  const currentRevision = entity?.revision_number ?? entity?.revisionNumber;
+
+  const stringify = (value: unknown) => JSON.stringify(value, null, 2);
+  // A resource that was never applied has no temp state; show its configuration as all new.
+  const isNewResource =
+    !resourceTempState &&
+    !loading &&
+    !error &&
+    !!entity &&
+    entity.status !== ENTITY_STATUS.APPROVAL_PENDING;
+  const diff = resourceTempState
+    ? {
+        originalTitle:
+          currentRevision != null ? `v${currentRevision}` : "Current",
+        modifiedTitle: "Pending changes",
+        originalText: stringify(
+          pickCurrentState(entity, resourceTempState.value),
+        ),
+        modifiedText: stringify(resourceTempState.value),
+      }
+    : isNewResource
+      ? {
+          originalTitle: "Not created",
+          modifiedTitle: "New resource",
+          originalText: "",
+          modifiedText: stringify(describeNewResource(entity)),
+        }
+      : null;
 
   return (
     <CommonDialog
@@ -55,69 +84,18 @@ export const ResourceStateReviewDialog: React.FC<
               <Spinner />
             </div>
           )}
-          {resourceTempState && (
+          {diff && (
             <div className="w-full">
               <div className="rounded-surface border border-divider bg-paper p-0 text-fg">
-                <div className="grid min-w-300 grid-cols-[1fr_1fr] border-b border-divider bg-paper">
-                  <h6 className="m-0 px-4 py-3 text-subtitle2 text-grey-500">
-                    Current State
-                  </h6>
-                  <h6 className="m-0 px-4 py-3 text-subtitle2 text-grey-500">
-                    Updated State
-                  </h6>
-                </div>
-                <div className="max-h-[70vh] w-full max-w-full overflow-auto [&_.cm-mergeView]:min-w-300">
-                  <DiffEditor
-                    splitView
-                    highlightChanges={false}
-                    originalText={(() => {
-                      const filteredEntity: any = {};
-                      if (entity && resourceTempState.value) {
-                        Object.keys(resourceTempState.value || {}).forEach(
-                          (key) => {
-                            if (
-                              Object.prototype.hasOwnProperty.call(entity, key)
-                            ) {
-                              if (
-                                key.endsWith("_ids") &&
-                                Array.isArray((entity as any)[key])
-                              ) {
-                                // For fields that are arrays of IDs, we want to compare the IDs directly rather than the full objects
-                                filteredEntity[key] = (entity as any)[key].map(
-                                  (item: any) =>
-                                    item && typeof item === "object"
-                                      ? item.id
-                                      : item,
-                                );
-                              } else {
-                                filteredEntity[key] = (entity as any)[key];
-                              }
-                            } else if (key === "storage_id") {
-                              // entity exposes "storage" as an expanded object; map it back to a UUID for comparison
-                              const storage = (entity as any)["storage"];
-                              filteredEntity[key] =
-                                storage && typeof storage === "object"
-                                  ? storage.id
-                                  : (storage ?? null);
-                            }
-                          },
-                        );
-                      }
-                      return JSON.stringify(filteredEntity, null, 2);
-                    })()}
-                    modifiedText={JSON.stringify(
-                      resourceTempState.value,
-                      null,
-                      2,
-                    )}
-                  />
+                <div className="max-h-[70vh] w-full max-w-full overflow-auto">
+                  <DiffViewer splitView={!isNewResource} {...diff} />
                 </div>
               </div>
             </div>
           )}
           {entity?.status === ENTITY_STATUS.APPROVAL_PENDING && (
             <p className="m-0 text-body2 text-warning">
-              Resource is pending for approval.
+              Resource is pending approval.
             </p>
           )}
         </>

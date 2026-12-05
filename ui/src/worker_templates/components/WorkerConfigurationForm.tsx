@@ -1,7 +1,6 @@
+import { YamlEditorField } from "../../common/components/code/YamlEditorField";
 import { TextField } from "../../ui";
 import { KubernetesWorkerConfiguration, WorkerConfiguration } from "../graphql";
-
-import { YamlEditorField } from "./YamlEditorField";
 
 const KubernetesForm = ({
   value,

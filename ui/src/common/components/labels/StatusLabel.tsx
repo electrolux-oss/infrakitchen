@@ -47,7 +47,7 @@ export interface StatusLabelProps {
   size?: LabelSize;
 }
 
-const REVIEW_HINT = "Has pending changes that should be reviewed";
+const REVIEW_HINT = "Has pending changes awaiting approval";
 
 /**
  * Entity status as a Label pill: the `STATE [STATUS]` text the sidebar used to
@@ -92,19 +92,19 @@ export const StatusLabel = ({
 
   return (
     <div className="flex max-w-full items-center gap-2 overflow-hidden">
-      {/* The status pill truncates first so "Needs review" is never clipped. */}
+      {/* The status pill truncates first so "Pending approval" is never clipped. */}
       <span className="flex min-w-0 shrink">{label}</span>
       <Tooltip title={REVIEW_HINT}>
         {compact ? (
           <span className="inline-flex shrink-0 text-warning">
             <HeroExclamationTriangleIcon
               fontSize="small"
-              aria-label="Needs review"
+              aria-label="Pending approval"
             />
           </span>
         ) : (
           <span className="inline-flex shrink-0">
-            <Label size={size} tone="warning" label="Needs review" />
+            <Label size={size} tone="warning" label="Pending approval" />
           </span>
         )}
       </Tooltip>

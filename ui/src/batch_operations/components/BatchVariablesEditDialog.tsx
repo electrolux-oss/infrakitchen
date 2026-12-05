@@ -485,7 +485,7 @@ export const BatchVariablesEditDialog = ({
                       <div className="flex items-center gap-2">
                         <span>{resource.name}</span>
                         {resource.hasPendingChanges && (
-                          <Label tone="warning" label="Pending changes" />
+                          <Label tone="warning" label="Pending approval" />
                         )}
                       </div>
                     </TableCell>

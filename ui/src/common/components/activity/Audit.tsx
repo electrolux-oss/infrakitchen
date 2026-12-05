@@ -33,12 +33,12 @@ import {
   ACTIONS_WITH_LOGS,
 } from "../../LogsComponent/LogActionButtons";
 import { LogsDialog } from "../../LogsComponent/LogsDialog";
+import { DiffViewer } from "../code/DiffViewer";
 import { Entity } from "../entities/Entity";
 import { RELATIVE_TIME_COLUMN_WIDTH } from "../entity_table/tableColumns";
 import { RelativeTime } from "../fields/RelativeTime";
 import { RevisionChip } from "../labels/RevisionChip";
 
-import { DiffEditor } from "./DiffEditor";
 import { RevisionTimelines } from "./RevisionTimelines";
 
 export interface AuditProps {
@@ -390,11 +390,7 @@ export const Audit = ({
             />
           )}
         <CommonDialog
-          title={
-            revisionDialogRev === 1
-              ? `v1`
-              : `v${revisionDialogRev! - 1} → v${revisionDialogRev}`
-          }
+          title="Revision changes"
           maxWidth="lg"
           hasFooterActions={false}
           open={revisionDialogRev !== null}
@@ -409,8 +405,15 @@ export const Audit = ({
                 <GradientCircularProgress />
               </div>
             ) : revisionDialogRight ? (
-              <div className="h-[60vh]">
-                <DiffEditor
+              <div className="h-[60vh] overflow-auto">
+                <DiffViewer
+                  splitView
+                  originalTitle={
+                    revisionDialogRev === 1
+                      ? undefined
+                      : `v${revisionDialogRev! - 1}`
+                  }
+                  modifiedTitle={`v${revisionDialogRev}`}
                   originalText={
                     revisionDialogLeft
                       ? JSON.stringify(revisionDialogLeft.data, null, 2)
