@@ -18,6 +18,12 @@ class Base(AsyncAttrs, DeclarativeBase):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
 
+class BaseWithoutId(DeclarativeBase):
+    """For tables with their own primary key instead of the `id` column of `Base`; shares its metadata."""
+
+    metadata = Base.metadata
+
+
 class BaseRevision(Base):
     __abstract__: bool = True
     revision_number: Mapped[int] = mapped_column(default=1)

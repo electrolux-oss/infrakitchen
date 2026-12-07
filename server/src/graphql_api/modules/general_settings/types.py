@@ -1,28 +1,12 @@
 import strawberry
 
-from application.general_settings.model import GeneralSettingsDTO
-
 
 @strawberry.type
 class GeneralSettingsType:
-    name: str
-    banner_enabled: bool
-    banner_message: str
-    banner_color: str
-
-    @classmethod
-    def from_pydantic(cls, settings: GeneralSettingsDTO) -> "GeneralSettingsType":
-        return cls(
-            name=settings.name,
-            banner_enabled=settings.banner.enabled,
-            banner_message=settings.banner.message,
-            banner_color=settings.banner.color,
-        )
+    # shown after InfraKitchen, which every platform name keeps; empty for none
+    platform_name_suffix: str
 
 
 @strawberry.input
 class GeneralSettingsInput:
-    name: str
-    banner_enabled: bool
-    banner_message: str
-    banner_color: str
+    platform_name_suffix: str

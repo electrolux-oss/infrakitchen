@@ -7,9 +7,11 @@ import PageContainer from "../../common/PageContainer";
 import { HeroCog6ToothIcon } from "../../icons";
 import { Tab, Tabs } from "../../ui";
 import {
+  AnnouncementsSection,
   DriftSettingsSection,
   FeatureFlagSection,
   GeneralSettingsSection,
+  McpSettingsSection,
   PermissionsSection,
   SchedulerJobsSection,
 } from "../components";
@@ -20,6 +22,7 @@ const ADMIN_TABS = [
   { path: "feature-flags", label: "Feature Flags" },
   { path: "scheduler", label: "Scheduler" },
   { path: "drift", label: "Drift Detection" },
+  { path: "mcp", label: "MCP" },
 ] as const;
 
 type AdminTab = (typeof ADMIN_TABS)[number]["path"];
@@ -53,7 +56,7 @@ export const AdminPage = () => {
     <PageContainer
       title="Settings"
       icon={<HeroCog6ToothIcon />}
-      description="Manage the instance name, permissions, feature flags, scheduled jobs, and drift detection."
+      description="Manage the platform name, announcements, permissions, feature flags, scheduled jobs, drift detection, and what AI agents may do through MCP."
     >
       <div className="w-full">
         <div className="mt-4">
@@ -71,6 +74,7 @@ export const AdminPage = () => {
 
         <div role="tabpanel" hidden={activeTab !== "general"}>
           <GeneralSettingsSection />
+          <AnnouncementsSection />
         </div>
         <div role="tabpanel" hidden={activeTab !== "permissions"}>
           <PermissionsSection />
@@ -83,6 +87,9 @@ export const AdminPage = () => {
         </div>
         <div role="tabpanel" hidden={activeTab !== "drift"}>
           <DriftSettingsSection />
+        </div>
+        <div role="tabpanel" hidden={activeTab !== "mcp"}>
+          <McpSettingsSection />
         </div>
       </div>
     </PageContainer>

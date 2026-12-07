@@ -84,6 +84,10 @@ from graphql_api.modules.drift.queries import DriftQuery
 from graphql_api.modules.drift.mutations import DriftMutation
 from graphql_api.modules.general_settings.queries import GeneralSettingsQuery
 from graphql_api.modules.general_settings.mutations import GeneralSettingsMutation
+from graphql_api.modules.mcp_settings.queries import McpSettingsQuery
+from graphql_api.modules.mcp_settings.mutations import McpSettingsMutation
+from graphql_api.modules.announcement.queries import AnnouncementQuery
+from graphql_api.modules.announcement.mutations import AnnouncementMutation
 
 
 @strawberry.type
@@ -132,6 +136,8 @@ class Query(
     GoldenStateQuery,
     DriftQuery,
     GeneralSettingsQuery,
+    McpSettingsQuery,
+    AnnouncementQuery,
 ):
     pass
 
@@ -141,6 +147,8 @@ class Mutation(
     AdministrationMutation,
     DriftMutation,
     GeneralSettingsMutation,
+    McpSettingsMutation,
+    AnnouncementMutation,
     AuthMutation,
     AuthProviderMutation,
     SlackMutation,

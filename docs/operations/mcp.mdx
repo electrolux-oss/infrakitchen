@@ -185,6 +185,8 @@ Notes on the write tools:
 - `patch_action_*` runs a lifecycle action on an existing entity. Query the entity's
   `*Actions` query first (for example `resourceActions(id: ...)`) to see which actions are
   allowed for its current state, then pass one of those values.
+- `delete` removes the entity record; `cascade_destroy` (resources only) destroys a resource
+  and all its descendants right away, with no approval step.
 
 ### Documentation
 
@@ -193,6 +195,22 @@ Notes on the write tools:
 | `list_docs` | Lists available documentation files, optionally filtered by filename. |
 | `read_doc` | Reads the content of a documentation file. |
 | `docs://<path>` resources | The documentation is also exposed as MCP resources, so clients can list and read it natively. |
+
+## Restricting what agents can do
+
+Admins switch each tool and each lifecycle action on or off in **Settings → MCP**.
+
+- Destroy, cascade destroy, and delete are **off by default**; everything else is on.
+- Calls to disabled tools or actions are rejected with an error. The tool list itself never
+  changes, so agents don't need to reconnect after a change.
+- Switches only narrow what the agent's token allows; they never grant permissions.
+- **Read doc** also controls the `docs://` resources, so turning it off hides the documentation entirely.
+
+:::warning
+With **Destroy** off, an agent can still finish a destroy a person started: **Approve** lets it approve
+a pending destroy request, and **Execute** lets it run one. Turn those off too if agents must never take part
+in a destroy.
+:::
 
 ## Safety model
 
@@ -208,7 +226,8 @@ storages, integrations, and executors take effect immediately — there is no ap
   template versions, storages, integrations, and executors takes effect immediately.
 - **Lifecycle actions change state immediately.** `patch_action_*` tools can trigger actions
   such as approve, reject, destroy, recreate, or disable when those actions are allowed for
-  the entity's current state.
+  the entity's current state. Destructive actions are off by default — see
+  [Restricting what agents can do](#restricting-what-agents-can-do).
 - **Use a least-privilege service account.** Give the agent's service account only the
   permissions it needs; MCP is subject to the same authorization checks as the REST and
   GraphQL APIs.
@@ -225,4 +244,5 @@ storages, integrations, and executors take effect immediately — there is no ap
 | `503 Auth service unavailable` | The server could not validate the token against the auth service. Check the server logs. |
 | `list_docs` returns an empty list | The documentation directory is not bundled in the deployment (for example the container image). The docs tools are available in source/dev deployments. |
 | Repeated GraphQL errors when composing queries | Call `list_schema_types` and `get_schema` first to discover exact field names — field names are `camelCase` and some fields are JSON scalars rather than objects. |
+| `is disabled for MCP by an InfraKitchen administrator` | Enable it in **Settings → MCP**. |
 | `patch_action_*` reports no allowed actions | The entity's current state does not permit the action. Query the entity's `*Actions` query to see what is currently allowed. |

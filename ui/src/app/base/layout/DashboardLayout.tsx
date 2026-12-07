@@ -24,22 +24,31 @@ import {
 
 export default function DashboardLayout() {
   const loading = usePermissionProvider().loading;
-  const {
-    instanceName,
-    announcement,
-    announcementColor,
-    generalSettingsPreviewing,
-  } = useConfig();
+  const { platformName, announcements = [] } = useConfig();
   const { get, setKey } = useLocalStorage<Record<string, boolean>>();
-  const announcementStorage = useLocalStorage<Record<string, string>>();
-  // a closed announcement stays closed until its text changes
-  const [dismissedAnnouncement, setDismissedAnnouncement] = React.useState(
-    () => announcementStorage.get("dismissed_announcement") ?? "",
+  const announcementStorage =
+    useLocalStorage<Record<string, Record<string, string>>>();
+  // announcement id -> its updatedAt when closed: it comes back once an admin edits it
+  const [dismissedAnnouncements, setDismissedAnnouncements] = React.useState<
+    Record<string, string>
+  >(() => announcementStorage.get("dismissed_announcements") ?? {});
+  const visibleAnnouncements = announcements.filter(
+    (announcement) =>
+      dismissedAnnouncements[announcement.id] !== announcement.updatedAt,
   );
-  const bannerColor = getAnnouncementColor(announcementColor);
-  const handleDismissAnnouncement = () => {
-    setDismissedAnnouncement(announcement ?? "");
-    announcementStorage.setKey("dismissed_announcement", announcement ?? "");
+  const handleDismissAnnouncement = (id: string, updatedAt: string) => {
+    // only the current announcements are kept, so deleted ones do not pile up
+    const dismissed = Object.fromEntries(
+      announcements
+        .filter((announcement) => announcement.id in dismissedAnnouncements)
+        .map((announcement) => [
+          announcement.id,
+          dismissedAnnouncements[announcement.id],
+        ]),
+    );
+    dismissed[id] = updatedAt;
+    setDismissedAnnouncements(dismissed);
+    announcementStorage.setKey("dismissed_announcements", dismissed);
   };
 
   const desktopNavigationStorageKey = "dashboard_desktop_navigation_expanded";
@@ -98,40 +107,38 @@ export default function DashboardLayout() {
       className="flex h-[100vh] w-full flex-col overflow-hidden supports-[height:100dvh]:h-[100dvh]"
       ref={layoutRef}
     >
-      {announcement &&
-      (generalSettingsPreviewing || announcement !== dismissedAnnouncement) ? (
+      {visibleAnnouncements.map((announcement) => (
         <Alert
-          severity={bannerColor.severity}
+          key={announcement.id}
+          severity={getAnnouncementColor(announcement.color).severity}
           variant="filled"
           icon={<HeroMegaphoneIcon fontSize="inherit" />}
-          // a preview can not be closed, it would hide the saved announcement too
           action={
-            generalSettingsPreviewing ? undefined : (
-              <IconButton
-                size="small"
-                className="text-inherit hover:bg-black/10"
-                aria-label="Close announcement"
-                onClick={handleDismissAnnouncement}
-              >
-                <HeroXMarkIcon />
-              </IconButton>
-            )
+            <IconButton
+              size="small"
+              className="text-inherit hover:bg-black/10"
+              aria-label="Close announcement"
+              onClick={() =>
+                handleDismissAnnouncement(
+                  announcement.id,
+                  announcement.updatedAt,
+                )
+              }
+            >
+              <HeroXMarkIcon />
+            </IconButton>
           }
           className="shrink-0 rounded-none border-x-0 border-t-0 whitespace-pre-line print:hidden"
         >
-          {generalSettingsPreviewing ? (
-            <span className="mr-2 font-semibold">Preview, not saved yet:</span>
-          ) : null}
-          {announcement}
+          {announcement.message}
         </Alert>
-      ) : null}
+      ))}
       {/* The header's Create dialog prefills from the page below it. */}
       <CreatePrefillRegistryProvider>
         <div className="relative flex min-h-0 w-full flex-1 flex-col">
           <DashboardHeader
             logo={<InfrakitchenLogo />}
-            title="InfraKitchen"
-            subtitle={instanceName}
+            title={platformName}
             menuOpen={isNavigationExpanded}
             onToggleMenu={handleToggleHeaderMenu}
           />

@@ -24,10 +24,19 @@ export const SCHEDULERS_QUERY = `
 export const GENERAL_SETTINGS_QUERY = `
   query GeneralSettings {
     generalSettings {
-      name
-      bannerEnabled
-      bannerMessage
-      bannerColor
+      platformNameSuffix
+    }
+  }
+`;
+
+export const ANNOUNCEMENTS_QUERY = `
+  query Announcements {
+    announcements {
+      id
+      message
+      color
+      enabled
+      updatedAt
     }
   }
 `;
@@ -37,6 +46,19 @@ export const DRIFT_SETTINGS_QUERY = `
     driftSettings {
       enabled
       intervalHours
+    }
+  }
+`;
+
+export const MCP_SETTINGS_QUERY = `
+  query McpSettings {
+    mcpSettings {
+      key
+      group
+      label
+      kind
+      destructive
+      enabled
     }
   }
 `;

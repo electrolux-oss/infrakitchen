@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from mcp_server.docs_tools import register_docs
 from mcp_server.graphql_tools import register_graphql_tools
 from mcp_server.rest_tools import register_rest_write_tools
+from mcp_server.tool_policy import McpToolPolicyMiddleware
 from starlette.applications import Starlette
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -42,7 +43,14 @@ GraphQL `*Action` mutations exist in the API, and MCP exposes matching
 
 Use lifecycle action tools carefully: they can trigger immediate state changes
 such as approve, reject, destroy, recreate, or disable when those actions are
-allowed for the current entity.
+allowed for the current entity. `delete` permanently removes an entity record,
+and `cascade_destroy` (resources only) immediately starts destroying a resource
+and all its descendants, with no approval step.
+
+An InfraKitchen administrator decides which tools and lifecycle actions are
+available through MCP. Every tool is listed, but a call to a disabled tool or
+action fails with an error saying an administrator disabled it; do not retry
+it. By default, destroy, cascade destroy and delete are disabled.
 """
 
 
@@ -92,7 +100,11 @@ def setup_mcp_server(fastapi_app: FastAPI, mount_path: str = "/api/mcp") -> Star
         base_url="http://internal",
     )
 
-    mcp_server = FastMCP("InfraKitchen", instructions=MCP_INSTRUCTIONS)
+    mcp_server = FastMCP(
+        "InfraKitchen",
+        instructions=MCP_INSTRUCTIONS,
+        middleware=[McpToolPolicyMiddleware()],
+    )
 
     register_graphql_tools(mcp_server, internal_client, graphql_schema._schema)
     register_rest_write_tools(mcp_server, internal_client)

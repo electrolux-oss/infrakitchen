@@ -4,19 +4,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import UUID, DateTime, ForeignKey, Index, String, func
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-from core.base_models import Base
+from core.base_models import BaseWithoutId
 
 
 FavoriteComponentType = Literal["resource", "executor"]
 
 
-class FavoriteBase(DeclarativeBase):
-    metadata = Base.metadata
-
-
-class Favorite(FavoriteBase):
+class Favorite(BaseWithoutId):
     __tablename__: str = "favorites"
 
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), primary_key=True)

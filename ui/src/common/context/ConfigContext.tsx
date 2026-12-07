@@ -12,10 +12,15 @@ import { GqlUserShort, USER_SHORT_FIELDS } from "../../users/graphql";
 import { useEffectOnce } from "../hooks/useEffectOnce";
 import { notifyError } from "../hooks/useNotification";
 
-export interface GeneralSettingsPreview {
-  name: string;
-  announcement: string;
-  announcementColor: string;
+// every platform name starts with it: admins may only add a suffix
+export const PRODUCT_NAME = "InfraKitchen";
+
+export interface Announcement {
+  id: string;
+  message: string;
+  color: string;
+  enabled: boolean;
+  updatedAt: string;
 }
 
 export interface ServerInfo {
@@ -42,13 +47,13 @@ interface ConfigContextType {
   serverInfoLoading?: boolean;
   serverInfoError?: string | null;
   refreshGlobalConfig?: () => Promise<void>;
-  // the saved instance name and announcement, or the unsaved ones an admin is typing in Settings
-  instanceName?: string;
-  announcement?: string;
-  announcementColor?: string;
-  // an admin is previewing unsaved general settings
-  generalSettingsPreviewing?: boolean;
-  setGeneralSettingsPreview?: (preview: GeneralSettingsPreview | null) => void;
+  // the saved platform name, or the unsaved one an admin is typing in Settings
+  platformName?: string;
+  setPlatformNamePreview?: (preview: string | null) => void;
+  // the enabled announcements, shown on every page
+  announcements?: Announcement[];
+  // replace the shown announcements, e.g. after an admin changed them; disabled ones are dropped
+  setAnnouncements?: (announcements: Announcement[]) => void;
 }
 
 interface GlobalConfigType {
@@ -83,8 +88,9 @@ export const ConfigProvider = ({
     serverInfoError: null,
   });
 
-  const [generalSettingsPreview, setGeneralSettingsPreview] =
-    useState<GeneralSettingsPreview | null>(null);
+  const [platformNamePreview, setPlatformNamePreview] = useState<string | null>(
+    null,
+  );
 
   const getBootstrapConfig = useCallback(async (): Promise<void> => {
     try {
@@ -99,9 +105,14 @@ export const ConfigProvider = ({
           globalConfig {
             approvalFlow
             demoMode
-            instanceName
-            announcement
-            announcementColor
+            platformName
+            announcements {
+              id
+              message
+              color
+              enabled
+              updatedAt
+            }
             websocket
             services
             cloudProviderRegistry
@@ -134,9 +145,8 @@ export const ConfigProvider = ({
       const mappedGlobalConfig = {
         approval_flow: gql.approvalFlow,
         demo_mode: gql.demoMode,
-        instance_name: gql.instanceName,
-        announcement: gql.announcement,
-        announcement_color: gql.announcementColor,
+        platform_name: gql.platformName,
+        announcements: gql.announcements,
         websocket: gql.websocket,
         services: gql.services,
         cloud_provider_registry: gql.cloudProviderRegistry,
@@ -176,26 +186,32 @@ export const ConfigProvider = ({
     getBootstrapConfig();
   });
 
+  const setAnnouncements = useCallback((announcements: Announcement[]) => {
+    setConfig((prevConfig) => ({
+      ...prevConfig,
+      globalConfig: {
+        ...prevConfig.globalConfig,
+        announcements: announcements.filter(
+          (announcement) => announcement.enabled,
+        ),
+      },
+    }));
+  }, []);
+
   const value = useMemo(
     () => ({
       ...config,
       refreshGlobalConfig: getBootstrapConfig,
-      instanceName:
-        generalSettingsPreview?.name ??
-        config.globalConfig?.instance_name ??
-        "",
-      announcement:
-        generalSettingsPreview?.announcement ??
-        config.globalConfig?.announcement ??
-        "",
-      announcementColor:
-        generalSettingsPreview?.announcementColor ??
-        config.globalConfig?.announcement_color ??
-        "blue",
-      generalSettingsPreviewing: generalSettingsPreview !== null,
-      setGeneralSettingsPreview,
+      platformName:
+        platformNamePreview ||
+        config.globalConfig?.platform_name ||
+        PRODUCT_NAME,
+      setPlatformNamePreview,
+      announcements: (config.globalConfig?.announcements ??
+        []) as Announcement[],
+      setAnnouncements,
     }),
-    [config, getBootstrapConfig, generalSettingsPreview],
+    [config, getBootstrapConfig, platformNamePreview, setAnnouncements],
   );
 
   return (
