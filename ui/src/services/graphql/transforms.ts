@@ -41,6 +41,21 @@ type GqlServiceRelationFieldTypes = {
   sourceCode: GqlServiceSourceCode | null;
   registries: GqlServiceRegistry[] | null;
   baseImageRegistries: GqlServiceRegistryIntegration[] | null;
+  buildSecrets: GqlServiceBuildSecret[] | null;
+};
+
+export type GqlServiceBuildSecret = {
+  id: string;
+  name: string;
+  source: "inline" | "secret";
+  secretKey: string | null;
+  updatedAt: string | null;
+  secret: {
+    id: string;
+    name: string;
+    secretProvider: string;
+    entityName: string;
+  } | null;
 };
 
 export type GqlServiceRegistryIntegration = {
@@ -71,6 +86,7 @@ export type GqlServiceBuild = {
   images: GqlServiceBuildImage[];
   tag: string;
   platforms: string[];
+  secretNames: string[];
   imageDigest: string | null;
   status: string;
   startedAt: string | null;

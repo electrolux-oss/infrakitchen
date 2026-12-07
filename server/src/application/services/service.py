@@ -7,6 +7,8 @@ from sqlalchemy import select
 
 from application.integrations.model import Integration
 from application.projects.model import Project
+from application.secrets.model import Secret
+from application.secrets.schema import CustomSecretConfig
 from application.service_builds.registry import get_container_registry
 from application.source_codes.model import SourceCode
 from application.source_codes.repository import is_ssh_url, repository_key, repository_provider
@@ -17,6 +19,7 @@ from core.base_models import PatchBodyModel
 from core.constants.model import ModelActions, ModelStatus
 from core.database import FieldSpec, to_dict
 from core.errors import EntityNotFound
+from core.models.encrypted_secret import encrypt_secret
 from core.users.functions import require_entity_write_access
 from core.notifications.model import Subscription
 from core.notifications.service import SubscriptionService
@@ -28,8 +31,14 @@ from core.utils.event_sender import EventSender
 from core.utils.model_tools import has_field_changes, model_db_dump, to_json_serializable
 from .functions import assert_registry_integration, get_service_actions, get_service_permissions
 from .crud import ServiceCRUD
-from .model import Service, ServiceRegistry
-from .schema import ServiceCreate, ServiceResponse, ServiceUpdate, validate_image_repository
+from .model import Service, ServiceRegistry, ServiceSecret, ServiceSecretScope
+from .schema import (
+    ServiceCreate,
+    ServiceResponse,
+    ServiceUpdate,
+    validate_secret_name,
+    validate_image_repository,
+)
 from core.users.model import UserDTO
 
 logger = logging.getLogger(__name__)
@@ -357,6 +366,69 @@ class ServiceService:
         service.base_image_registries.remove(integration)
         return await self._registries_changed(service, requester, {"base_image_registry_removed": str(integration_id)})
 
+    async def set_secret(
+        self,
+        service_id: str | UUID,
+        scope: ServiceSecretScope,
+        name: str,
+        requester: UserDTO,
+        value: str | None = None,
+        secret_id: str | UUID | None = None,
+        secret_key: str | None = None,
+    ) -> Service:
+        service = await self.crud.get_by_id(service_id)
+        if not service:
+            raise EntityNotFound("Service not found")
+        name = validate_secret_name(name)
+        secret_key = secret_key.strip() if secret_key else None
+
+        if secret_id:
+            if value:
+                raise ValueError("Give either a value or a secret, not both")
+            if not secret_key:
+                raise ValueError("Choose the key of the secret to use")
+            secret = await self.crud.session.get(Secret, UUID(str(secret_id)))
+            if secret is None:
+                raise EntityNotFound(f"Secret {secret_id} not found")
+            if secret.status != ModelStatus.ENABLED:
+                raise ValueError(f"Secret {secret.name} is disabled")
+            await require_entity_write_access(requester, "secret", [secret.id])
+            if secret.secret_provider == "custom":
+                keys = [s.name for s in CustomSecretConfig.model_validate(secret.configuration).secrets]
+                if secret_key not in keys:
+                    raise ValueError(f"Secret {secret.name} has no key {secret_key}; its keys are {', '.join(keys)}")
+            fields: dict[str, Any] = {"value": None, "secret_id": secret.id, "secret_key": secret_key}
+            metadata: dict[str, Any] = {"secret_id": str(secret.id), "secret_key": secret_key}
+        elif value:
+            fields = {"value": encrypt_secret(value), "secret_id": None, "secret_key": None}
+            metadata = {"source": "inline"}
+        else:
+            raise ValueError("Give the secret value, or choose a secret and its key")
+
+        metadata["scope"] = scope.value
+        existing = _find_secret(service, scope, name)
+        if existing is None:
+            service.secrets.append(ServiceSecret(scope=scope, name=name, **fields))
+            metadata["secret_added"] = name
+        else:
+            for key, field_value in fields.items():
+                setattr(existing, key, field_value)
+            metadata["secret_replaced"] = name
+        return await self._registries_changed(service, requester, metadata)
+
+    async def remove_secret(
+        self, service_id: str | UUID, scope: ServiceSecretScope, name: str, requester: UserDTO
+    ) -> Service:
+        service = await self.crud.get_by_id(service_id)
+        if not service:
+            raise EntityNotFound("Service not found")
+        existing = _find_secret(service, scope, name)
+        if existing is None:
+            raise EntityNotFound(f"The service has no {scope.value} secret {name}")
+
+        service.secrets.remove(existing)
+        return await self._registries_changed(service, requester, {"secret_removed": name, "scope": scope.value})
+
     async def _get_registry(self, service_id: str | UUID, registry_id: str | UUID) -> tuple[Service, ServiceRegistry]:
         service = await self.crud.get_by_id(service_id)
         if not service:
@@ -457,3 +529,7 @@ class ServiceService:
         for subscription in subscriptions:
             await self.subscription_service.delete(subscription_id=subscription.id)
         return True
+
+
+def _find_secret(service: Service, scope: ServiceSecretScope, name: str) -> ServiceSecret | None:
+    return next((s for s in service.secrets if s.scope == scope and s.name == name), None)

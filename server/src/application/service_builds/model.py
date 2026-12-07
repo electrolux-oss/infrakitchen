@@ -34,6 +34,7 @@ class ServiceBuild(Base):
     platforms: Mapped[list[str]] = mapped_column(
         JSON, default=lambda: ["linux/amd64"], server_default='["linux/amd64"]'
     )
+    secret_names: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     image_digest: Mapped[str | None] = mapped_column(nullable=True)
 
     status: Mapped[ModelStatus] = mapped_column(

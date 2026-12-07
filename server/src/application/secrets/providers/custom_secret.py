@@ -18,8 +18,5 @@ class CustomSecretProvider(SecretProviderAdapter):
         self.environment_variables: dict[str, str] = kwargs.get("environment_variables", {})
 
     @override
-    async def add_secrets_to_env(self, **kwargs) -> None:
-        for secret in self.configuration.secrets:
-            name = f"TF_VAR_{secret.name}"
-            value = secret.value.get_decrypted_value()
-            self.environment_variables[name] = value
+    async def get_secret_values(self) -> dict[str, str]:
+        return {secret.name: secret.value.get_decrypted_value() for secret in self.configuration.secrets}
