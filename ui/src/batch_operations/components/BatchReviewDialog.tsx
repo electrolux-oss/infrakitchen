@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { DiffEditor } from "../../common/components/activity/DiffEditor";
+import { DiffViewer } from "../../common/components/code/DiffViewer";
 import { StatusLabel } from "../../common/components/labels";
 import { useConfig } from "../../common/context/ConfigContext";
 import { buildEntityActionMutation } from "../../common/graphql/entityActionMutation";
@@ -121,6 +121,7 @@ const REVIEW_QUERY = `
       description
       state
       status
+      revisionNumber
       variables
       dependencyTags
       dependencyConfig
@@ -287,14 +288,6 @@ export const BatchReviewDialog = ({
           </p>
         ) : (
           <div className="rounded-surface border border-divider bg-paper text-fg">
-            <div className="grid min-w-300 grid-cols-[1fr_1fr] border-b border-divider">
-              <h6 className="m-0 px-4 py-3 text-subtitle2 text-grey-500">
-                Current State
-              </h6>
-              <h6 className="m-0 px-4 py-3 text-subtitle2 text-grey-500">
-                Updated State
-              </h6>
-            </div>
             <div className="max-h-[65vh] overflow-auto">
               {resources.map((resource) => {
                 const diff = diffsById[resource.id];
@@ -354,10 +347,15 @@ export const BatchReviewDialog = ({
                       </div>
                     </div>
                     {diff ? (
-                      <div className="w-full overflow-auto [&_.cm-mergeView]:min-w-300">
-                        <DiffEditor
+                      <div className="w-full">
+                        <DiffViewer
                           splitView
-                          highlightChanges={false}
+                          originalTitle={
+                            resource.revisionNumber != null
+                              ? `v${resource.revisionNumber}`
+                              : "Current"
+                          }
+                          modifiedTitle="Pending changes"
                           originalText={diff.original}
                           modifiedText={diff.modified}
                         />

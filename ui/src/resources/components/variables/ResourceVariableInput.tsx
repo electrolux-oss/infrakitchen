@@ -1,79 +1,14 @@
-import React, { useCallback, useEffect, useState } from "react";
-
-import { json } from "@codemirror/lang-json";
-import { lintGutter } from "@codemirror/lint";
-import CodeMirror from "@uiw/react-codemirror";
-
+import { JsonEditorField } from "../../../common/components/code/JsonEditorField";
 import {
   FormControlLabel,
   Switch,
   FormHelperText,
   FormControl,
-  FormLabel,
   MenuItem,
   Select,
   TextField,
-  useColorScheme,
 } from "../../../ui";
 import { ResourceVariableSchema } from "../../types";
-
-interface JsonEditorProps {
-  field: {
-    value: any;
-    name: string;
-    onChange: (value: any) => void;
-  };
-  fieldState: {
-    error?: {
-      message?: string;
-    };
-  };
-}
-
-const JsonEditor: React.FC<JsonEditorProps> = ({ field, fieldState }) => {
-  const { resolvedMode } = useColorScheme();
-  const [jsonStr, setJsonStr] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const handleChange = useCallback(
-    (updatedSrc: string) => {
-      try {
-        field.onChange(JSON.parse(updatedSrc));
-        setError(null);
-      } catch (e) {
-        setError((e as Error).message);
-      }
-    },
-    [field],
-  );
-
-  useEffect(() => {
-    try {
-      setJsonStr(JSON.stringify(field.value ?? {}, null, 2));
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [field.value, field.name]);
-
-  const hasError = !!error || !!fieldState.error;
-
-  return (
-    <FormControl fullWidth margin="normal" error={hasError}>
-      <FormLabel>Value</FormLabel>
-      <CodeMirror
-        basicSetup={{
-          lineNumbers: true,
-          foldGutter: false,
-        }}
-        extensions={[json(), lintGutter()]}
-        value={jsonStr}
-        onChange={handleChange}
-        theme={resolvedMode}
-      />
-    </FormControl>
-  );
-};
 
 export const ResourceVariableInput = (props: {
   variable: ResourceVariableSchema;
@@ -170,6 +105,13 @@ export const ResourceVariableInput = (props: {
       );
 
     default:
-      return <JsonEditor field={field} fieldState={fieldState} />;
+      return (
+        <JsonEditorField
+          label="Value"
+          value={field.value}
+          onChange={field.onChange}
+          invalid={!!fieldState.error}
+        />
+      );
   }
 };

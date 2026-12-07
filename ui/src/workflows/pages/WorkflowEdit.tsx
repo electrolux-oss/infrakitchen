@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { Controller, FormProvider, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 
-import { json as jsonLang } from "@codemirror/lang-json";
-import { lintGutter } from "@codemirror/lint";
-import CodeMirror from "@uiw/react-codemirror";
-
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
+import { JsonEditorField } from "../../common/components/code/JsonEditorField";
 import ArrayReferenceInput from "../../common/components/inputs/ArrayReferenceInput";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { StatusLabel } from "../../common/components/labels";
@@ -16,15 +13,7 @@ import { useEffectOnce } from "../../common/hooks/useEffectOnce";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import PageContainer from "../../common/PageContainer";
 import { IkEntity } from "../../types";
-import {
-  Alert,
-  Button,
-  Label,
-  FormControl,
-  FormLabel,
-  useColorScheme,
-} from "../../ui";
-import { cn } from "../../utils/cn";
+import { Alert, Button, Label } from "../../ui";
 import { WorkflowStep } from "../components/WorkflowStep";
 import {
   GqlWorkflow,
@@ -32,66 +21,6 @@ import {
   UPDATE_WORKFLOW_MUTATION,
   WORKFLOW_QUERY,
 } from "../graphql";
-
-interface JsonFieldProps {
-  label: string;
-  value: Record<string, any>;
-  onChange: (value: Record<string, any>) => void;
-  helperText?: string;
-}
-
-const JsonField = ({ label, value, onChange, helperText }: JsonFieldProps) => {
-  const { resolvedMode } = useColorScheme();
-  const [text, setText] = useState<string>(() =>
-    JSON.stringify(value ?? {}, null, 2),
-  );
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setText(JSON.stringify(value ?? {}, null, 2));
-    setError(null);
-  }, [value]);
-
-  const handleChange = useCallback(
-    (next: string) => {
-      setText(next);
-      try {
-        const parsed = next.trim() === "" ? {} : JSON.parse(next);
-        onChange(parsed);
-        setError(null);
-      } catch (e) {
-        setError((e as Error).message);
-      }
-    },
-    [onChange],
-  );
-
-  return (
-    <FormControl fullWidth margin="normal" error={!!error}>
-      <FormLabel>{label}</FormLabel>
-      <div className="rounded-surface border border-divider">
-        <CodeMirror
-          basicSetup={{ lineNumbers: true, foldGutter: false }}
-          extensions={[jsonLang(), lintGutter()]}
-          value={text}
-          onChange={handleChange}
-          theme={resolvedMode}
-        />
-      </div>
-      {(error || helperText) && (
-        <span
-          className={cn(
-            "text-caption",
-            error ? "text-error" : "text-fg-muted",
-            "mt-1",
-          )}
-        >
-          {error ?? helperText}
-        </span>
-      )}
-    </FormControl>
-  );
-};
 
 interface StepFormValues {
   id: string;
@@ -384,10 +313,11 @@ const WorkflowEditPageInner = (props: { workflow: GqlWorkflow }) => {
                 name={`steps.${idx}.resolvedVariables`}
                 control={control}
                 render={({ field }) => (
-                  <JsonField
+                  <JsonEditorField
                     label="Resolved Variables"
                     value={field.value}
                     onChange={(val) => field.onChange(val)}
+                    readOnly={!canEdit}
                     helperText="Final variable values passed to the template at execution time."
                   />
                 )}

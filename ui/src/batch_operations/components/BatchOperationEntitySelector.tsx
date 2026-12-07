@@ -37,7 +37,7 @@ const selectionStateColumn: EntityTableColumn = {
   field: "state",
   headerName: "State",
   // Wider share: the state reads like "PROVISIONED [DONE]" plus a
-  // "Needs review" pill, so it needs more room than a plain name.
+  // "Pending approval" pill, so it needs more room than a plain name.
   flex: 1.5,
   valueGetter: (_value: any, row: any) => `${row.state}-${row.status}`,
   renderCell: (params: RenderCellParams) => (

@@ -1,6 +1,7 @@
 import React from "react";
 
 import { Icon } from "@iconify/react";
+import deviconOpentofuData from "@iconify-icons/devicon/opentofu";
 import deviconPlainAwsData from "@iconify-icons/devicon-plain/amazonwebservices";
 import deviconPlainAzureData from "@iconify-icons/devicon-plain/azure";
 import deviconPlainGitData from "@iconify-icons/devicon-plain/git";
@@ -92,6 +93,13 @@ export const CloudflareIcon: React.FC<IconProps> = (props) => (
 
 export const OpenTofuIcon: React.FC<IconProps> = (props) => (
   <Icon icon={simpleIconsOpentofuData} ssr {...props} />
+);
+
+// Full-colour logo; OpenTofuIcon above is monochrome.
+export const openTofuColorIconData = deviconOpentofuData;
+
+export const OpenTofuColorIcon: React.FC<IconProps> = (props) => (
+  <Icon icon={openTofuColorIconData} ssr {...props} />
 );
 
 export const SlackIcon: React.FC<IconProps> = (props) => (

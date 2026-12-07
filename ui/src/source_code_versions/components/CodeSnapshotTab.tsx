@@ -1,15 +1,10 @@
-import { FC, useMemo, useState } from "react";
+import { CSSProperties, FC, useEffect, useMemo, useRef, useState } from "react";
 
-import { json } from "@codemirror/lang-json";
-import CodeMirror from "@uiw/react-codemirror";
+import { FileTree, useFileTree } from "@pierre/trees/react";
 
-import { HclCodeViewer } from "../../common/components/viewers/HclCodeViewer";
-import {
-  HeroDocumentTextIcon,
-  HeroFolderIcon,
-  HeroFolderOpenIcon,
-} from "../../icons";
-import { TreeItem, TreeView, useColorScheme } from "../../ui";
+import { CodeFileViewer } from "../../common/components/code/CodeFileViewer";
+import { openTofuColorIconData } from "../../icons/Icons";
+import { FormControlLabel, Switch } from "../../ui";
 import { Label } from "../../ui/Label";
 
 interface CodeSnapshotTabProps {
@@ -21,13 +16,6 @@ interface ParsedFile {
   filename: string;
   content: string;
   ref?: string;
-}
-
-interface TreeNode {
-  name: string;
-  path: string;
-  children: TreeNode[];
-  file?: ParsedFile;
 }
 
 const FILE_DIVIDER_PATTERN = /^#\s*-{2,}\s*FILE:\s*(.+?)\s*-{2,}\s*$/;
@@ -71,168 +59,108 @@ function parseCodeSnapshot(
   return files;
 }
 
-/** Build a nested folder/file tree from flat, "/"-separated file paths. */
-function buildTree(files: ParsedFile[]): TreeNode {
-  const root: TreeNode = { name: "", path: "", children: [] };
+const stripRef = (filename: string) => filename.replace(/@[^/]+$/, "");
 
-  for (const file of files) {
-    const parts = file.filename.split("/").filter(Boolean);
-    let node = root;
-    let acc = "";
+// Tree style from the app's tokens, so the tree follows every theme.
+const treeStyle = {
+  height: "100%",
+  "--trees-theme-sidebar-bg": "var(--ik-canvas)",
+  "--trees-theme-sidebar-fg": "var(--ik-fg)",
+  "--trees-theme-sidebar-border": "var(--ik-divider)",
+  "--trees-theme-list-hover-bg": "var(--ik-hover)",
+  "--trees-theme-list-active-selection-bg": "var(--ik-selected)",
+  "--trees-theme-list-active-selection-fg": "var(--ik-fg)",
+  "--trees-theme-focus-ring": "var(--ik-primary)",
+  fontFamily: "var(--ik-font-mono)",
+} as CSSProperties;
 
-    parts.forEach((part, idx) => {
-      acc = acc ? `${acc}/${part}` : part;
-      let child = node.children.find((c) => c.name === part);
-      if (!child) {
-        child = { name: part, path: acc, children: [] };
-        node.children.push(child);
-      }
-      node = child;
-      if (idx === parts.length - 1) node.file = file;
-    });
-  }
-
-  return root;
-}
-
-/** Folders first, then files; alphabetical within each group. */
-function sortNodes(nodes: TreeNode[]): TreeNode[] {
-  return [...nodes].sort((a, b) => {
-    const aIsFolder = a.children.length > 0;
-    const bIsFolder = b.children.length > 0;
-    if (aIsFolder !== bIsFolder) return aIsFolder ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
-}
-
-function collectFolderPaths(node: TreeNode, acc: string[] = []): string[] {
-  for (const child of node.children) {
-    if (child.children.length > 0) {
-      acc.push(child.path);
-      collectFolderPaths(child, acc);
-    }
-  }
-  return acc;
-}
-
-function renderTreeItems(nodes: TreeNode[]) {
-  return sortNodes(nodes).map((node) => {
-    const isFolder = node.children.length > 0;
-    return (
-      <TreeItem
-        key={node.path}
-        itemId={node.path}
-        label={({ expanded }) => (
-          <div className="flex w-full items-center gap-1.5 py-0.5 pr-2">
-            {isFolder ? (
-              expanded ? (
-                <HeroFolderOpenIcon className="size-4" color="action" />
-              ) : (
-                <HeroFolderIcon className="size-4" color="action" />
-              )
-            ) : (
-              <HeroDocumentTextIcon className="size-4" color="action" />
-            )}
-            <p className="m-0 font-mono text-(length:--text-body2) font-normal">
-              {isFolder ? node.name : node.name.replace(/@[^/]+$/, "")}
-            </p>
-            {!isFolder && node.file?.ref && (
-              <Label
-                size="small"
-                className="ml-auto"
-                label={displayRef(node.file.ref)}
-              />
-            )}
-          </div>
-        )}
-      >
-        {isFolder ? renderTreeItems(node.children) : null}
-      </TreeItem>
+const CodeSnapshotBrowser: FC<{ files: ParsedFile[] }> = ({ files }) => {
+  // Show names without the ref, unless that would make two files collide.
+  const { paths, filesByPath } = useMemo(() => {
+    const stripped = files.map((f) => stripRef(f.filename));
+    const useStripped = new Set(stripped).size === files.length;
+    const byPath = new Map<string, ParsedFile>();
+    files.forEach((f, i) =>
+      byPath.set(useStripped ? stripped[i] : f.filename, f),
     );
-  });
-}
-
-function renderFileViewer(file: ParsedFile, colorMode: "light" | "dark") {
-  const filename = file.filename.replace(/@[^/]+$/, "");
-  if (filename.endsWith(".tf") || filename.endsWith(".hcl")) {
-    return <HclCodeViewer value={file.content} />;
-  }
-
-  return (
-    <CodeMirror
-      value={file.content}
-      style={{ fontSize: "0.75rem" }}
-      theme={colorMode}
-      extensions={filename.endsWith(".json") ? [json()] : []}
-      readOnly
-      editable={false}
-      basicSetup={{ foldGutter: true, lineNumbers: true }}
-    />
-  );
-}
-
-export const CodeSnapshotTab: FC<CodeSnapshotTabProps> = ({
-  codeSnapshot,
-  defaultRef,
-}) => {
-  const { resolvedMode: colorMode } = useColorScheme();
-
-  const files = useMemo(
-    () => parseCodeSnapshot(codeSnapshot, defaultRef),
-    [codeSnapshot, defaultRef],
-  );
-  const tree = useMemo(() => buildTree(files), [files]);
-
-  const filesByPath = useMemo(() => {
-    const map = new Map<string, ParsedFile>();
-    for (const file of files) map.set(file.filename, file);
-    return map;
+    return { paths: [...byPath.keys()], filesByPath: byPath };
   }, [files]);
 
-  const [selected, setSelected] = useState<string | null>(
-    files[0]?.filename ?? null,
-  );
+  const [selected, setSelected] = useState<string | null>(paths[0] ?? null);
+  const [wrap, setWrap] = useState(false);
 
-  const defaultExpanded = useMemo(() => collectFolderPaths(tree), [tree]);
+  const { model } = useFileTree({
+    paths,
+    // Custom icons layered on top of the built-in set.
+    icons: {
+      set: "complete" as const,
+      spriteSheet: `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="opentofu" viewBox="0 0 ${openTofuColorIconData.width} ${openTofuColorIconData.height}">${openTofuColorIconData.body}</symbol></svg>`,
+      byFileExtension: {
+        tf: "opentofu",
+        tfvars: "opentofu",
+        tfstate: "opentofu",
+      },
+      byFileName: { ".terraform.lock.hcl": "opentofu" },
+    },
+    initialExpansion: "open",
+    initialSelectedPaths: paths.slice(0, 1),
+    onSelectionChange: (selectedPaths) => {
+      // Only switch the file when a file (not a folder) is selected.
+      const file = selectedPaths.find((path) => filesByPath.has(path));
+      if (file) setSelected(file);
+    },
+    renderRowDecoration: ({ item }) => {
+      const ref = filesByPath.get(item.path)?.ref;
+      return ref ? { text: displayRef(ref) } : null;
+    },
+  });
 
-  if (files.length === 0) {
-    return (
-      <p className="m-0 p-4 text-body2 text-fg-muted">
-        No code files found in snapshot.
-      </p>
+  // The model is created once, so later snapshot changes must be pushed in.
+  const modelPaths = useRef(paths);
+  useEffect(() => {
+    if (modelPaths.current === paths) return;
+    modelPaths.current = paths;
+    model.resetPaths(paths);
+    setSelected((current) =>
+      current && filesByPath.has(current) ? current : (paths[0] ?? null),
     );
-  }
+  }, [model, paths, filesByPath]);
 
   const selectedFile = selected ? filesByPath.get(selected) : undefined;
 
   return (
-    <div className="flex min-h-100 overflow-hidden rounded-surface border border-divider">
-      <div className="w-75 shrink-0 overflow-auto border-r border-divider bg-canvas py-1">
-        <TreeView
-          aria-label="Files"
-          defaultExpandedItems={defaultExpanded}
-          selectedItems={selected}
-          onSelectedItemsChange={(_e, itemId) => {
-            // Only switch the editor when a file (leaf) is selected.
-            if (itemId && filesByPath.has(itemId)) setSelected(itemId);
-          }}
-        >
-          {renderTreeItems(tree.children)}
-        </TreeView>
+    <div className="flex h-[70vh] min-h-100 overflow-hidden rounded-surface border border-divider">
+      <div className="w-75 shrink-0 border-r border-divider">
+        <FileTree model={model} style={treeStyle} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         {selectedFile ? (
           <>
-            <div className="flex items-center gap-2 border-b border-divider bg-canvas px-3 py-2">
-              <h6 className="m-0 font-mono text-caption font-normal text-grey-500">
-                {selectedFile.filename.replace(/@[^/]+$/, "")}
-              </h6>
-              {selectedFile.ref && (
-                <Label size="small" label={displayRef(selectedFile.ref)} />
-              )}
-            </div>
-            <div className="flex-1 overflow-auto">
-              {renderFileViewer(selectedFile, colorMode)}
+            {/* Keyed by file so each file opens scrolled to the top. */}
+            <div key={selected} className="flex-1 overflow-auto">
+              <CodeFileViewer
+                filename={stripRef(selectedFile.filename)}
+                content={selectedFile.content}
+                wrap={wrap}
+                headerSuffix={
+                  selectedFile.ref && (
+                    <Label size="small" label={displayRef(selectedFile.ref)} />
+                  )
+                }
+                headerMetadata={
+                  <FormControlLabel
+                    className="mr-0"
+                    control={
+                      <Switch
+                        size="small"
+                        checked={wrap}
+                        onChange={(e) => setWrap(e.target.checked)}
+                      />
+                    }
+                    label="Wrap lines"
+                  />
+                }
+              />
             </div>
           </>
         ) : (
@@ -243,4 +171,24 @@ export const CodeSnapshotTab: FC<CodeSnapshotTabProps> = ({
       </div>
     </div>
   );
+};
+
+export const CodeSnapshotTab: FC<CodeSnapshotTabProps> = ({
+  codeSnapshot,
+  defaultRef,
+}) => {
+  const files = useMemo(
+    () => parseCodeSnapshot(codeSnapshot, defaultRef),
+    [codeSnapshot, defaultRef],
+  );
+
+  if (files.length === 0) {
+    return (
+      <p className="m-0 p-4 text-body2 text-fg-muted">
+        No code files found in snapshot.
+      </p>
+    );
+  }
+
+  return <CodeSnapshotBrowser files={files} />;
 };
