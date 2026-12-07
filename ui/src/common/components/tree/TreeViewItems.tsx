@@ -4,6 +4,7 @@ import { useConfig } from "../..";
 import { HeroArrowTopRightOnSquareIcon } from "../../../icons";
 import { Link, TreeItem, TreeView } from "../../../ui";
 import { Entity } from "../entities/Entity";
+import { entityPath } from "../entities/entityPath";
 import { StatusLabel } from "../labels";
 
 import { TreeResponse } from "./types";
@@ -64,7 +65,7 @@ const StyledTreeItem = ({
           />
           <Link
             className="inline-flex"
-            href={`${linkPrefix}${entity_name}s/${entity_id}`}
+            href={entityPath(linkPrefix, entity_name, entity_id)}
             target="_blank"
             aria-label={`Open ${item.name} ${entity_name} in new tab`}
           >

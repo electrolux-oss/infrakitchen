@@ -11,6 +11,7 @@ import { useSearchParams } from "react-router";
 
 import { PropertyCard } from "../../common/components/cards/PropertyCard";
 import { UserAvatar } from "../../common/components/entities/UserAvatar";
+import { useEntityPreview } from "../../common/components/entity_preview/EntityPreviewContext";
 import { RelativeTime } from "../../common/components/fields/RelativeTime";
 import { useConfig } from "../../common/context";
 import { notifyError } from "../../common/hooks/useNotification";
@@ -95,7 +96,11 @@ export const SourceCodeCommits = ({
   const [count, setCount] = useState(total);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const highlightedSha = searchParams.get(SHA_PARAM);
+  // In the preview panel the highlighted commit stays local: the URL belongs
+  // to the page underneath.
+  const inPreview = useEntityPreview() !== null;
+  const [localSha, setLocalSha] = useState<string | null>(null);
+  const highlightedSha = inPreview ? localSha : searchParams.get(SHA_PARAM);
   const highlightedRowRef = useRef<HTMLElement | null>(null);
 
   const tagsBySha = useMemo(() => {
@@ -108,6 +113,10 @@ export const SourceCodeCommits = ({
 
   const setHighlightedSha = useCallback(
     (sha: string | null) => {
+      if (inPreview) {
+        setLocalSha(sha);
+        return;
+      }
       setSearchParams(
         (params) => {
           const next = new URLSearchParams(params);
@@ -118,7 +127,7 @@ export const SourceCodeCommits = ({
         { replace: true },
       );
     },
-    [setSearchParams],
+    [inPreview, setSearchParams],
   );
 
   const onPageLoadedRef = useRef(onPageLoaded);

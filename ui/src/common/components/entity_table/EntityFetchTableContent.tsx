@@ -40,6 +40,8 @@ interface EntityFetchTableContentProps {
   /** Content rendered between the filter panel and the grid (e.g. quick filter chips). */
   quickFilters?: ReactNode;
   onRowClick?: (row: any, event?: MouseEvent) => void;
+  getRowHref?: (row: any) => string | undefined;
+  isRowActive?: (row: any) => boolean;
   onDataChange?: (data: any[]) => void;
   view: EntityListView;
   /** Shows the Grid/Table toggle when set. */
@@ -86,6 +88,8 @@ export const EntityFetchTableContent = forwardRef<
     quickFilters,
     toolbarActions,
     onRowClick,
+    getRowHref,
+    isRowActive,
     onDataChange,
     view,
     onViewChange,
@@ -312,6 +316,8 @@ export const EntityFetchTableContent = forwardRef<
         rowClickable={rowClickable}
         quickFilters={quickFilters}
         onRowClick={onRowClick}
+        getRowHref={getRowHref}
+        isRowActive={isRowActive}
         view={view}
       />
     </div>

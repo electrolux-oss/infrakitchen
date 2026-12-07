@@ -1,7 +1,6 @@
-import { useParams } from "react-router";
-
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import {
   EntityProvider,
   useEntityProvider,
@@ -15,7 +14,7 @@ import { WORKFLOW_FIELDS } from "../graphql";
 const PAGE_FIELDS = `${WORKFLOW_FIELDS}${TASK_QUEUE_STATUS_SELECTION}`;
 
 export const WorkflowPage = () => {
-  const { workflow_id } = useParams();
+  const workflow_id = useEntityPageId("workflow_id");
 
   return (
     <EntityProvider

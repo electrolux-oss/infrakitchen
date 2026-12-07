@@ -1,14 +1,16 @@
-import React, { FC, ReactNode, useCallback } from "react";
-
-import { useNavigate } from "react-router";
+import React, { FC, ReactNode } from "react";
 
 import { getProviderIcon, IconField } from "../../../icons/Icons";
 import { Link } from "../../../ui";
 import { Label } from "../../../ui/Label";
 import { cn } from "../../../utils/cn";
-import { useConfig } from "../../context";
 import { getProviderDisplayName } from "../../utils";
 import { entityIcons } from "../entities/entityIcons";
+import {
+  ENTITY_LINK_GROUP,
+  OpenFullPageIcon,
+  useEntityLinkNavigation,
+} from "../entities/EntityLink";
 
 import { PlaceholderText } from "./PlaceholderDescription";
 
@@ -34,7 +36,10 @@ interface EntityReferenceProps {
   identifier?: string;
 }
 
-/** Reference rendered as a label pill with the entity icon, linking to the entity. */
+/**
+ * Reference rendered as a label pill with the entity icon. It opens the entity
+ * like an entity link does (see `useEntityLinkNavigation`).
+ */
 export const EntityReference: FC<
   EntityReferenceProps & {
     icon?: React.ComponentProps<typeof Label>["icon"];
@@ -55,23 +60,11 @@ export const EntityReference: FC<
   provider,
   disableLink = false,
 }) => {
-  const { linkPrefix } = useConfig();
-  const navigate = useNavigate();
-
-  const fullPath = `${linkPrefix}${entityName}s/${id}`;
-
-  const handleClick = useCallback(
-    (e: React.MouseEvent<HTMLElement>) => {
-      // Allow default behavior for Cmd/Ctrl+Click (opens in new tab)
-      if (e.metaKey || e.ctrlKey) {
-        return;
-      }
-
-      e.preventDefault();
-      navigate(fullPath);
-    },
-    [navigate, fullPath],
+  const { fullPath, canPeek, onClick, openFullPage } = useEntityLinkNavigation(
+    entityName,
+    id,
   );
+  const label = display_name || name || identifier;
 
   const resolvedIcon =
     icon ??
@@ -91,15 +84,29 @@ export const EntityReference: FC<
     );
   }
 
-  return (
+  const pill = (
     <Label
       component="a"
       href={fullPath}
-      onClick={handleClick}
+      onClick={onClick}
       icon={resolvedIcon}
       tone={tone}
-      label={display_name || name || identifier}
+      label={label}
     />
+  );
+  if (!canPeek) return pill;
+
+  // The pill opens the preview panel; the icon after it opens the full page.
+  return (
+    <span
+      className={cn(
+        ENTITY_LINK_GROUP,
+        "inline-flex max-w-full items-center gap-1",
+      )}
+    >
+      {pill}
+      <OpenFullPageIcon href={fullPath} onClick={openFullPage} label={label} />
+    </span>
   );
 };
 

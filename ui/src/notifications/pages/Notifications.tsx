@@ -13,6 +13,7 @@ import { notifyError } from "../../common/hooks/useNotification";
 import PageContainer from "../../common/PageContainer";
 import { HeroCheckIcon } from "../../icons";
 import { Button } from "../../ui";
+import { isPlainClick } from "../../utils/clicks";
 import { userNotificationColumns } from "../components/userNotificationTableConfig";
 import { GqlUserNotification, USER_NOTIFICATION_FIELD_MAP } from "../graphql";
 
@@ -56,7 +57,7 @@ export const NotificationsPage = () => {
         notification.eventType,
       );
       if (!link) return;
-      if (event && (event.metaKey || event.ctrlKey || event.button === 1)) {
+      if (event && !isPlainClick(event)) {
         window.open(link.to, "_blank");
         return;
       }

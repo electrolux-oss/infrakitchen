@@ -14,6 +14,7 @@ import { DeleteButton } from "../buttons/DeleteEntityButton";
 import { InlineCode } from "../code/InlineCode";
 import { CascadeDestroyDialog } from "../dialogs/CascadeActionDialog";
 import { CommonDialog } from "../dialogs/CommonDialog";
+import { useAfterEntityDelete } from "../entity_preview/useAfterEntityDelete";
 import { ConfirmNameField } from "../fields/ConfirmNameField";
 
 export type DangerZoneSeverity = "destructive" | "warning";
@@ -74,6 +75,7 @@ export const DangerZoneCard = ({
     useState<boolean>(false);
 
   const navigate = useNavigate();
+  const afterDelete = useAfterEntityDelete();
 
   const changeDialog = async (dialog: string) => {
     setDialogValues((dialogValues) => {
@@ -137,7 +139,7 @@ export const DangerZoneCard = ({
         renderDialogActions: (close) => (
           <DeleteButton
             onClose={close}
-            onDelete={() => navigate(`${linkPrefix}/${entity.entityName}s`)}
+            onDelete={() => afterDelete(entity.entityName)}
             ikApi={ikApi}
             entity_name={entity.entityName}
             entity_id={entity.id}
@@ -214,6 +216,7 @@ export const DangerZoneCard = ({
     ikApi,
     linkPrefix,
     navigate,
+    afterDelete,
     cascadeDestroyLoading,
   ]);
 

@@ -1,13 +1,12 @@
-import { useParams } from "react-router";
-
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import { EntityProvider } from "../../common/context/EntityContext";
 import { HeroFingerPrintIcon } from "../../icons";
 import { AuthProviderContent } from "../components/AuthProviderContent";
 import { AUTH_PROVIDER_FIELDS } from "../graphql";
 
 export const AuthProviderPage = () => {
-  const { auth_provider_id } = useParams();
+  const auth_provider_id = useEntityPageId("auth_provider_id");
 
   return (
     <EntityProvider

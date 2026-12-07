@@ -1,10 +1,9 @@
-import { useParams } from "react-router";
-
 import { LogLiveTail } from "../../common";
 import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButton";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import {
   EntityProvider,
   useEntityProvider,
@@ -19,7 +18,7 @@ import { SOURCE_CODE_DETAIL_FIELDS } from "../graphql";
 const PAGE_FIELDS = `${SOURCE_CODE_DETAIL_FIELDS}${TASK_QUEUE_STATUS_SELECTION}`;
 
 export const SourceCodePage = () => {
-  const { source_code_id } = useParams();
+  const source_code_id = useEntityPageId("source_code_id");
 
   return (
     <EntityProvider

@@ -1,7 +1,6 @@
-import { useParams } from "react-router";
-
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import {
   EntityProvider,
   useEntityProvider,
@@ -13,7 +12,7 @@ import { TOOL_DETAIL_FIELDS } from "../graphql";
 import { ToolDetail, toolLabel } from "../types";
 
 export const ToolPage = () => {
-  const { tool_id } = useParams();
+  const tool_id = useEntityPageId("tool_id");
 
   return (
     <EntityProvider

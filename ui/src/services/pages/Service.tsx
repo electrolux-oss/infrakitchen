@@ -1,8 +1,7 @@
-import { useParams } from "react-router";
-
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import {
   EntityProvider,
   useEntityProvider,
@@ -11,7 +10,7 @@ import { ServiceContent } from "../components/ServiceContent";
 import { SERVICE_DETAIL_FIELDS } from "../graphql";
 
 export const ServicePage = () => {
-  const { service_id } = useParams();
+  const service_id = useEntityPageId("service_id");
 
   return (
     <EntityProvider

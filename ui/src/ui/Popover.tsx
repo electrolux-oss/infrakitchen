@@ -17,7 +17,12 @@ import { createPortal } from "react-dom";
 
 import { cn } from "../utils/cn";
 
-import { isTopOverlay, popOverlay, pushOverlay } from "./overlayStack";
+import {
+  isTopOverlay,
+  OVERLAY_ATTR,
+  popOverlay,
+  pushOverlay,
+} from "./overlayStack";
 
 export interface PopoverOrigin {
   vertical: "top" | "center" | "bottom";
@@ -155,7 +160,11 @@ export function Popover({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[1300]" onKeyDown={handleKeyDown}>
+    <div
+      {...{ [OVERLAY_ATTR]: "" }}
+      className="fixed inset-0 z-[1300]"
+      onKeyDown={handleKeyDown}
+    >
       <div
         aria-hidden
         className="fixed inset-0"

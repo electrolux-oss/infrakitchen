@@ -1,10 +1,9 @@
-import React, { CSSProperties, useCallback } from "react";
-
-import { useNavigate } from "react-router";
+import { CSSProperties } from "react";
 
 import { Tooltip, Avatar, Link } from "../../../ui";
 import { cn } from "../../../utils/cn";
-import { useConfig } from "../../context";
+
+import { useEntityLinkNavigation } from "./EntityLink";
 
 // Extracts up to two initials from a user identifier by splitting on whitespace, underscores, hyphens, or dots, ignoring numeric-only segments.
 // Strips Backstage entity ref prefix ([<kind>:][<namespace>/]) before extracting initials.
@@ -37,19 +36,9 @@ export const UserAvatar = ({
   identifier?: string;
   className?: string;
 }) => {
-  const { linkPrefix } = useConfig();
-  const navigate = useNavigate();
-
-  const fullPath = id ? `${linkPrefix}users/${id}` : undefined;
-
-  const handleClick = useCallback(
-    (e: React.MouseEvent<HTMLAnchorElement>) => {
-      if (e.metaKey || e.ctrlKey) return;
-      e.preventDefault();
-      if (fullPath) navigate(fullPath);
-    },
-    [navigate, fullPath],
-  );
+  // Opens the user like an entity link does (the preview panel inside the
+  // dashboard); the panel's "Open full page" leads on to the user's page.
+  const { fullPath, onClick } = useEntityLinkNavigation("user", id);
 
   if (!identifier) return null;
 
@@ -71,12 +60,12 @@ export const UserAvatar = ({
     </Tooltip>
   );
 
-  if (!fullPath) return avatar;
+  if (!id) return avatar;
 
   return (
     <Link
       href={fullPath}
-      onClick={handleClick}
+      onClick={onClick}
       style={{ textDecoration: "none", lineHeight: 0 }}
     >
       {avatar}

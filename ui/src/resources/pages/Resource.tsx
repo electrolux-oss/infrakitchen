@@ -1,10 +1,9 @@
-import { useParams } from "react-router";
-
 import { LogLiveTail } from "../../common";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { ScheduleApplyButton } from "../../common/components/buttons/ScheduleApplyButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import { EntityProvider } from "../../common/context/EntityContext";
 import { TASK_QUEUE_STATUS_SELECTION } from "../../workers/graphql";
 import { ResourceContent } from "../components/ResourceContent";
@@ -16,7 +15,7 @@ import { RESOURCE_DETAIL_FIELDS } from "../graphql";
 const PAGE_FIELDS = `${RESOURCE_DETAIL_FIELDS}${TASK_QUEUE_STATUS_SELECTION}`;
 
 export const ResourcePage = () => {
-  const { resource_id } = useParams();
+  const resource_id = useEntityPageId("resource_id");
 
   return (
     <EntityProvider

@@ -1,12 +1,11 @@
 import { useCallback, useState } from "react";
 
-import { useParams } from "react-router";
-
 import { LogLiveTail, PermissionWrapper, useConfig } from "../../common";
 import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButton";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import { EntityStatusChip } from "../../common/components/labels/EntityStatusChip";
 import {
   EntityProvider,
@@ -54,7 +53,7 @@ const IntegrationCreateActions = () => {
 };
 
 export const IntegrationPage = () => {
-  const { integration_id } = useParams();
+  const integration_id = useEntityPageId("integration_id");
   const { ikApi } = useConfig();
   const [loading, setLoading] = useState(false);
 

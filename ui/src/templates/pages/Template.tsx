@@ -1,9 +1,8 @@
-import { useParams } from "react-router";
-
 import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButton";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import { EntityStatusChip, Label } from "../../common/components/labels";
 import {
   EntityProvider,
@@ -14,7 +13,7 @@ import { templateCreateOptions } from "../createOptions";
 import { TEMPLATE_DETAIL_FIELDS } from "../graphql";
 
 export const TemplatePage = () => {
-  const { template_id } = useParams();
+  const template_id = useEntityPageId("template_id");
 
   return (
     <EntityProvider

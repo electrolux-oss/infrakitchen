@@ -14,6 +14,7 @@ import { useConfig } from "../../context/ConfigContext";
 import { useRegisterCreatePrefill } from "../../context/CreateDialogContext";
 import { usePermissionProvider } from "../../context/PermissionContext";
 import { CreatePrefillState } from "../../hooks/useCreatePrefill";
+import { useEntityPreview } from "../entity_preview/EntityPreviewContext";
 
 export interface CreateMenuOption {
   /** Name of what gets created, e.g. "Resource". */
@@ -54,10 +55,12 @@ export const CreateMenuButton = ({
   const { checkActionPermission } = usePermissionProvider();
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  // The header's Create dialog follows the page, not the preview panel.
+  const inPreview = useEntityPreview() !== null;
 
   // The header's global Create dialog prefills these create pages the same way.
   useRegisterCreatePrefill(
-    registerPrefill
+    registerPrefill && !inPreview
       ? Object.fromEntries(
           options.map((option) => [option.path, option.state ?? {}]),
         )

@@ -15,7 +15,13 @@ import { createPortal } from "react-dom";
 
 import { cn } from "../utils/cn";
 
-import { isTopOverlay, popOverlay, pushOverlay } from "./overlayStack";
+import { trapTabKey } from "./focusTrap";
+import {
+  isTopOverlay,
+  OVERLAY_ATTR,
+  popOverlay,
+  pushOverlay,
+} from "./overlayStack";
 
 export type DialogCloseReason = "backdropClick" | "escapeKeyDown";
 
@@ -41,9 +47,6 @@ const MAX_WIDTH = {
   lg: "max-w-[1200px]",
   xl: "max-w-[1536px]",
 };
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 
 const DialogTitleIdContext = createContext<string | undefined>(undefined);
 
@@ -94,23 +97,7 @@ export function Dialog({
       onClose?.(event, "escapeKeyDown");
       return;
     }
-    if (event.key !== "Tab" || !boxRef.current) return;
-    const items = Array.from(
-      boxRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-    ).filter((el) => el.offsetParent !== null);
-    if (items.length === 0) {
-      event.preventDefault();
-      return;
-    }
-    const firstItem = items[0];
-    const lastItem = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === firstItem) {
-      event.preventDefault();
-      lastItem.focus();
-    } else if (!event.shiftKey && document.activeElement === lastItem) {
-      event.preventDefault();
-      firstItem.focus();
-    }
+    trapTabKey(boxRef.current, event);
   };
 
   // Close on click (not mousedown) so the browser's own focus change on
@@ -129,6 +116,7 @@ export function Dialog({
   return createPortal(
     <DialogTitleIdContext.Provider value={titleId}>
       <div
+        {...{ [OVERLAY_ATTR]: "" }}
         className={cn(
           "d-modal-open d-modal z-[1300] bg-grey-900/35 backdrop-blur-[4px] transition-opacity duration-200 dark:bg-grey-900/55 starting:opacity-0",
           fullScreen && "place-items-stretch",

@@ -3,7 +3,10 @@ import * as React from "react";
 import { Outlet } from "react-router";
 
 import { getAnnouncementColor } from "../../../common/announcementColors";
+import { EntityPreviewHostProvider } from "../../../common/components/entity_preview/EntityPreviewHostProvider";
+import { EntityPreviewPage } from "../../../common/components/entity_preview/EntityPreviewSlot";
 import { CreatePrefillRegistryProvider } from "../../../common/context/CreateDialogContext";
+import { getDetailRoute, isRouteAccessible } from "../../../filterRoutes";
 
 import DashboardHeader from "./DashboardHeader";
 import DashboardSidebar from "./DashboardSidebar";
@@ -23,8 +26,8 @@ import {
 } from "@/index";
 
 export default function DashboardLayout() {
-  const loading = usePermissionProvider().loading;
-  const { platformName, announcements = [] } = useConfig();
+  const { loading, checkActionPermission } = usePermissionProvider();
+  const { platformName, announcements = [], globalConfig } = useConfig();
   const { get, setKey } = useLocalStorage<Record<string, boolean>>();
   const announcementStorage =
     useLocalStorage<Record<string, Record<string, string>>>();
@@ -91,6 +94,30 @@ export default function DashboardLayout() {
   }, [isDesktopNavigationExpanded, setKey]);
 
   const layoutRef = React.useRef<HTMLDivElement>(null);
+  // The main column, which the entity preview panel is portaled into.
+  const [previewSlot, setPreviewSlot] = React.useState<HTMLDivElement | null>(
+    null,
+  );
+  // An entity previews with the component of its detail route, under the
+  // same permission and feature flag as that route. Every entity link asks,
+  // so answers are cached per type until permissions or config change.
+  const getPreviewPage = React.useMemo(() => {
+    const cache = new Map<string, EntityPreviewPage | null>();
+    return (type?: string): EntityPreviewPage | null => {
+      if (!type) return null;
+      let page = cache.get(type);
+      if (page === undefined) {
+        const route = getDetailRoute(type);
+        page =
+          route?.Component &&
+          isRouteAccessible(route, checkActionPermission, globalConfig)
+            ? route.Component
+            : null;
+        cache.set(type, page);
+      }
+      return page;
+    };
+  }, [checkActionPermission, globalConfig]);
 
   if (loading) {
     return (
@@ -143,25 +170,35 @@ export default function DashboardLayout() {
             onToggleMenu={handleToggleHeaderMenu}
           />
           <div className="h-12 shrink-0 print:hidden" />
-          <div className="flex min-h-0 w-full flex-1">
-            <DashboardSidebar
-              expanded={isNavigationExpanded}
-              setExpanded={setIsNavigationExpanded}
-            />
-            <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
-              <main className="flex min-h-0 flex-1 flex-col overflow-auto">
-                <React.Suspense
-                  fallback={
-                    <div className="flex flex-1 items-center justify-center">
-                      <GradientCircularProgress />
-                    </div>
-                  }
-                >
-                  <Outlet />
-                </React.Suspense>
-              </main>
+          <EntityPreviewHostProvider
+            slot={previewSlot}
+            getPreviewPage={getPreviewPage}
+          >
+            <div className="flex min-h-0 w-full flex-1">
+              <DashboardSidebar
+                expanded={isNavigationExpanded}
+                setExpanded={setIsNavigationExpanded}
+              />
+              {/* The preview panel is portaled in here, positioned over the
+                  column (`relative`) beside the scrolling <main>. */}
+              <div
+                ref={setPreviewSlot}
+                className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col"
+              >
+                <main className="flex min-h-0 flex-1 flex-col overflow-auto">
+                  <React.Suspense
+                    fallback={
+                      <div className="flex flex-1 items-center justify-center">
+                        <GradientCircularProgress />
+                      </div>
+                    }
+                  >
+                    <Outlet />
+                  </React.Suspense>
+                </main>
+              </div>
             </div>
-          </div>
+          </EntityPreviewHostProvider>
         </div>
       </CreatePrefillRegistryProvider>
     </div>

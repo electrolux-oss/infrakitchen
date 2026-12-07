@@ -11,11 +11,13 @@ import {
   PermissionWrapper,
 } from "../../common";
 import { DeleteButton } from "../../common/components/buttons/DeleteEntityButton";
+import { entityPath } from "../../common/components/entities/entityPath";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { HeroArrowTopRightOnSquareIcon } from "../../icons";
 import { IkEntity } from "../../types";
 import { Autocomplete, Button, IconButton, Tooltip } from "../../ui";
 import { ENTITY_STATUS } from "../../utils";
+import { isPlainClick } from "../../utils/clicks";
 import { GqlSourceCodeVersion } from "../graphql";
 import { useVersionActions } from "../hooks/useVersionActions";
 import { RefType } from "../types";
@@ -177,14 +179,16 @@ export const MetadataTab = ({
                 className="justify-self-start"
                 size="small"
                 onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey) {
-                    window.open(
-                      `${linkPrefix}source_code_versions/${entity.id}`,
-                      "_blank",
-                    );
+                  const href = entityPath(
+                    linkPrefix,
+                    "source_code_version",
+                    entity.id,
+                  );
+                  if (!isPlainClick(e)) {
+                    window.open(href, "_blank");
                     return;
                   }
-                  navigate(`${linkPrefix}source_code_versions/${entity.id}`);
+                  navigate(href);
                 }}
               >
                 <HeroArrowTopRightOnSquareIcon fontSize="small" />
@@ -200,16 +204,17 @@ export const MetadataTab = ({
                   <Button
                     color="error"
                     onClick={(e) => {
-                      if (e.metaKey || e.ctrlKey) {
-                        window.open(
-                          `${linkPrefix}source_code_versions/${entity.id}/configuration`,
-                          "_blank",
-                        );
+                      const href = entityPath(
+                        linkPrefix,
+                        "source_code_version",
+                        entity.id,
+                        "configuration",
+                      );
+                      if (!isPlainClick(e)) {
+                        window.open(href, "_blank");
                         return;
                       }
-                      navigate(
-                        `${linkPrefix}source_code_versions/${entity.id}/configuration`,
-                      );
+                      navigate(href);
                     }}
                   >
                     Configure

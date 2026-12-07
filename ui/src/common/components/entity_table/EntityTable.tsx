@@ -25,8 +25,10 @@ import {
   useMediaQuery,
 } from "../../../ui";
 import { useControllable } from "../../../ui/useControllable";
+import { isPlainClick } from "../../../utils/clicks";
 import { cn } from "../../../utils/cn";
 import { useConfig } from "../../context/ConfigContext";
+import { entityPath } from "../entities/entityPath";
 import { ColumnFilterSpec } from "../filter_panel/FilterConfig";
 
 import { EntityListView } from "./ViewToggle";
@@ -61,10 +63,23 @@ export interface ResourceTableProps {
   rowClickable?: boolean;
   /** Content rendered between the filter panel and the grid (e.g. quick filter chips). */
   quickFilters?: ReactNode;
-  /** Replaces the default navigation to the row's detail page. */
+  /**
+   * Replaces the default navigation to the row's detail page. With
+   * `getRowHref`, it only gets plain clicks: modified and middle clicks open
+   * that href in a new tab. Without it, it gets those clicks too (rows and
+   * cards report middle clicks) and should check `isPlainClick` itself.
+   */
   onRowClick?: (row: any, event?: MouseEvent) => void;
+  /**
+   * Detail page of a row, opened in a new tab by modified and middle clicks
+   * while `onRowClick` handles plain ones (e.g. opening the preview panel).
+   * Without it, rows link to `entityName`s/`id`.
+   */
+  getRowHref?: (row: any) => string | undefined;
   /** "grid" renders rows as cards in a responsive grid (phones keep the list). */
   view?: EntityListView;
+  /** Highlights the row/card shown in the preview panel. */
+  isRowActive?: (row: any) => boolean;
 }
 
 export const EntityTable = ({
@@ -84,7 +99,9 @@ export const EntityTable = ({
   rowClickable = true,
   quickFilters,
   onRowClick,
+  getRowHref,
   view = "table",
+  isRowActive,
 }: ResourceTableProps) => {
   const [fitColumns, setFitColumns] = useControllable(
     fitColumnsProp,
@@ -98,7 +115,7 @@ export const EntityTable = ({
   const navigate = useNavigate();
 
   // Rows with an `entityName` + `id` navigate to their detail page, mirroring
-  // `EntityLink` URLs (``${linkPrefix}${entityName}s/${id}``).
+  // `EntityLink` URLs (see `entityPath`).
   const navigateToRow = useCallback(
     (row: { entityName?: string; id?: string }, event?: MouseEvent) => {
       // Links inside cells (e.g. Entity links to related entities) and
@@ -106,22 +123,21 @@ export const EntityTable = ({
       // the row to its detail page.
       if ((event?.target as Element | undefined)?.closest("a, button")) return;
 
-      if (onRowClick) {
-        onRowClick(row, event);
-        return;
-      }
+      const href = getRowHref
+        ? getRowHref(row)
+        : !onRowClick && row.entityName && row.id
+          ? entityPath(linkPrefix, row.entityName, row.id)
+          : undefined;
 
-      const { entityName, id } = row;
-      if (!entityName || !id) return;
-
-      const href = `${linkPrefix}${entityName}s/${id}`;
-      if (event && (event.metaKey || event.ctrlKey || event.button === 1)) {
+      // Modified and middle clicks open the detail page in a new tab.
+      if (href && event && !isPlainClick(event)) {
         window.open(href, "_blank");
         return;
       }
-      void navigate(href);
+      if (onRowClick) onRowClick(row, event);
+      else if (href) void navigate(href);
     },
-    [linkPrefix, navigate, onRowClick],
+    [getRowHref, linkPrefix, navigate, onRowClick],
   );
 
   // Below `sm` the table is swapped for a stacked card list: a multi-column
@@ -313,6 +329,7 @@ export const EntityTable = ({
               emptyLabel={EMPTY_LABEL}
               onRowClick={rowClickable ? navigateToRow : undefined}
               grid={isGrid}
+              isRowActive={isRowActive}
             />
             {totalRows > 0 && (
               <div
@@ -383,6 +400,7 @@ export const EntityTable = ({
             pageSizeOptions={PAGE_SIZE_OPTIONS}
             columnVisibilityModel={effectiveColumnVisibilityModel}
             onRowClick={rowClickable ? navigateToRow : undefined}
+            isRowActive={isRowActive}
           />
         )}
       </div>

@@ -21,3 +21,18 @@ export function popOverlay(id: string) {
 export function isTopOverlay(id: string) {
   return stack[stack.length - 1] === id;
 }
+
+/** Whether any modal overlay (Dialog, Popover, Menu) is open. */
+export function hasOpenOverlay() {
+  return stack.length > 0;
+}
+
+/** Attribute on the root element of every modal overlay. */
+export const OVERLAY_ATTR = "data-overlay";
+
+/** Whether `target` is inside a modal overlay (Dialog, Popover, Menu). */
+export function isInOverlay(target: EventTarget | null | undefined) {
+  return (
+    target instanceof Element && target.closest(`[${OVERLAY_ATTR}]`) !== null
+  );
+}

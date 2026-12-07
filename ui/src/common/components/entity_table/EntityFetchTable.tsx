@@ -1,9 +1,27 @@
-import { forwardRef, useEffect, useState, useMemo, useRef } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useState,
+  useMemo,
+  useRef,
+} from "react";
+
+import { useNavigate } from "react-router";
 
 import { useLocalStorage } from "../..";
 import { IkEntity } from "../../../types";
 import { ColumnVisibilityModel, PaginationModel, SortModel } from "../../../ui";
+import { isInOverlay } from "../../../ui/overlayStack";
+import { useConfig } from "../../context/ConfigContext";
 import { usePersistedPagination } from "../../hooks/usePersistedPagination";
+import { entityPath, toEntityType } from "../entities/entityPath";
+import { useOnEntityDeleted } from "../entity_preview/entityDeletedEvents";
+import { useEntityPreviewPage } from "../entity_preview/EntityPreviewSlot";
+import {
+  useEntityPeek,
+  useOpenEntityPeek,
+} from "../entity_preview/useEntityPeek";
 import { buildAdvancedApiFilters } from "../filter_panel/buildAdvancedApiFilters";
 import { FilterProvider } from "../filter_panel/FilterContext";
 
@@ -18,7 +36,10 @@ import { EntityListView } from "./ViewToggle";
 export type {
   EntityFetchTableProps,
   EntityFetchTableRef,
+  EntityPreviewConfig,
 } from "./EntityFetchTable.types";
+
+const defaultGetPreviewId = (row: any): string | undefined => row?.id;
 
 interface DataGridState {
   sortModel: SortModel;
@@ -51,10 +72,66 @@ export const EntityFetchTable = forwardRef<
     quickFilters,
     toolbarActions,
     onRowClick,
+    preview = true,
     onDataChange,
     viewToggle = false,
     defaultView = "table",
   } = props;
+
+  // The forwarded ref is re-exposed so deletions elsewhere (e.g. in the
+  // preview panel) can refresh the list too.
+  const contentRef = useRef<EntityFetchTableRef>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      refresh: () => contentRef.current?.refresh() ?? Promise.resolve(),
+    }),
+    [],
+  );
+  const entityType = entityName ? toEntityType(entityName) : undefined;
+  useOnEntityDeleted(entityType, () => void contentRef.current?.refresh());
+
+  // Preview panel: a row click shows the entity's detail view beside the
+  // list, the same panel entity links open (one `?peek` for both). Only for
+  // types whose detail page the user may open.
+  const { linkPrefix } = useConfig();
+  const navigate = useNavigate();
+  const openPeek = useOpenEntityPeek();
+  const getPreviewPage = useEntityPreviewPage();
+  const { peek } = useEntityPeek();
+  const previewEnabled =
+    preview !== false &&
+    !!entityType &&
+    !onRowClick &&
+    !!openPeek &&
+    getPreviewPage(entityType) !== null;
+  const getPreviewId =
+    (typeof preview === "object" ? preview.getId : undefined) ??
+    defaultGetPreviewId;
+  // The row of the entity in the panel is highlighted, whether a row or a
+  // link opened it.
+  const activeId = previewEnabled && peek?.type === entityType ? peek.id : null;
+
+  // The table opens modified clicks' href in a new tab; plain ones select.
+  const getPreviewRowHref = (row: any) => {
+    const id = getPreviewId(row);
+    return id && entityType
+      ? entityPath(linkPrefix, entityType, id)
+      : undefined;
+  };
+  const handlePreviewRowClick = (
+    row: any,
+    event?: { target: EventTarget | null },
+  ) => {
+    const id = getPreviewId(row);
+    if (!id || !entityType) return;
+    // In a dialog or popover the panel would open beneath it, out of sight.
+    if (isInOverlay(event?.target)) {
+      void navigate(entityPath(linkPrefix, entityType, id));
+    } else {
+      openPeek?.(entityType, id);
+    }
+  };
 
   // Callers usually pass `defaultSort` inline; key it by value so a parent
   // re-render doesn't hand the fetch a "new" sort and trigger a refetch.
@@ -202,7 +279,7 @@ export const EntityFetchTable = forwardRef<
       syncToUrl={syncFiltersToUrl}
     >
       <EntityFetchTableContent
-        ref={ref}
+        ref={contentRef}
         title={title}
         subtitle={subtitle}
         columns={columns}
@@ -218,7 +295,11 @@ export const EntityFetchTable = forwardRef<
         rowClickable={rowClickable}
         quickFilters={quickFilters}
         toolbarActions={toolbarActions}
-        onRowClick={onRowClick}
+        onRowClick={previewEnabled ? handlePreviewRowClick : onRowClick}
+        getRowHref={previewEnabled ? getPreviewRowHref : undefined}
+        isRowActive={
+          activeId ? (row) => getPreviewId(row) === activeId : undefined
+        }
         onDataChange={onDataChange}
         view={view}
         onViewChange={viewToggle ? setView : undefined}

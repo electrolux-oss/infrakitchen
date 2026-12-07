@@ -1,7 +1,5 @@
 import { useEffect, useMemo } from "react";
 
-import { useNavigate } from "react-router";
-
 import { useConfig } from "../../common";
 import { Audit } from "../../common/components/activity/Audit";
 import { EntityLogs } from "../../common/components/activity/EntityLogs";
@@ -12,6 +10,7 @@ import {
   TabbedContent,
   TabDefinition,
 } from "../../common/components/cards/TabbedContent";
+import { useAfterEntityDelete } from "../../common/components/entity_preview/useAfterEntityDelete";
 import { CountLabel } from "../../common/components/labels";
 import { useEventProvider } from "../../common/context";
 import { useEntityProvider } from "../../common/context/EntityContext";
@@ -25,10 +24,10 @@ import { ToolDetail, toolLabel } from "../types";
 import { ToolSidebar } from "./ToolSidebar";
 
 export const ToolContent = () => {
-  const { ikApi, linkPrefix } = useConfig();
+  const { ikApi } = useConfig();
   const { entity, refreshEntity, refreshActions } = useEntityProvider();
   const { event } = useEventProvider();
-  const navigate = useNavigate();
+  const afterDelete = useAfterEntityDelete();
   const tool = entity as ToolDetail | undefined;
 
   const fixedFilters = useMemo(() => ({ tool_id: tool?.id }), [tool?.id]);
@@ -132,7 +131,7 @@ export const ToolContent = () => {
               renderDialogActions: (close) => (
                 <DeleteButton
                   onClose={close}
-                  onDelete={() => navigate(`${linkPrefix}tools`)}
+                  onDelete={() => afterDelete("tool")}
                   ikApi={ikApi}
                   entity_name="tool"
                   entity_id={tool.id}

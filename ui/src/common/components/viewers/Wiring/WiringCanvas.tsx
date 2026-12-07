@@ -20,6 +20,7 @@ import {
 } from "../../../../icons";
 import {
   isTopOverlay,
+  OVERLAY_ATTR,
   popOverlay,
   pushOverlay,
 } from "../../../../ui/overlayStack";
@@ -388,6 +389,7 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
   return (
     <div
       ref={shellRef}
+      {...(fullscreen ? { [OVERLAY_ATTR]: "" } : {})}
       className={cn(
         "flex w-full overflow-hidden bg-paper text-fg",
         fullscreen
