@@ -48,9 +48,10 @@ const getSourceCodeVariables = (
             className="mb-3 rounded-surface border border-divider p-3"
             key={variable.name}
           >
-            {/* From xl up the cards share one row and get narrow, so the name
-                and value stack instead of sitting side by side. */}
-            <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[7fr_5fr] xl:grid-cols-1">
+            {/* Sized by the tab's width (see ResourceContent): once the cards
+                share one row they get narrow, so the name and value stack
+                instead of sitting side by side. */}
+            <div className="grid grid-cols-1 items-center gap-4 @xl:grid-cols-[7fr_5fr] @min-[52rem]:grid-cols-1">
               <div className="min-w-0">
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-1.5">

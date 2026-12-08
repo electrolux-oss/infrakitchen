@@ -3,6 +3,7 @@ import * as React from "react";
 
 import { cn } from "../utils/cn";
 
+import { useEntityPreview } from "./components/entity_preview/EntityPreviewContext";
 import { useDocumentTitle } from "./hooks/useDocumentTitle";
 
 export interface PageContainerProps {
@@ -39,31 +40,68 @@ export default function PageContainer(props: PageContainerProps) {
     fill = false,
   } = props;
 
+  // Inside the preview panel: compact, and the browser tab keeps the title of
+  // the page underneath.
+  const inPreview = useEntityPreview() !== null;
+
   useDocumentTitle(
-    documentTitle ?? (typeof title === "string" ? title : undefined),
+    inPreview
+      ? undefined
+      : (documentTitle ?? (typeof title === "string" ? title : undefined)),
   );
 
   return (
-    <div className="box-border flex w-full flex-1 flex-col px-4 sm:px-6">
-      <div className="my-4 flex min-h-0 flex-1 flex-col gap-4">
+    <div
+      className={cn(
+        "box-border flex w-full flex-1 flex-col",
+        inPreview ? "px-4" : "px-4 sm:px-6",
+      )}
+    >
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col gap-4",
+          inPreview ? "my-3" : "my-4",
+        )}
+      >
         <div className="flex flex-col">
           {banner}
-          <div className="mt-4 flex flex-row flex-wrap justify-between gap-4">
+          <div
+            className={cn(
+              "flex flex-row flex-wrap justify-between",
+              inPreview ? "gap-3" : "mt-4 gap-4",
+            )}
+          >
             <div className="flex min-w-0 flex-col wrap-anywhere">
               {title ? (
                 <h1
                   className={cn(
                     "m-0 text-h5 font-semibold",
-                    (icon || titleAdornment) && "flex items-center gap-2",
+                    // When the name and its labels (status chips) don't fit on
+                    // one line, the labels move below the name instead of
+                    // squeezing it into a sliver.
+                    (icon || titleAdornment) &&
+                      "flex flex-wrap items-center gap-x-2 gap-y-1.5",
                   )}
                 >
-                  {icon ? (
-                    <span className="inline-flex shrink-0 text-[1.25em] text-primary">
-                      {icon}
+                  {/* The icon stays next to the name. */}
+                  <span
+                    className={cn(
+                      "min-w-0",
+                      icon && "flex max-w-full items-center gap-2",
+                    )}
+                  >
+                    {icon ? (
+                      <span className="inline-flex shrink-0 text-[1.25em] text-primary">
+                        {icon}
+                      </span>
+                    ) : null}
+                    <span className="min-w-0">{title}</span>
+                  </span>
+                  {titleAdornment ? (
+                    <span className="flex max-w-full flex-wrap items-center gap-2 empty:hidden">
+                      {titleAdornment}
                     </span>
                   ) : null}
-                  <span className="min-w-0">{title}</span>
-                  {titleAdornment}
                 </h1>
               ) : null}
               {description ? (

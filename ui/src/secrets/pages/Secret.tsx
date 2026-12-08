@@ -1,10 +1,9 @@
 import { useCallback, useState } from "react";
 
-import { useParams } from "react-router";
-
 import { PermissionWrapper, useConfig } from "../../common";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import { EntityProvider } from "../../common/context/EntityContext";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import { HeroCheckBadgeIcon, HeroKeyIcon } from "../../icons";
@@ -14,7 +13,7 @@ import { SECRET_DETAIL_FIELDS, VALIDATE_SECRET_MUTATION } from "../graphql";
 import { SecretValidationResult } from "../types";
 
 export const SecretPage = () => {
-  const { secret_id } = useParams();
+  const secret_id = useEntityPageId("secret_id");
 
   const { ikApi } = useConfig();
   const [loading, setLoading] = useState(false);

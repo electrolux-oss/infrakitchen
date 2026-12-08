@@ -35,6 +35,7 @@ export const RolesPage = () => {
         viewToggle
         title="Roles"
         entityName="role"
+        preview={{ getId: (row) => row.v1 }}
         columns={roleColumns}
         syncFiltersToUrl
       />

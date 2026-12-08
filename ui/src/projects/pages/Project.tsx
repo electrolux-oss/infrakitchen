@@ -1,9 +1,8 @@
-import { useParams } from "react-router";
-
 import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButton";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import { useRegisterCreatePrefill } from "../../common/context/CreateDialogContext";
 import {
   EntityProvider,
@@ -26,7 +25,7 @@ const CreateResourceButton = () => {
 };
 
 export const ProjectPage = () => {
-  const { project_id } = useParams();
+  const project_id = useEntityPageId("project_id");
 
   return (
     <EntityProvider

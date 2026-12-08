@@ -11,6 +11,7 @@ import {
   humanizeEntityType,
 } from "../../common/components/entities/Entity";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { entityPath } from "../../common/components/entities/entityPath";
 import { RelativeTime } from "../../common/components/fields/RelativeTime";
 import { useConfig } from "../../common/context/ConfigContext";
 import { paletteTextClass } from "../../common/utils";
@@ -23,6 +24,7 @@ import {
 import { Divider, Spinner, Button, useMediaQuery } from "../../ui";
 import { DataTable, DataTableColumn, RenderCellParams } from "../../ui";
 import { Label } from "../../ui/Label";
+import { isPlainClick } from "../../utils/clicks";
 import { cn } from "../../utils/cn";
 import { ActivityLogEntry } from "../types";
 
@@ -310,7 +312,13 @@ export const RecentActivityWidget = ({
     // component); let it navigate to the entity page instead of also
     // triggering the row's audit-page navigation.
     if ((event?.target as Element | undefined)?.closest("a")) return;
-    void navigate(`${linkPrefix}${row.model}s/${row.entityId}/audit`);
+    const href = entityPath(linkPrefix, row.model, row.entityId, "audit");
+    // Modified and middle clicks open the audit page in a new tab.
+    if (event && !isPlainClick(event)) {
+      window.open(href, "_blank");
+      return;
+    }
+    void navigate(href);
   };
 
   return (

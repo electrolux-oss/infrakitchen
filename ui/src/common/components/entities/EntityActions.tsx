@@ -19,6 +19,8 @@ import { notify, notifyError } from "../../hooks/useNotification";
 import { ActionButton } from "../buttons/ActionButton";
 import { CommonDialog } from "../dialogs/CommonDialog";
 
+import { entityPath } from "./entityPath";
+
 export interface EntityActionsProps {
   entity_name: string;
   entity_id: string;
@@ -142,7 +144,7 @@ export function EntityActions(props: EntityActionsProps) {
           <Button
             className="min-w-0 px-2"
             onClick={() =>
-              navigate(`${linkPrefix}${entity_name}s/${entity_id}/edit`)
+              navigate(entityPath(linkPrefix, entity_name, entity_id, "edit"))
             }
           >
             <HeroPencilSquareIcon />

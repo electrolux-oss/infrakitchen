@@ -1,10 +1,11 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 
 import { NotFoundPage } from "../../../dashboard/pages/NotFound";
 import { Alert, Spinner } from "../../../ui";
 import { useEntityProvider } from "../../context/EntityContext";
 import PageContainer from "../../PageContainer";
 import EntityActions from "../entities/EntityActions";
+import { useEntityPreview } from "../entity_preview/EntityPreviewContext";
 import { EntityStatusChip } from "../labels/EntityStatusChip";
 
 export interface EntityContainerProps {
@@ -33,6 +34,19 @@ export const EntityContainer = (props: EntityContainerProps) => {
     showEditAction,
   } = props;
   const { entity, loading, error, notFound } = useEntityProvider();
+  const preview = useEntityPreview();
+  const inPreview = preview !== null;
+
+  // In a preview panel, the top bar shows when the entity was created and
+  // last updated; cleared when this entity's view goes away.
+  const setPreviewTimestamps = preview?.setTimestamps;
+  const createdAt = entity?.created_at;
+  const updatedAt = entity?.updated_at;
+  useEffect(() => {
+    if (!setPreviewTimestamps) return;
+    setPreviewTimestamps({ createdAt, updatedAt });
+    return () => setPreviewTimestamps(undefined);
+  }, [setPreviewTimestamps, createdAt, updatedAt]);
 
   // Status chip by default on every entity page that has a status; pages
   // override with their own titleAdornment (or pass null to opt out).
@@ -53,11 +67,13 @@ export const EntityContainer = (props: EntityContainerProps) => {
     );
   }
 
-  if (notFound) {
+  // A preview panel shows the inline "not found" below instead of the
+  // full-page 404.
+  if (notFound && !inPreview) {
     return <NotFoundPage />;
   }
 
-  if (error) {
+  if (error && !notFound) {
     return (
       <PageContainer title="Error">
         <Alert className="w-full" severity="error">

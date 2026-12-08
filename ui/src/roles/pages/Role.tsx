@@ -1,11 +1,10 @@
-import { useParams } from "react-router";
-
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import PageContainer from "../../common/PageContainer";
 import { HeroUserGroupIcon } from "../../icons";
 import { RoleContent } from "../components/RoleContent";
 
 export const RolePage = () => {
-  const { role_id } = useParams();
+  const role_id = useEntityPageId("role_id");
 
   return (
     <PageContainer

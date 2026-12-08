@@ -29,6 +29,13 @@ export interface EntityFetchTableProps {
   quickFilters?: ReactNode;
   /** Replaces the default navigation to the row's detail page. */
   onRowClick?: (row: any, event?: MouseEvent) => void;
+  /**
+   * Opens the clicked row's detail page (the route of `entityName`) in the
+   * preview panel instead of navigating to it. On by default for entity
+   * types with a detail page the user may open; `false` turns it off.
+   * Ignored when `onRowClick` is set.
+   */
+  preview?: boolean | EntityPreviewConfig;
   /** Called with the rows of every fetched page. */
   onDataChange?: (data: any[]) => void;
   /**
@@ -41,6 +48,14 @@ export interface EntityFetchTableProps {
    * built from `columns`, so the column picker chooses their fields too.
    */
   defaultView?: EntityListView;
+}
+
+export interface EntityPreviewConfig {
+  /**
+   * Id the detail view and its page URL take. Defaults to `row.id`; used
+   * when a page is keyed by something else (e.g. roles by name).
+   */
+  getId?: (row: any) => string | undefined;
 }
 
 export interface EntityFetchTableRef {

@@ -4,8 +4,10 @@ import { useNavigate } from "react-router";
 
 import { useConfig } from "../../common";
 import { Entity } from "../../common/components/entities/Entity";
+import { entityPath } from "../../common/components/entities/entityPath";
 import { RelativeTime } from "../../common/components/fields/RelativeTime";
 import { StatusLabel } from "../../common/components/labels";
+import { isPlainClick } from "../../utils/clicks";
 import { FavoriteResource } from "../types";
 
 export interface FavoriteResourceItemProps {
@@ -18,14 +20,15 @@ export const FavoriteResourceItem = ({
   const { linkPrefix } = useConfig();
   const navigate = useNavigate();
 
-  const href =
-    resource._component_type === "executor"
-      ? `${linkPrefix}executors/${resource.id}`
-      : `${linkPrefix}resources/${resource.id}`;
+  const href = entityPath(
+    linkPrefix,
+    resource._component_type === "executor" ? "executor" : "resource",
+    resource.id,
+  );
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
-      if (e.metaKey || e.ctrlKey || e.button === 1) return;
+      if (!isPlainClick(e)) return;
       // The entity name renders as its own link (via the shared Entity
       // component) — let it handle navigation instead of double-navigating.
       if ((e.target as Element).closest("a")) return;

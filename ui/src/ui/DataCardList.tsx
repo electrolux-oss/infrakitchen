@@ -21,6 +21,9 @@ export interface DataCardListProps<R = any> {
   onRowClick?: (row: R, event: MouseEvent<HTMLElement>) => void;
   /** Lays the cards out as separate tiles in a responsive grid. */
   grid?: boolean;
+  /** Highlights the card whose details are shown elsewhere (e.g. a preview
+   * panel). */
+  isRowActive?: (row: R) => boolean;
 }
 
 type CardRole = NonNullable<DataTableColumn["card"]>;
@@ -79,6 +82,7 @@ export function DataCardList<R = any>({
   emptyLabel,
   onRowClick,
   grid: isGrid = false,
+  isRowActive,
 }: DataCardListProps<R>) {
   const gridClassName = isGrid ? GRID_CLASSES : undefined;
   const visibleColumns = columns.filter(
@@ -156,12 +160,21 @@ export function DataCardList<R = any>({
             else meta.push({ column, value });
           });
 
+          const active = isRowActive?.(row) ?? false;
+
           return (
             <div
               key={id ?? index}
               role="listitem"
+              aria-current={active || undefined}
               onClick={
                 onRowClick ? (event) => onRowClick(row, event) : undefined
+              }
+              // Middle click, so callers can open the row in a new tab.
+              onAuxClick={
+                onRowClick
+                  ? (event) => event.button === 1 && onRowClick(row, event)
+                  : undefined
               }
               className={cn(
                 "group/row px-4 py-3 text-(length:--text-body2)",
@@ -174,6 +187,10 @@ export function DataCardList<R = any>({
                   "cursor-pointer",
                   isGrid ? TILE_HOVER_CLASSES : "hover:bg-primary/8",
                 ],
+                active &&
+                  (isGrid
+                    ? "border-primary shadow-[inset_0_0_0_1px_var(--color-primary)]"
+                    : "bg-primary/8 shadow-[inset_3px_0_0_var(--color-primary)]"),
               )}
             >
               <div className="flex items-center gap-3">

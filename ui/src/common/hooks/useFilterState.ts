@@ -195,13 +195,36 @@ export function useFilterState(
   } = useLocalStorage<Record<string, FilterState>>();
   const location = useLocation();
   const navigate = useNavigate();
+  // The filter params only, so other params changing (e.g. `?peek` when the
+  // preview panel opens) don't produce new filter values and refetch the list.
+  const filterSearch = useMemo(() => {
+    const all = new URLSearchParams(location.search);
+    const own = new URLSearchParams();
+    filterConfigs.forEach((config) =>
+      all.getAll(config.id).forEach((value) => own.append(config.id, value)),
+    );
+    return own.toString();
+  }, [location.search, filterConfigs]);
   const searchParams = useMemo(
-    () => new URLSearchParams(location.search),
-    [location.search],
+    () => new URLSearchParams(filterSearch),
+    [filterSearch],
   );
 
+  // Latest location for `setSearchParams`, so it keeps one identity while the
+  // URL changes (e.g. opening the preview panel).
+  const locationRef = useRef(location);
+  locationRef.current = location;
+
+  // Replaces the filter params only: other params (e.g. `?peek`, the entity
+  // in the preview panel) and the hash are kept.
   const setSearchParams = useCallback(
-    (nextSearchParams: URLSearchParams, options?: { replace?: boolean }) => {
+    (filterSearchParams: URLSearchParams, options?: { replace?: boolean }) => {
+      const location = locationRef.current;
+      const nextSearchParams = new URLSearchParams(location.search);
+      filterConfigs.forEach((config) => nextSearchParams.delete(config.id));
+      filterSearchParams.forEach((value, key) =>
+        nextSearchParams.append(key, value),
+      );
       const search = nextSearchParams.toString();
 
       void navigate(
@@ -213,7 +236,7 @@ export function useFilterState(
         { replace: options?.replace },
       );
     },
-    [location.hash, location.pathname, navigate],
+    [filterConfigs, navigate],
   );
 
   const getInitialState = useCallback(() => {

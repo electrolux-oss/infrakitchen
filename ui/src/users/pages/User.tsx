@@ -1,8 +1,7 @@
-import { useParams } from "react-router";
-
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
 import { UserAvatar } from "../../common/components/entities/UserAvatar";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import {
   EntityProvider,
   useEntityProvider,
@@ -30,7 +29,7 @@ const DeactivatedBadge = () => {
 };
 
 export const UserPage = () => {
-  const { user_id } = useParams();
+  const user_id = useEntityPageId("user_id");
 
   return (
     <EntityProvider

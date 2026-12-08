@@ -3,6 +3,7 @@ import { HeroArrowTopRightOnSquareIcon } from "../../../icons";
 import { Link } from "../../../ui";
 import { cn } from "../../../utils/cn";
 import { Entity } from "../entities/Entity";
+import { entityPath } from "../entities/entityPath";
 import { StatusLabel } from "../labels";
 import { TreeResponse } from "../tree/types";
 
@@ -92,7 +93,7 @@ function NodeDetail({ data }: { data: GraphNodeData }) {
           className="text-[15px]"
         />
         <Link
-          href={`${linkPrefix}${entity_name}s/${entity_id}`}
+          href={entityPath(linkPrefix, entity_name, entity_id)}
           target="_blank"
           className="inline-flex"
           aria-label={`Open ${item.name} ${entity_name} in new tab`}

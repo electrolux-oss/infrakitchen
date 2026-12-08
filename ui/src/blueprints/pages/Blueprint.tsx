@@ -1,9 +1,10 @@
-import { useNavigate, useParams } from "react-router";
+import { useNavigate } from "react-router";
 
 import { PermissionWrapper } from "../../common";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import { useConfig } from "../../common/context/ConfigContext";
 import { EntityProvider } from "../../common/context/EntityContext";
 import { HeroPlayCircleIcon } from "../../icons";
@@ -12,7 +13,7 @@ import { BlueprintContent } from "../components/BlueprintContent";
 import { BLUEPRINT_FIELDS } from "../graphql";
 
 export const BlueprintPage = () => {
-  const { blueprint_id } = useParams();
+  const blueprint_id = useEntityPageId("blueprint_id");
   const navigate = useNavigate();
   const { linkPrefix } = useConfig();
 

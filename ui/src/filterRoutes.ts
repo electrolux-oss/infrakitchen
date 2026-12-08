@@ -579,6 +579,14 @@ export const getCreateRoute = (path: string): LazyRouteDefinition | undefined =>
   allRoutes.find((route) => route.path === `/${path}`);
 
 /**
+ * Detail page route of a snake_case entity type (e.g. "source_code" →
+ * `/source_codes/:source_code_id/:tab?`), so the entity preview panel renders
+ * the same lazy page component under the same permission and feature flag.
+ */
+export const getDetailRoute = (type: string): LazyRouteDefinition | undefined =>
+  allRoutes.find((route) => route.path === `/${type}s/:${type}_id/:tab?`);
+
+/**
  * Whether the user may open `route`: its feature flag is on and they hold its
  * permission. A route without a permission is never accessible.
  */

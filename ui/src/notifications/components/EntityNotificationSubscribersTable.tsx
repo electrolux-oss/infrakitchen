@@ -3,12 +3,14 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router";
 
 import { Entity } from "../../common/components/entities/Entity";
+import { entityPath } from "../../common/components/entities/entityPath";
 import { EntityFetchTable } from "../../common/components/entity_table/EntityFetchTable";
 import { RELATIVE_TIME_COLUMN_WIDTH } from "../../common/components/entity_table/tableColumns";
 import { RelativeTime } from "../../common/components/fields/RelativeTime";
 import { Label } from "../../common/components/labels";
 import { useConfig } from "../../common/context";
 import { RenderCellParams } from "../../ui";
+import { isPlainClick } from "../../utils/clicks";
 import { NOTIFICATION_SUBSCRIPTION_FIELD_MAP } from "../graphql";
 
 export interface EntityNotificationSubscribersTableProps {
@@ -68,7 +70,12 @@ export const EntityNotificationSubscribersTable = ({
               flex: 1,
               renderCell: (params: RenderCellParams) => {
                 const isInherited = params.row.entityType === "project";
-                const projectNotificationsPath = `${linkPrefix}projects/${projectId}/notifications`;
+                const projectNotificationsPath = entityPath(
+                  linkPrefix,
+                  "project",
+                  projectId,
+                  "notifications",
+                );
 
                 return isInherited ? (
                   <Label
@@ -78,9 +85,7 @@ export const EntityNotificationSubscribersTable = ({
                     href={projectNotificationsPath}
                     clickable
                     onClick={(event) => {
-                      if (event.metaKey || event.ctrlKey) {
-                        return;
-                      }
+                      if (!isPlainClick(event)) return;
 
                       event.preventDefault();
                       navigate(projectNotificationsPath);

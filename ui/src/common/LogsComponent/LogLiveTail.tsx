@@ -10,6 +10,7 @@ import {
 } from "../../icons";
 import { IconButton, Tooltip } from "../../ui";
 import { cn } from "../../utils/cn";
+import { useEntityPreview } from "../components/entity_preview/EntityPreviewContext";
 import { useLocalStorage } from "../context";
 import { useConfig } from "../context/ConfigContext";
 import { useEntityProvider } from "../context/EntityContext";
@@ -19,7 +20,14 @@ import { CODE_FONT_FAMILY } from "../theme";
 const MAX_LOG_MESSAGES = 1000;
 const BATCH_INTERVAL = 100; // milliseconds
 
-export const LogLiveTail = () => {
+/**
+ * Floating live-log window of the current entity. Not shown in the preview
+ * panel, where the Logs tab covers it.
+ */
+export const LogLiveTail = () =>
+  useEntityPreview() ? null : <LogLiveTailWindow />;
+
+const LogLiveTailWindow = () => {
   const { ikApi, webSocketEnabled, globalConfig } = useConfig();
   const { entity } = useEntityProvider();
   const { get, setKey } = useLocalStorage<Record<string, unknown>>();

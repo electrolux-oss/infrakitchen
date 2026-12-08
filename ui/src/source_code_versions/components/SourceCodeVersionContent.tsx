@@ -33,10 +33,10 @@ export const SourceCodeVersionContent = () => {
   const tabs: TabDefinition[] = [
     {
       // Inputs and outputs share one tab: the cards stack in a column and sit
-      // side by side in equal columns from xl up.
+      // side by side in equal columns once the tab is wide enough.
       label: "Variables",
       content: (
-        <div className="grid [grid-auto-columns:minmax(0,_1fr)] [grid-auto-flow:row] grid-cols-[minmax(0,_1fr)] items-start gap-4 xl:[grid-auto-flow:column]">
+        <div className="grid [grid-auto-columns:minmax(0,_1fr)] [grid-auto-flow:row] grid-cols-[minmax(0,_1fr)] items-start gap-4 @min-[52rem]:[grid-auto-flow:column]">
           <BaseCard
             name={
               <CountLabel

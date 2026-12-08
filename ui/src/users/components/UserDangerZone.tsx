@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { useNavigate } from "react-router";
-
 import { DeleteButton } from "../../common/components/buttons/DeleteEntityButton";
 import {
   DangerZoneAction,
   DangerZoneCard,
 } from "../../common/components/cards/DangerZoneCard";
 import { InlineCode } from "../../common/components/code/InlineCode";
+import { useAfterEntityDelete } from "../../common/components/entity_preview/useAfterEntityDelete";
 import { useConfig } from "../../common/context";
 import { notifyError } from "../../common/hooks/useNotification";
 import { Spinner } from "../../ui";
@@ -97,8 +96,8 @@ const DeletionImpactSummary = ({
 };
 
 export const UserDangerZone = ({ user }: { user: GqlUser }) => {
-  const { ikApi, linkPrefix } = useConfig();
-  const navigate = useNavigate();
+  const { ikApi } = useConfig();
+  const afterDelete = useAfterEntityDelete();
   const [impact, setImpact] = useState<UserDeletionImpact | null>(null);
 
   useEffect(() => {
@@ -131,7 +130,7 @@ export const UserDangerZone = ({ user }: { user: GqlUser }) => {
         renderDialogActions: (close) => (
           <DeleteButton
             onClose={close}
-            onDelete={() => navigate(`${linkPrefix}/users`)}
+            onDelete={() => afterDelete("user")}
             ikApi={ikApi}
             entity_name="user"
             entity_id={user.id}
@@ -143,7 +142,7 @@ export const UserDangerZone = ({ user }: { user: GqlUser }) => {
         refreshAfterConfirm: false,
       },
     ],
-    [user.id, user.identifier, impact, blocked, ikApi, linkPrefix, navigate],
+    [user.id, user.identifier, impact, blocked, ikApi, afterDelete],
   );
 
   return <DangerZoneCard dangerZoneActions={actions} />;

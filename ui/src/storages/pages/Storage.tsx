@@ -1,10 +1,9 @@
-import { useParams } from "react-router";
-
 import { LogLiveTail } from "../../common";
 import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButton";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { entityIcons } from "../../common/components/entities/entityIcons";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import {
   EntityProvider,
   useEntityProvider,
@@ -24,7 +23,7 @@ const StorageCreateActions = () => {
 };
 
 export const StoragePage = () => {
-  const { storage_id } = useParams();
+  const storage_id = useEntityPageId("storage_id");
 
   return (
     <EntityProvider

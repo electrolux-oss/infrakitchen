@@ -1,14 +1,13 @@
-import { useParams } from "react-router";
-
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
+import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
 import { EntityProvider } from "../../common/context/EntityContext";
 import { HeroBoltIcon } from "../../icons";
 import { BatchOperationContent } from "../components/BatchOperationContent";
 import { BATCH_OPERATION_FIELDS } from "../graphql";
 
 export const BatchOperationPage = () => {
-  const { batch_operation_id } = useParams<{ batch_operation_id: string }>();
+  const batch_operation_id = useEntityPageId("batch_operation_id");
 
   return (
     <EntityProvider

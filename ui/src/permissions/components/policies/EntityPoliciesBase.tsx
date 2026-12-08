@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 
 import { PermissionWrapper } from "../../../common";
 import { Entity } from "../../../common/components/entities/Entity";
+import { entityPath } from "../../../common/components/entities/entityPath";
 import {
   EntityFetchTable,
   EntityFetchTableRef,
@@ -19,6 +20,7 @@ import { useConfig } from "../../../common/context";
 import { HeroUserGroupIcon, HeroUserPlusIcon } from "../../../icons";
 import { Button } from "../../../ui";
 import { RenderCellParams } from "../../../ui";
+import { isPlainClick } from "../../../utils/clicks";
 import { PERMISSION_FIELD_MAP } from "../../graphql";
 import { DeletePermissionButton } from "../PermissionActionButton";
 
@@ -109,7 +111,12 @@ export const EntityPoliciesBase = ({
               renderCell: (params: RenderCellParams) => {
                 const isInherited = params.row.v1 !== originalEntityId;
                 const inheritedProjectId = params.row.v1.split(":")[1];
-                const projectPoliciesPath = `${linkPrefix}projects/${inheritedProjectId}/policies`;
+                const projectPoliciesPath = entityPath(
+                  linkPrefix,
+                  "project",
+                  inheritedProjectId,
+                  "policies",
+                );
 
                 return isInherited ? (
                   <Label
@@ -119,9 +126,7 @@ export const EntityPoliciesBase = ({
                     href={projectPoliciesPath}
                     clickable
                     onClick={(event) => {
-                      if (event.metaKey || event.ctrlKey) {
-                        return;
-                      }
+                      if (!isPlainClick(event)) return;
 
                       event.preventDefault();
                       navigate(projectPoliciesPath);

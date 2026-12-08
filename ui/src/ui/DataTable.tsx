@@ -89,6 +89,9 @@ export interface DataTableProps<R = any> {
 
   /** Clicks on links, buttons and inputs inside a row are ignored. */
   onRowClick?: (row: R, event: MouseEvent<HTMLTableRowElement>) => void;
+  /** Highlights the row whose details are shown elsewhere (e.g. a preview
+   * panel). */
+  isRowActive?: (row: R) => boolean;
   /** "compact" tightens rows (36px) and the header. */
   density?: "standard" | "compact";
   hideHeader?: boolean;
@@ -199,6 +202,7 @@ export function DataTable<R extends RowData = any>({
   onRowSelectionModelChange,
   quickFilterValues,
   onRowClick,
+  isRowActive,
   density = "standard",
   hideHeader = false,
   mobileCards = false,
@@ -761,10 +765,12 @@ export function DataTable<R extends RowData = any>({
               const row = tableRow.original;
               const id = getRowId(row);
               const selected = tableRow.getIsSelected();
+              const active = isRowActive?.(row) ?? false;
               return (
                 <tr
                   key={tableRow.id}
                   aria-selected={checkboxSelection ? selected : undefined}
+                  aria-current={active || undefined}
                   onClick={
                     onRowClick
                       ? (event) => handleRowClick(row, event)
@@ -786,6 +792,9 @@ export function DataTable<R extends RowData = any>({
                       ? "cursor-pointer hover:bg-primary/8"
                       : "hover:bg-primary/3",
                     selected && "bg-primary/8",
+                    // Inset bar on the first cell's edge marks the active row.
+                    active &&
+                      "bg-primary/8 [&>td:first-child]:shadow-[inset_3px_0_0_var(--color-primary)]",
                   )}
                 >
                   {checkboxSelection && (

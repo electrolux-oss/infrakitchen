@@ -1,7 +1,5 @@
 import { useEffect, useMemo } from "react";
 
-import { useNavigate } from "react-router";
-
 import { useConfig } from "../../common";
 import { Audit } from "../../common/components/activity/Audit";
 import { DeleteButton } from "../../common/components/buttons/DeleteEntityButton";
@@ -11,6 +9,7 @@ import {
   TabbedContent,
   TabDefinition,
 } from "../../common/components/cards/TabbedContent";
+import { useAfterEntityDelete } from "../../common/components/entity_preview/useAfterEntityDelete";
 import { CountLabel } from "../../common/components/labels";
 import { useEventProvider } from "../../common/context";
 import { useEntityProvider } from "../../common/context/EntityContext";
@@ -31,10 +30,10 @@ const UNROUTED_TASKS =
   "Resources and executors without a selected template, and all other tasks, will run on static workers.";
 
 export const WorkerTemplateContent = () => {
-  const { ikApi, linkPrefix } = useConfig();
+  const { ikApi } = useConfig();
   const { entity, refreshEntity, refreshActions } = useEntityProvider();
   const { event } = useEventProvider();
-  const navigate = useNavigate();
+  const afterDelete = useAfterEntityDelete();
   const workerTemplate = entity as GqlWorkerTemplateDetail | undefined;
 
   const fixedFilters = useMemo(
@@ -152,7 +151,7 @@ export const WorkerTemplateContent = () => {
               renderDialogActions: (close) => (
                 <DeleteButton
                   onClose={close}
-                  onDelete={() => navigate(`${linkPrefix}worker_templates`)}
+                  onDelete={() => afterDelete("worker_template")}
                   ikApi={ikApi}
                   entity_name="worker_template"
                   entity_id={workerTemplate.id}

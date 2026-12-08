@@ -23,6 +23,7 @@ import {
 import { cn } from "../../../utils/cn";
 import { useConfig } from "../../context";
 import { getStateColor, paletteBgClass } from "../../utils";
+import { entityPath } from "../entities/entityPath";
 import { ConfirmNameField } from "../fields/ConfirmNameField";
 import { StatusLabel } from "../labels";
 
@@ -155,7 +156,7 @@ const ResourceRow = ({
         <IconButton
           className="shrink-0 text-fg-muted"
           size="small"
-          href={`${linkPrefix}resources/${resource.id}`}
+          href={entityPath(linkPrefix, "resource", resource.id)}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Open ${resource.name}`}

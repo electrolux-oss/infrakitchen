@@ -38,10 +38,11 @@ export const ResourceContent = () => {
       // Template/version/storage/tool live in the sidebar now; this tab carries
       // the input/output variables (non-abstract only, handled inside the
       // component) together with the dependency configuration. The cards
-      // stack in a column and share a single row of equal columns from xl up.
+      // stack in a column and share a single row of equal columns once the
+      // tab is wide enough (its own width, so the same in a preview panel).
       label: "Template",
       content: (
-        <div className="grid [grid-auto-columns:minmax(0,_1fr)] [grid-auto-flow:row] grid-cols-[minmax(0,_1fr)] items-start gap-4 xl:[grid-auto-flow:column]">
+        <div className="grid [grid-auto-columns:minmax(0,_1fr)] [grid-auto-flow:row] grid-cols-[minmax(0,_1fr)] items-start gap-4 @min-[52rem]:[grid-auto-flow:column]">
           <TemplateConfiguration
             resource={entity}
             onEditVariables={openVariablesDialog}
