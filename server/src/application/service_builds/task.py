@@ -18,6 +18,7 @@ from core.constants.model import ModelActions, ModelStatus
 from core.custom_entity_log_controller import EntityLogger
 from core.config import Settings
 from core.errors import CannotProceed, CloudWrongCredentials
+from core.models.encrypted_secret import EncryptedSecretStr
 from core.tools.git_client import GitClient
 from core.users.model import UserDTO
 from core.utils.event_sender import EventSender
@@ -36,6 +37,27 @@ from .registry import get_container_registry
 from .schema import ServiceBuildResponse
 
 logger = logging.getLogger(__name__)
+
+SOURCE_TOKEN_FIELDS: dict[str, tuple[str, str]] = {
+    "github": ("GITHUB_TOKEN", "github_client_secret"),
+    "gitlab": ("GITLAB_TOKEN", "gitlab_token"),
+    "bitbucket": ("BITBUCKET_TOKEN", "bitbucket_key"),
+}
+
+
+def source_token(source_code: SourceCode | None) -> dict[str, str]:
+    if source_code is None or source_code.integration is None:
+        return {}
+    integration = IntegrationDTO.model_validate(source_code.integration)
+    fields = SOURCE_TOKEN_FIELDS.get(integration.integration_provider)
+    if fields is None:
+        return {}
+    secret_id, field_name = fields
+    token = getattr(integration.configuration, field_name, None)
+    if not isinstance(token, EncryptedSecretStr):
+        return {}
+    value = token.get_decrypted_value()
+    return {secret_id: value} if value else {}
 
 
 def read_ssh_key(environment_variables: dict[str, str]) -> str | None:
@@ -83,7 +105,7 @@ class ServiceBuildTask:
         build = self.service_build_instance
         if build.status == ModelStatus.IN_PROGRESS:
             self.logger.info("Following the build Job again from its start")
-            await self.wait_for_job()
+            await self.wait_for_job(list(source_token(self.service.source_code).values()))
             return
         if build.status != ModelStatus.QUEUED:
             self.logger.info(f"Build is {build.status}, nothing to do")
@@ -171,13 +193,16 @@ class ServiceBuildTask:
                 "org.opencontainers.image.source": without_credentials(source_code.source_code_url),
             },
             platforms=tuple(build.platforms),
+            secrets=source_token(source_code),
         )
         platforms = f" for {', '.join(request.platforms)}" if request.platforms else ""
         for name in request.images:
             self.logger.info(f"Building {name}{platforms}")
+        for secret_id in request.secrets:
+            self.logger.info(f"Build secret available: {secret_id}")
         await self.builder.start(build.id, source, request, self.logger)
         await self.change_status(ModelStatus.IN_PROGRESS)
-        await self.wait_for_job()
+        await self.wait_for_job(list(request.secrets.values()))
 
     async def registry_login(self, integration: Integration) -> tuple[ContainerRegistryProvider, RegistryLogin]:
         registry = await get_container_registry(self.session, integration, self.logger)
@@ -187,12 +212,12 @@ class ServiceBuildTask:
             raise CannotProceed(f"Could not log in to {integration.name}: {e}") from e
         return registry, RegistryLogin(credentials.registry_host, credentials.username, credentials.password)
 
-    async def wait_for_job(self) -> None:
+    async def wait_for_job(self, secret_values: list[str]) -> None:
         started_at = self.service_build_instance.started_at
         if started_at:
             self.logger.execution_start = int(started_at.timestamp())
         try:
-            result = await self.builder.wait(self.service_build_instance.id, self.logger)
+            result = await self.builder.wait(self.service_build_instance.id, self.logger, secret_values)
         except ValueError as e:
             raise CannotProceed(f"Image build failed: {e}") from e
         await self.finish(result)
