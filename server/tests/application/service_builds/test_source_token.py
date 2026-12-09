@@ -26,7 +26,7 @@ from application.service_builds.builder import (
     mask,
     secret_data,
 )
-import application.providers  # noqa: F401
+from application.providers import PublicProvider
 from application.service_builds.task import git_credentials, git_provider
 from application.types import IntegrationProviderType
 from core.config import Settings
@@ -97,7 +97,9 @@ def test_git_credentials_per_provider(provider: IntegrationProviderType, configu
 
 def test_git_credentials_without_integration():
     no_integration: Any = SimpleNamespace(integration=None)
-    assert git_credentials(git_provider(no_integration, LOGGER)) == {}
+    provider = git_provider(no_integration, LOGGER)
+    assert isinstance(provider, PublicProvider)
+    assert git_credentials(provider) == {}
 
 
 def test_build_args_pass_the_token_as_a_secret_file():
