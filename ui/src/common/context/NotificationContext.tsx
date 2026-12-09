@@ -14,6 +14,7 @@ import {
   MARK_USER_NOTIFICATIONS_UNREAD_MUTATION,
   RECENT_USER_NOTIFICATIONS_QUERY,
 } from "../../notifications/graphql";
+import { useLiveUpdates } from "../hooks/useLiveUpdates";
 import { notifyError } from "../hooks/useNotification";
 import {
   NotificationMessage,
@@ -64,7 +65,7 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
   const [recentNotifications, setRecentNotifications] = useState<
     GqlUserNotification[]
   >([]);
-  const { ikApi, webSocketEnabled, globalConfig } = useConfig();
+  const { ikApi } = useConfig();
 
   const refreshNotifications = useCallback(async () => {
     try {
@@ -127,7 +128,7 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
     setUnreadCount((previous) => previous + 1);
   }, []);
 
-  const subscriptionEnabled = !!webSocketEnabled && !!globalConfig?.websocket;
+  const subscriptionEnabled = useLiveUpdates();
 
   useNotificationSubscription({
     ikApi,

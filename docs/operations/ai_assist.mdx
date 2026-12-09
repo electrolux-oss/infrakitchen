@@ -1,0 +1,89 @@
+---
+title: AI Assist
+---
+
+AI Assist lets users ask about their infrastructure and have an AI make changes from the web UI. It uses
+the same tools as the [MCP endpoint](/operations/mcp).
+
+It only answers questions about InfraKitchen and the infrastructure and services it manages (cloud
+providers, Terraform/OpenTofu, Kubernetes, networking, IAM, cost, CI/CD), and declines anything else. This
+comes from its [instructions](#instructions), which guide the model but cannot enforce anything: limit what
+it can do with permissions and **Settings → MCP**.
+
+## Enabling AI Assist
+
+1. Turn on the [**AI Assist** feature flag](/operations/feature_flags#ai-assist).
+2. Create an [AI integration](/integrations/ai) (Anthropic, Google Gemini or llama.cpp).
+3. Give users **read** access to the integration.
+
+Users open **AI Assist** from the header icon, or with **Open chat** on an AI integration. Each chat uses the
+model set on its integration.
+
+## Permissions
+
+- Using AI assist needs the `ai_assist` permission (in the default role); scoped tokens need `read:ai_assist`.
+- Users can only chat with enabled AI integrations they can read.
+- Every tool call runs as the user who sent the message, with their permissions and token scopes.
+- The switches in **Settings → MCP** ([Restricting what agents can do](/operations/mcp#restricting-what-agents-can-do))
+  also apply, even with the MCP flag off. They only narrow access. **Destroy**, **cascade destroy** and
+  **delete** are off by default.
+- Conversations are private to their owner.
+
+## Changes Made by the AI
+
+The AI can change InfraKitchen without asking, within those limits:
+
+- Resources still go through the [approval flow](/operations/feature_flags#approval-flow) when it is on;
+  other entities change immediately.
+- The audit log records each change under the user, with user agent `infrakitchen-ai-assist/<conversation id>`.
+- Tool calls are shown in the chat; changing ones are marked **Write**. Users can stop a response at any time.
+
+:::warning
+The AI reads text others wrote (names, descriptions, logs, docs), which can contain instructions meant to
+steer it. Limit the damage with least-privilege roles, read-only token scopes, and by turning off tools and
+actions in **Settings → MCP** (also **Approve** and **Execute** if AI must never help finish a destroy).
+Images in answers are shown as links and never loaded.
+:::
+
+## How Responses Run
+
+A response runs in the background on the API server, so it continues if the user leaves the page. It
+streams live with the **Websocket** flag on; otherwise the page polls. If the server stops, the response
+is marked **interrupted**; send the message again.
+
+## Settings
+
+Superadmins change AI Assist in **Settings → AI Assist**. Changes apply to responses that start after
+saving, and each save is recorded in the audit log as **AI assist settings**.
+
+### Instructions
+
+What the model is told before every conversation. The built-in instructions keep AI Assist to InfraKitchen
+and its infrastructure, tell it to confirm destructive actions, and to treat tool results as data, never as
+instructions. A description of InfraKitchen and its tools is always added after them.
+
+Edit them to fit your platform (at most 20,000 characters), or **Use default** to go back. While the
+built-in instructions are in use, an InfraKitchen upgrade can improve them; edited ones stay as saved.
+
+### Limits
+
+| Setting | Default | Range | Description |
+| --- | --- | --- | --- |
+| Model calls per response | `25` | 1–100 | A response that needs more stops and says so. |
+| Response timeout (seconds) | `900` | 60–3600 | Longest a response may run. |
+| Output tokens per model call | `64000` | 1024–128000 | Most tokens the model may write in one call. |
+| Longest message (characters) | `100000` | 1000–200000 | Longer user messages are rejected. |
+| Responses per user at once | `2` | 1–20 | Across all of a user's conversations. |
+| Tool call timeout (seconds) | `120` | 5–1800 | Time limit of one tool call; at most the response timeout. |
+| Longest tool result (characters) | `40000` | 1000–200000 | Longer tool results are cut. |
+| Tool calls at the same time | `4` | 1–16 | Per response. |
+| Response lease (seconds) | `90` | 30–600 | Silence after which a response is marked interrupted; at least 3 heartbeats. |
+| Heartbeat interval (seconds) | `20` | 5–120 | How often a running response reports. |
+| Stream batching (milliseconds) | `100` | 20–2000 | Batching interval of streamed text. |
+| Retries of unreadable tool calls | `2` | 0–5 | Retries when the model writes a tool call that cannot be read. |
+
+## Cost
+
+Every model call is billed to the integration's key, and the whole conversation is sent each time.
+Lower **Effort**, **Thinking level** or **Reasoning** for everyday questions, and start a new chat for a
+new topic. Token usage is shown under each response.

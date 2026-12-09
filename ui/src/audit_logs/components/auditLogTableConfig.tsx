@@ -147,7 +147,7 @@ export const auditLogColumns: EntityTableColumn[] = [
             showLabel={showTemplateChip}
             // Personal access tokens have no detail route — they are managed
             // on the owner's user page (Personal Access Tokens card). Feature
-            // flags, announcements and drift, general and MCP settings are likewise managed
+            // flags, announcements and drift, general, MCP and AI assist settings are likewise managed
             // in the admin panel, not on a detail route.
             disableLink={
               isDeleted ||
@@ -156,6 +156,7 @@ export const auditLogColumns: EntityTableColumn[] = [
               params.row.model === "drift_settings" ||
               params.row.model === "general_settings" ||
               params.row.model === "mcp_settings" ||
+              params.row.model === "ai_assist_settings" ||
               params.row.model === "announcement"
             }
           />

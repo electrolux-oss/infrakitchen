@@ -3,6 +3,7 @@ import { createContext, useRef, useState, ReactNode, use } from "react";
 import { flushSync } from "react-dom";
 
 import { useEventStreamSubscription } from "../hooks/useEventStreamSubscription";
+import { useLiveUpdates } from "../hooks/useLiveUpdates";
 
 import { useConfig } from "./ConfigContext";
 
@@ -26,9 +27,8 @@ export const EventProvider = ({ children }: { children: ReactNode }) => {
   const [event, setEvent] = useState<any>();
   const [resyncVersion, setResyncVersion] = useState(0);
   const connectedBeforeRef = useRef(false);
-  const { ikApi, webSocketEnabled, globalConfig } = useConfig();
-
-  const subscriptionEnabled = !!webSocketEnabled && !!globalConfig?.websocket;
+  const { ikApi } = useConfig();
+  const subscriptionEnabled = useLiveUpdates();
 
   useEventStreamSubscription({
     ikApi,

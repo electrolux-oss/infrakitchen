@@ -10,6 +10,7 @@ export default defineMeta({
     "activity",
     "users",
     "mcp",
+    "ai_assist",
     "notifications",
     "feature_flags",
     "iac_tools",

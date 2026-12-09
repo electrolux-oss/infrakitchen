@@ -446,6 +446,15 @@ const allRoutes: LazyRouteDefinition[] = [
     featureFlag: "finops",
   },
 
+  // ── AI assist ───────────────────────────────────────────────────────────────────
+  {
+    path: "/ai-assist/:conversation_id?",
+    Component: lz(() => import("./ai_assist/pages/AiAssist"), "AiAssistPage"),
+    requiredPermission: "api:ai_assist",
+    permissionAction: "read",
+    featureFlag: "ai_assist",
+  },
+
   // ── Services ──────────────────────────────────────────────────────────────────
   {
     path: "/services",

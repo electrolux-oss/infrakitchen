@@ -3,15 +3,19 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from application.ai_assist.prompts import DEFAULT_INSTRUCTIONS
 from core.audit_logs.handler import AuditLogHandler
 from core.users.model import UserDTO
 
 from .crud import GeneralSettingsCRUD
 from .mcp_catalog import MCP_OPTIONS, MCP_OPTIONS_BY_KEY
 from .model import (
+    AI_ASSIST_SETTING,
+    AI_ASSIST_SETTINGS_ID,
     GENERAL_SETTINGS_ID,
     MCP_OPTIONS_SETTING,
     MCP_SETTINGS_ID,
+    AiAssistSettingsDTO,
     McpSettingsDTO,
     SettingDefinition,
 )
@@ -89,4 +93,46 @@ class McpSettingsService:
                 "disabled": sorted(key for key, enabled in changes.items() if not enabled),
             },
         )
+        return settings
+
+
+def _validation_message(error: ValidationError) -> str:
+    """The first problem, named after its field, e.g. "max_tokens: Input should be less than or equal to 128000"."""
+    first = error.errors()[0]
+    message = str(first["msg"]).removeprefix("Value error, ")
+    field = ".".join(str(part) for part in first["loc"])
+    return f"{field}: {message}" if field else message
+
+
+class AiAssistSettingsService:
+    """How AI assist responses run and the instructions the model gets: one setting holding all of it."""
+
+    def __init__(self, settings: GeneralSettingsService, audit_log_handler: AuditLogHandler):
+        self.settings: GeneralSettingsService = settings
+        self.audit_log_handler: AuditLogHandler = audit_log_handler
+
+    async def get(self) -> AiAssistSettingsDTO:
+        return await self.settings.get(AI_ASSIST_SETTING)
+
+    async def update(self, values: Mapping[str, Any], requester: UserDTO) -> AiAssistSettingsDTO:
+        """Replace the settings with the given values; a value left out gets its default.
+
+        Instructions equal to the built-in ones are stored as None, so they follow the built-in
+        instructions when those change.
+        """
+        try:
+            settings = AiAssistSettingsDTO.model_validate(values)
+        except ValidationError as error:
+            raise ValueError(_validation_message(error)) from error
+        if settings.instructions == DEFAULT_INSTRUCTIONS:
+            settings.instructions = None
+
+        current = await self.get()
+        _ = await self.settings.save({AI_ASSIST_SETTING: settings}, requester)
+        previous = current.model_dump()
+        changed = {key: value for key, value in settings.model_dump().items() if previous[key] != value}
+        if changed:
+            await self.audit_log_handler.create_log(
+                AI_ASSIST_SETTINGS_ID, requester.id, "update", action_metadata=changed
+            )
         return settings

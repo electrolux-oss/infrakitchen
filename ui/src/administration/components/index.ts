@@ -1,3 +1,4 @@
+export { AiAssistSettingsSection } from "./AiAssistSettingsSection";
 export { AnnouncementsSection } from "./AnnouncementsSection";
 export { DriftSettingsSection } from "./DriftSettingsSection";
 export { GeneralSettingsSection } from "./GeneralSettingsSection";

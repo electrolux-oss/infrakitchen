@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 
+import { OpenAiAssistButton } from "../../ai_assist/components/OpenAiAssistButton";
 import { LogLiveTail, EntityPermissionWrapper, useConfig } from "../../common";
 import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButton";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
@@ -39,6 +40,12 @@ export const IntegrationHeaderTypeLabel = () => {
       label={entity.integrationType.toUpperCase()}
     />
   );
+};
+
+const IntegrationChatAction = () => {
+  const { entity } = useEntityProvider();
+  if (!entity) return null;
+  return <OpenAiAssistButton integration={entity} />;
 };
 
 const IntegrationCreateActions = () => {
@@ -102,6 +109,7 @@ export const IntegrationPage = () => {
         }
         actions={
           <>
+            <IntegrationChatAction />
             <IntegrationCreateActions />
             <EntityPermissionWrapper
               requiredPermission="api:integration"

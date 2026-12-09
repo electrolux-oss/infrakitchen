@@ -1,3 +1,5 @@
+import { AI_ASSIST_SETTINGS_FIELDS } from "./queries";
+
 export const UPDATE_FEATURE_FLAG_MUTATION = `
   mutation UpdateFeatureFlag($input: FeatureFlagUpdateInput!) {
     updateFeatureFlag(input: $input) {
@@ -111,6 +113,14 @@ export const UPDATE_MCP_SETTINGS_MUTATION = `
       kind
       destructive
       enabled
+    }
+  }
+`;
+
+export const UPDATE_AI_ASSIST_SETTINGS_MUTATION = `
+  mutation UpdateAiAssistSettings($input: AiAssistSettingsInput!) {
+    updateAiAssistSettings(input: $input) {
+      ${AI_ASSIST_SETTINGS_FIELDS}
     }
   }
 `;

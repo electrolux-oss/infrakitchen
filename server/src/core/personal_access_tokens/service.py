@@ -16,7 +16,7 @@ from core.utils.password_manager import hash_new_password, is_correct_password_a
 from core.users.model import UserDTO
 
 from .crud import PersonalAccessTokenCRUD
-from .model import PersonalAccessToken, PersonalAccessTokenDTO
+from .model import PAT_PREFIX, PersonalAccessToken, PersonalAccessTokenDTO
 from .schema import (
     PersonalAccessTokenCreate,
     PersonalAccessTokenCreateResponse,
@@ -102,7 +102,7 @@ class PersonalAccessTokenService:
 
         token_id = uuid.uuid4()
         token_secret = secrets.token_urlsafe(32)
-        raw_token = f"ik_{token_id.hex}_{token_secret}"
+        raw_token = f"{PAT_PREFIX}{token_id.hex}_{token_secret}"
         salt, hashed_token = hash_new_password(raw_token)
 
         created = await self.crud.create(
@@ -112,7 +112,7 @@ class PersonalAccessTokenService:
                 "name": body.name,
                 "scopes": body.scopes,
                 "token_hash": EncryptedSecretStr(f"{salt}${hashed_token}").get_secret_value(),
-                "token_prefix": f"ik_{token_id.hex[:8]}",
+                "token_prefix": f"{PAT_PREFIX}{token_id.hex[:8]}",
                 "expires_at": body.expires_at,
             }
         )
@@ -212,7 +212,7 @@ async def _verify_token_secret(token_hash: str, raw_token: str) -> bool:
 
 
 def get_token_lookup_id(raw_token: str) -> UUID | None:
-    if not raw_token.startswith("ik_"):
+    if not raw_token.startswith(PAT_PREFIX):
         return None
 
     parts = raw_token.split("_", maxsplit=2)

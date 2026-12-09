@@ -6,43 +6,10 @@ from strawberry.types import Info
 
 import core.pubsub as pubsub
 from core.config import InfrakitchenConfig
-from core.sso.functions import get_user_from_token
-from core.users.model import UserDTO
+from graphql_api.helpers import authenticate_subscription
 from graphql_api.modules.log.permissions import check_log_entity_access
 
 logger = logging.getLogger(__name__)
-
-
-async def _authenticate_subscription(info: Info) -> UserDTO:
-    """Authenticate the GraphQL WS ``connection_init`` token.
-
-    Clients must send ``{"type": "connection_init", "payload": {"token": "<token>"}}``
-    when opening the WebSocket. The token is resolved through the same shared
-    auth path as HTTP requests, so JWTs and personal access tokens behave the same.
-
-    Raises:
-        PermissionError: If the token is missing or invalid.
-    """
-    connection_params: dict[str, str] = info.context.get("connection_params") or {}  # type: ignore[assignment]
-    token = connection_params.get("token")
-    if not token:
-        raise PermissionError("Authentication required: send token in connection_init payload")
-
-    service = info.context.get("sso_service")
-    if service is None:
-        raise PermissionError("Authentication service unavailable")
-
-    try:
-        user = await get_user_from_token(service, token)
-    except Exception as error:
-        raise PermissionError("Invalid authentication token") from error
-
-    info.context["user"] = user
-    request = info.context.get("request")
-    if request is not None and hasattr(request, "state"):
-        request.state.user = user
-
-    return user
 
 
 @strawberry.type
@@ -78,7 +45,7 @@ class LogSubscription:
         if InfrakitchenConfig().websocket is False:
             raise PermissionError("WebSocket subscriptions are disabled")
 
-        await _authenticate_subscription(info)
+        await authenticate_subscription(info)
 
         if not entity_name or not entity_id:
             raise ValueError("entity_name and entity_id are required")
