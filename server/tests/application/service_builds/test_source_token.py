@@ -1,3 +1,4 @@
+import logging
 from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
@@ -6,10 +7,12 @@ import pytest
 
 from application.integrations.model import IntegrationDTO
 from application.integrations.schema import (
+    AzureReposIntegrationConfig,
     BitbucketIntegrationConfig,
     GithubIntegrationConfig,
     GithubSshIntegrationConfig,
     GitLabIntegrationConfig,
+    GitPublicIntegrationConfig,
 )
 from application.service_builds.builder import (
     BUILD_CONTAINER,
@@ -23,11 +26,13 @@ from application.service_builds.builder import (
     mask,
     secret_data,
 )
-from application.service_builds.task import source_token
+import application.providers  # noqa: F401
+from application.service_builds.task import git_credentials, git_provider
 from application.types import IntegrationProviderType
 from core.config import Settings
 from core.models.encrypted_secret import EncryptedSecretStr
 
+LOGGER: Any = logging.getLogger(__name__)
 SOURCE = GitSource(url="https://example.com/org/repo.git", commit_sha="a" * 40)
 
 
@@ -75,19 +80,24 @@ def containers(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
         (
             "bitbucket",
             BitbucketIntegrationConfig(bitbucket_user="bot@example.com", bitbucket_key=EncryptedSecretStr("bb")),
-            {"BITBUCKET_TOKEN": "bb"},
+            {"BITBUCKET_USERNAME": "bot@example.com", "BITBUCKET_API_TOKEN": "bb"},
+        ),
+        (
+            "azure_devops",
+            AzureReposIntegrationConfig(azure_access_token=EncryptedSecretStr("pat"), organization="org"),
+            {"AZURE_DEVOPS_EXT_PAT": "pat"},
         ),
         ("github_ssh", GithubSshIntegrationConfig(github_ssh_private_key=EncryptedSecretStr("key")), {}),
+        ("git_public", GitPublicIntegrationConfig(), {}),
     ],
 )
-def test_source_token_per_provider(provider: IntegrationProviderType, configuration: Any, expected: dict[str, str]):
-    assert source_token(source_code(provider, configuration)) == expected
+def test_git_credentials_per_provider(provider: IntegrationProviderType, configuration: Any, expected: dict[str, str]):
+    assert git_credentials(git_provider(source_code(provider, configuration), LOGGER)) == expected
 
 
-def test_source_token_without_integration():
-    assert source_token(None) == {}
+def test_git_credentials_without_integration():
     no_integration: Any = SimpleNamespace(integration=None)
-    assert source_token(no_integration) == {}
+    assert git_credentials(git_provider(no_integration, LOGGER)) == {}
 
 
 def test_build_args_pass_the_token_as_a_secret_file():

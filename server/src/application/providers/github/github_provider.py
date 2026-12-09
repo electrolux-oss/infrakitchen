@@ -180,6 +180,11 @@ class GithubProvider(IntegrationProvider, GithubAuthentication):
         return git_client
 
     @override
+    def get_git_credentials(self) -> dict[str, str]:
+        token = self.github_pat or self.github_key
+        return {"GITHUB_TOKEN": token.get_decrypted_value()} if token else {}
+
+    @override
     async def is_valid(self) -> bool:
         await self.verify_auth()
         return True

@@ -119,6 +119,12 @@ class AzureRepoSourceCode(IntegrationProvider, AzureRepoAuthentication):
         return git_client
 
     @override
+    def get_git_credentials(self) -> dict[str, str]:
+        if not self.azure_access_token:
+            return {}
+        return {"AZURE_DEVOPS_EXT_PAT": self.azure_access_token.get_decrypted_value()}
+
+    @override
     async def is_valid(self):
         azure_devops_api = AzureDevopsApi(self.environment_variables)
         try:
