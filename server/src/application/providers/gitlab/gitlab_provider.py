@@ -79,6 +79,10 @@ class GitLabProvider(IntegrationProvider):
         git_client.logger = self.logger
         return git_client
 
+    @override
+    def get_git_credentials(self) -> dict[str, str]:
+        return {"GITLAB_TOKEN": self.gitlab_token.get_decrypted_value()} if self.gitlab_token else {}
+
     def _get_git_url(self, git_url: str) -> str:
         """Get the git URL for the GitLab integration."""
         if git_url.startswith("https://"):

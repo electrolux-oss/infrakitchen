@@ -5,7 +5,9 @@ import { useConfig } from "../../common/context";
 import { useEntityProvider } from "../../common/context/EntityContext";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import { CODE_FONT_FAMILY } from "../../common/theme";
-import { HeroArrowPathIcon } from "../../icons";
+import { copyToClipboard } from "../../common/utils/clipboard";
+import { HeroArrowPathIcon, HeroDocumentDuplicateIcon } from "../../icons";
+import { ProviderIcon } from "../../icons/Icons";
 import {
   getCommitTags,
   SourceCodeCommits,
@@ -26,6 +28,7 @@ import {
   BUILD_SERVICE_MUTATION,
   GqlService,
   GqlServiceBuild,
+  GqlServiceBuildImage,
   GqlServiceRegistry,
   GqlServiceSourceCode,
   SERVICE_BUILDS_QUERY,
@@ -42,6 +45,13 @@ const SYNC_POLL_INTERVAL_MS = 3000;
 const SYNC_TIMEOUT_MS = 10 * 60 * 1000;
 const FIRST_SYNC_TIMEOUT_MS = 60 * 1000;
 const BUILDS_PER_PAGE = 500;
+const MAX_VISIBLE_IMAGES = 2;
+
+interface ImageChip {
+  key: string;
+  build: GqlServiceBuild;
+  image: GqlServiceBuildImage | null;
+}
 
 interface ServiceCommitsProps {
   service: GqlService;
@@ -59,6 +69,9 @@ export const ServiceCommits = ({
     Record<string, GqlServiceBuild[]>
   >({});
   const [startingSha, setStartingSha] = useState<string | null>(null);
+  const [expandedShas, setExpandedShas] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [buildCommit, setBuildCommit] = useState<GqlSourceCodeCommit | null>(
     null,
   );
@@ -228,40 +241,106 @@ export const ServiceCommits = ({
       {
         field: "images",
         headerName: "Images",
-        flex: 0.6,
-        minWidth: 120,
+        flex: 0.8,
+        minWidth: 160,
         sortable: false,
         renderCell: (params: RenderCellParams<GqlSourceCodeCommit>) => {
           const commit = params.row;
           const builds = buildsBySha[commit.sha];
           if (!builds?.length) return null;
-          const latest = builds[0];
-          const others = builds.length - 1;
+          const chips = builds.flatMap<ImageChip>((build) =>
+            build.images.length > 0
+              ? build.images.map((image) => ({
+                  key: `${build.id}/${image.registryIntegrationId}/${image.imageRepository}`,
+                  build,
+                  image,
+                }))
+              : [{ key: build.id, build, image: null }],
+          );
+          const expanded = expandedShas.has(commit.sha);
+          const visible = expanded ? chips : chips.slice(0, MAX_VISIBLE_IMAGES);
+          const hidden = chips.length - visible.length;
           return (
-            <button
-              type="button"
-              className="flex max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-surface border-0 bg-transparent p-1 text-left text-inherit hover:bg-hover"
-              aria-label={`Show images built from ${commit.shortSha}`}
-              onClick={() => setBuildsCommit(commit)}
-            >
-              <StatusLabel status={latest.status} compact />
-              <span
-                className="truncate"
-                style={{ fontFamily: CODE_FONT_FAMILY }}
-              >
-                {latest.tag}
-              </span>
-              {others > 0 && (
-                <span className="shrink-0 text-body2 text-fg-muted">
-                  +{others}
-                </span>
+            <div className="flex min-w-0 flex-wrap gap-1 py-1">
+              {visible.map(({ key, build, image }) => (
+                <Tooltip
+                  key={key}
+                  title={
+                    <span
+                      className="break-all"
+                      style={{ fontFamily: CODE_FONT_FAMILY }}
+                    >
+                      {image
+                        ? (image.image ??
+                          `${image.imageRepository}:${build.tag}`)
+                        : build.tag}
+                    </span>
+                  }
+                >
+                  <span className="flex max-w-full min-w-0 items-center overflow-hidden rounded-surface border border-solid border-divider">
+                    <button
+                      type="button"
+                      className="flex min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-1.5 py-0.5 text-left text-inherit hover:bg-hover"
+                      aria-label={`Show image ${build.tag} built from ${commit.shortSha}`}
+                      onClick={() => setBuildsCommit(commit)}
+                    >
+                      <StatusLabel status={build.status} compact />
+                      {image ? (
+                        <span className="inline-flex min-w-0 items-center gap-1">
+                          <ProviderIcon
+                            provider={image.registryProvider}
+                            size={14}
+                          />
+                          <span className="truncate text-body2">
+                            {image.registryName}
+                          </span>
+                        </span>
+                      ) : (
+                        <span
+                          className="truncate text-body2"
+                          style={{ fontFamily: CODE_FONT_FAMILY }}
+                        >
+                          {build.tag}
+                        </span>
+                      )}
+                    </button>
+                    {image?.image && (
+                      <button
+                        type="button"
+                        className="flex shrink-0 cursor-pointer items-center self-stretch border-0 border-l border-solid border-divider bg-transparent px-1 text-fg-muted hover:bg-hover hover:text-inherit"
+                        aria-label={`Copy ${image.image}`}
+                        onClick={() => {
+                          const reference = image.image as string;
+                          copyToClipboard(reference).then(
+                            () => notify("Copied to clipboard", "info"),
+                            notifyError,
+                          );
+                        }}
+                      >
+                        <HeroDocumentDuplicateIcon className="text-[14px]" />
+                      </button>
+                    )}
+                  </span>
+                </Tooltip>
+              ))}
+              {hidden > 0 && (
+                <button
+                  type="button"
+                  className="flex shrink-0 cursor-pointer items-center rounded-surface border border-solid border-divider bg-transparent px-1.5 py-0.5 text-body2 text-fg-muted hover:bg-hover"
+                  aria-label={`Show all ${chips.length} images built from ${commit.shortSha}`}
+                  onClick={() =>
+                    setExpandedShas((prev) => new Set(prev).add(commit.sha))
+                  }
+                >
+                  +{hidden}
+                </button>
               )}
-            </button>
+            </div>
           );
         },
       },
     ],
-    [buildsBySha],
+    [buildsBySha, expandedShas],
   );
 
   const renderActions = useCallback(
@@ -359,20 +438,24 @@ const BuildTagDialog = ({
   onClose,
   onBuild,
 }: BuildTagDialogProps) => {
-  const [suggestedTag] = useState(() => {
-    let candidate = commit.shortSha;
-    for (let n = 2; usedTags.has(candidate); n++) {
-      candidate = `${commit.shortSha}-${n}`;
+  const withSuffix = (prefix: string) =>
+    prefix ? `${prefix}-${commit.shortSha}` : commit.shortSha;
+  const [suggestedPrefix] = useState(() => {
+    let candidate = "";
+    for (let n = 2; usedTags.has(withSuffix(candidate)); n++) {
+      candidate = String(n);
     }
     return candidate;
   });
-  const [tag, setTag] = useState(suggestedTag);
+  const [prefix, setPrefix] = useState(suggestedPrefix);
   const [platforms, setPlatforms] = useState(defaultPlatforms);
-  const trimmed = tag.trim();
-  const used = usedTags.has(trimmed);
-  const invalid = !IMAGE_TAG_RE.test(trimmed) || used || platforms.length === 0;
+  const trimmedPrefix = prefix.trim();
+  const fullTag = withSuffix(trimmedPrefix);
+  const used = usedTags.has(fullTag);
+  const validTag = IMAGE_TAG_RE.test(fullTag);
+  const invalid = !validTag || used || platforms.length === 0;
   const pushedTag = [commit.shortSha, commit.sha].find((t) => usedTags.has(t));
-  const rebuild = !!pushedTag && trimmed === suggestedTag;
+  const rebuild = !!pushedTag && trimmedPrefix === suggestedPrefix;
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
@@ -380,21 +463,30 @@ const BuildTagDialog = ({
       <DialogContent>
         <TextField
           label="Image tag"
-          value={tag}
-          onChange={(e) => setTag(e.target.value)}
+          value={prefix}
+          placeholder="Optional prefix, e.g. v1.2.0"
+          onChange={(e) => setPrefix(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !invalid && !loading)
-              onBuild(trimmed, platforms);
+              onBuild(fullTag, platforms);
           }}
-          error={trimmed !== "" && (used || !IMAGE_TAG_RE.test(trimmed))}
+          endAdornment={
+            <span
+              className="shrink-0 text-fg-muted"
+              style={{ fontFamily: CODE_FONT_FAMILY }}
+            >
+              {trimmedPrefix ? `-${commit.shortSha}` : commit.shortSha}
+            </span>
+          }
+          error={used || !validTag}
           helperText={
             used
-              ? `Tag ${trimmed} is already used by a build of this service`
-              : !IMAGE_TAG_RE.test(trimmed)
+              ? `Tag ${fullTag} is already used by a build of this service`
+              : !validTag
                 ? "Letters, digits, '_', '.' and '-', not starting with '.' or '-', at most 128 characters"
                 : rebuild
-                  ? `${pushedTag} is already pushed and a tag can only be pushed once, so a rebuild needs a new tag`
-                  : "A tag can only be pushed once; Build checks the registries for it first"
+                  ? `${pushedTag} is already pushed and a tag can only be pushed once, so a rebuild needs a prefix`
+                  : "The tag always ends with the commit hash. A tag can only be pushed once; Build checks the registries for it first"
           }
           fullWidth
           margin="normal"
@@ -419,7 +511,7 @@ const BuildTagDialog = ({
                 className="text-body2 break-all text-fg-muted"
                 style={{ fontFamily: CODE_FONT_FAMILY }}
               >
-                {registry.imageRepository}:{trimmed || "…"}
+                {registry.imageRepository}:{fullTag}
               </span>
             </li>
           ))}
@@ -431,7 +523,7 @@ const BuildTagDialog = ({
           variant="contained"
           loading={loading}
           disabled={invalid}
-          onClick={() => onBuild(trimmed, platforms)}
+          onClick={() => onBuild(fullTag, platforms)}
         >
           Build
         </Button>

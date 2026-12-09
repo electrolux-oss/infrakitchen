@@ -1,6 +1,6 @@
 import asyncio
 import base64
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, UTC
 import json
@@ -32,6 +32,9 @@ PUSH_CONTAINER = "push"
 CONTAINERS = (CLONE_CONTAINER, BUILD_CONTAINER, PUSH_CONTAINER)
 
 SECRETS_DIR = "/secrets"
+BUILD_SECRETS_DIR = "/build-secrets"
+BUILD_SECRET_PREFIX = "build-secret."
+MASK = "***"
 OUTPUT_DIR = "/output"
 OUTPUT_LAYOUT = f"{OUTPUT_DIR}/image"
 OUTPUT_METADATA = f"{OUTPUT_DIR}/metadata.json"
@@ -105,6 +108,7 @@ class ImageBuildRequest:
     pull_logins: tuple[RegistryLogin, ...] = field(default=(), repr=False)
     labels: dict[str, str] = field(default_factory=dict)
     platforms: tuple[str, ...] = ()
+    secrets: dict[str, str] = field(default_factory=dict, repr=False)
 
 
 @dataclass(frozen=True)
@@ -149,7 +153,14 @@ def secret_data(source: GitSource, request: ImageBuildRequest) -> dict[str, str]
         "passwd": f"build:x:{BUILD_USER_ID}:{BUILD_USER_ID}::/tmp:/bin/sh\n",
         "push-config.json": docker_config(request.logins),
         "pull-config.json": docker_config(request.pull_logins),
+        **{f"{BUILD_SECRET_PREFIX}{name}": value for name, value in request.secrets.items()},
     }
+
+
+def mask(line: str, values: Sequence[str]) -> str:
+    for value in values:
+        line = line.replace(value, MASK)
+    return line
 
 
 def secret_manifest(name: str, build_id: UUID, job_uid: str, data: dict[str, str]) -> Any:
@@ -169,6 +180,12 @@ def secret_manifest(name: str, build_id: UUID, job_uid: str, data: dict[str, str
 def secret_volume(volume: str, secret: str, paths: dict[str, str]) -> dict[str, Any]:
     items = [{"key": key, "path": path} for key, path in paths.items()]
     return {"name": volume, "secret": {"secretName": secret, "defaultMode": 0o440, "items": items}}
+
+
+def build_secrets_volume(name: str, request: ImageBuildRequest) -> list[dict[str, Any]]:
+    if not request.secrets:
+        return []
+    return [secret_volume("build-secrets", name, {f"{BUILD_SECRET_PREFIX}{s}": s for s in request.secrets})]
 
 
 def scratch_volume(settings: Settings, volume: str) -> dict[str, Any]:
@@ -204,6 +221,8 @@ def build_args(request: ImageBuildRequest) -> list[str]:
     ]  # fmt: skip
     for key, value in request.labels.items():
         args += ["--opt", f"label:{key}={value}"]
+    for name in request.secrets:
+        args += ["--secret", f"id={name},src={BUILD_SECRETS_DIR}/{name}"]
     return args
 
 
@@ -264,6 +283,7 @@ def build_container(settings: Settings, request: ImageBuildRequest) -> dict[str,
             {"name": "output", "mountPath": OUTPUT_DIR},
             {"name": "build-state", "mountPath": BUILDKIT_STATE_DIR},
             {"name": "pull-secrets", "mountPath": SECRETS_DIR, "readOnly": True},
+            *([{"name": "build-secrets", "mountPath": BUILD_SECRETS_DIR, "readOnly": True}] if request.secrets else []),
         ],
     }
 
@@ -324,6 +344,7 @@ def job_manifest(settings: Settings, name: str, build_id: UUID, source: GitSourc
                         ),
                         secret_volume("pull-secrets", name, {"pull-config.json": "config.json"}),
                         secret_volume("push-secrets", name, {"push-config.json": "config.json"}),
+                        *build_secrets_volume(name, request),
                     ],
                 },
             },
@@ -471,13 +492,14 @@ class KubernetesJobBuilder:
         except (TimeoutError, ApiException, aiohttp.ClientError, CannotProceed) as e:
             logger.warning(f"Could not stop build Job {namespace}/{name}: {e}")
 
-    async def wait(self, build_id: UUID, logger: EntityLogger) -> ImageBuildResult:
+    async def wait(self, build_id: UUID, logger: EntityLogger, secret_values: Sequence[str] = ()) -> ImageBuildResult:
         name = self.job_name(build_id)
         namespace = self.namespace
         async with client.ApiClient(incluster_configuration()) as api:
             batch = client.BatchV1Api(api)
             core = client.CoreV1Api(api)
-            ended, pod = await self._follow(batch, core, name, namespace, logger)
+            masks = sorted({value for value in secret_values if value}, key=len, reverse=True)
+            ended, pod = await self._follow(batch, core, name, namespace, logger, masks)
 
             if "Failed" in ended:
                 await delete_ignoring_missing(
@@ -497,7 +519,13 @@ class KubernetesJobBuilder:
                 await self._delete_job(batch, name, namespace)
 
     async def _follow(
-        self, batch: client.BatchV1Api, core: client.CoreV1Api, name: str, namespace: str, logger: EntityLogger
+        self,
+        batch: client.BatchV1Api,
+        core: client.CoreV1Api,
+        name: str,
+        namespace: str,
+        logger: EntityLogger,
+        masks: Sequence[str] = (),
     ) -> tuple[dict[str, Any], Any]:
         streamed: set[str] = set()
         pull_failing_since: dict[str, float] = {}
@@ -530,11 +558,11 @@ class KubernetesJobBuilder:
                 await asyncio.sleep(self.settings.IMAGE_BUILD_POLL_SECONDS)
                 continue
             streamed.add(container)
-            await self._stream_log(core, pod, namespace, container, logger)
+            await self._stream_log(core, pod, namespace, container, logger, masks)
 
         for container in started_containers(pod):
             if container not in streamed:
-                await self._stream_log(core, pod, namespace, container, logger)
+                await self._stream_log(core, pod, namespace, container, logger, masks)
         return ended, pod
 
     async def _read(
@@ -578,7 +606,12 @@ class KubernetesJobBuilder:
 
     @staticmethod
     async def _stream_log(
-        core: client.CoreV1Api, pod: Any, namespace: str, container: str, logger: EntityLogger
+        core: client.CoreV1Api,
+        pod: Any,
+        namespace: str,
+        container: str,
+        logger: EntityLogger,
+        masks: Sequence[str] = (),
     ) -> None:
         try:
             response = await cast(Any, core).read_namespaced_pod_log(
@@ -597,12 +630,12 @@ class KubernetesJobBuilder:
                     lines.append(pending)
                     pending = b""
                 for line in lines:
-                    logger.info(line.decode(errors="replace").rstrip("\r"))
+                    logger.info(mask(line.decode(errors="replace").rstrip("\r"), masks))
                 if time.monotonic() - saved_at >= LOG_SAVE_SECONDS:
                     await logger.save_log()
                     saved_at = time.monotonic()
             if pending:
-                logger.info(pending.decode(errors="replace").rstrip("\r"))
+                logger.info(mask(pending.decode(errors="replace").rstrip("\r"), masks))
         except (TimeoutError, aiohttp.ClientError) as e:
             logger.warning(f"The {container} log stream broke off: {e}")
         finally:

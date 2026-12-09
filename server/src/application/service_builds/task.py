@@ -38,6 +38,25 @@ from .schema import ServiceBuildResponse
 logger = logging.getLogger(__name__)
 
 
+def git_provider(source_code: SourceCode, logger: EntityLogger) -> IntegrationProvider:
+    if not source_code.integration:
+        provider_name = "git_public"
+        kwargs: dict[str, object] = {"logger": logger}
+    else:
+        integration = IntegrationDTO.model_validate(source_code.integration)
+        provider_name = integration.integration_provider
+        kwargs = {"logger": logger, "configuration": integration.configuration}
+
+    provider_adapter = IntegrationProvider.adapters.get(provider_name)
+    if not provider_adapter:
+        raise CannotProceed(f"Provider {provider_name} is not supported")
+    return provider_adapter(**kwargs)
+
+
+def git_credentials(provider: IntegrationProvider) -> dict[str, str]:
+    return {name: value for name, value in provider.get_git_credentials().items() if value}
+
+
 def read_ssh_key(environment_variables: dict[str, str]) -> str | None:
     key_file = environment_variables.get("GIT_SSH")
     if not key_file or not os.path.exists(key_file):
@@ -83,7 +102,9 @@ class ServiceBuildTask:
         build = self.service_build_instance
         if build.status == ModelStatus.IN_PROGRESS:
             self.logger.info("Following the build Job again from its start")
-            await self.wait_for_job()
+            source_code = self.service.source_code
+            credentials = git_credentials(git_provider(source_code, self.logger)) if source_code else {}
+            await self.wait_for_job(list(credentials.values()))
             return
         if build.status != ModelStatus.QUEUED:
             self.logger.info(f"Build is {build.status}, nothing to do")
@@ -149,9 +170,10 @@ class ServiceBuildTask:
             pull_logins[login.registry] = login
 
         build.started_at = datetime.now(UTC)
+        provider = git_provider(source_code, self.logger)
         workspace_root = tempfile.mkdtemp(prefix="ik-build-")
         try:
-            git_client = await self.get_git_client(source_code, workspace_root)
+            git_client = await self.get_git_client(provider, source_code, workspace_root)
             source = GitSource(
                 url=git_client.git_url,
                 commit_sha=build.commit_sha,
@@ -171,13 +193,16 @@ class ServiceBuildTask:
                 "org.opencontainers.image.source": without_credentials(source_code.source_code_url),
             },
             platforms=tuple(build.platforms),
+            secrets=git_credentials(provider),
         )
         platforms = f" for {', '.join(request.platforms)}" if request.platforms else ""
         for name in request.images:
             self.logger.info(f"Building {name}{platforms}")
+        for secret_id in request.secrets:
+            self.logger.info(f"Build secret available: {secret_id}")
         await self.builder.start(build.id, source, request, self.logger)
         await self.change_status(ModelStatus.IN_PROGRESS)
-        await self.wait_for_job()
+        await self.wait_for_job(list(request.secrets.values()))
 
     async def registry_login(self, integration: Integration) -> tuple[ContainerRegistryProvider, RegistryLogin]:
         registry = await get_container_registry(self.session, integration, self.logger)
@@ -187,12 +212,12 @@ class ServiceBuildTask:
             raise CannotProceed(f"Could not log in to {integration.name}: {e}") from e
         return registry, RegistryLogin(credentials.registry_host, credentials.username, credentials.password)
 
-    async def wait_for_job(self) -> None:
+    async def wait_for_job(self, secret_values: list[str]) -> None:
         started_at = self.service_build_instance.started_at
         if started_at:
             self.logger.execution_start = int(started_at.timestamp())
         try:
-            result = await self.builder.wait(self.service_build_instance.id, self.logger)
+            result = await self.builder.wait(self.service_build_instance.id, self.logger, secret_values)
         except ValueError as e:
             raise CannotProceed(f"Image build failed: {e}") from e
         await self.finish(result)
@@ -207,22 +232,12 @@ class ServiceBuildTask:
             self.logger.info(f"Pushed {name}@{result.digest}")
         await self.change_status(ModelStatus.DONE)
 
-    async def get_git_client(self, source_code: SourceCode, workspace_root: str) -> GitClient:
-        if not source_code.integration:
-            provider_name = "git_public"
-            kwargs: dict[str, object] = {"logger": self.logger}
-        else:
-            integration = IntegrationDTO.model_validate(source_code.integration)
-            provider_name = integration.integration_provider
-            kwargs = {"logger": self.logger, "configuration": integration.configuration}
-
-        provider_adapter = IntegrationProvider.adapters.get(provider_name)
-        if not provider_adapter:
-            raise CannotProceed(f"Provider {provider_name} is not supported")
-        provider_adapter_instance: IntegrationProvider = provider_adapter(**kwargs)
-        provider_adapter_instance.workspace_root = workspace_root
-        await provider_adapter_instance.authenticate()
-        return await provider_adapter_instance.get_git_client(
+    async def get_git_client(
+        self, provider: IntegrationProvider, source_code: SourceCode, workspace_root: str
+    ) -> GitClient:
+        provider.workspace_root = workspace_root
+        await provider.authenticate()
+        return await provider.get_git_client(
             git_url=source_code.source_code_url,
             workspace_root=workspace_root,
             repo_name="service_repo",
