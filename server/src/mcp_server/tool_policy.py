@@ -7,9 +7,14 @@ the catalog for that entity and enabled. Anything not in the catalog is denied, 
 action stays unreachable until it gets a switch. Reading a `docs://` resource follows the `read_doc`
 switch, so turning the documentation tools off also hides the docs served as resources.
 
+The same switches apply to AI chat, which calls these tools in-process through `FastMCP.call_tool`
+(it runs this middleware too). AI chat also leaves tools and actions that are off out of the tool
+list it sends the model (`McpSettingsDTO.offers_tool` and `enabled_actions`).
+
 `tools/list` deliberately ignores the switches. MCP clients cache the tool list from when they
 connected, and this stateless endpoint cannot tell them it changed, so a list filtered by the
-switches would stay stale in the client until it reconnects.
+switches would stay stale in the client until it reconnects. AI chat builds its list for every
+response, so it can filter.
 
 This only narrows what the caller's token already allows; it never grants anything.
 """
@@ -26,7 +31,6 @@ from fastmcp.tools.base import ToolResult
 from application.general_settings.mcp_catalog import (
     MCP_ENTITIES,
     MCP_OPTIONS_BY_KEY,
-    action_key,
     normalize_action,
     patch_action_entity,
 )
@@ -36,7 +40,8 @@ from core.dependencies import get_async_session
 
 McpSettingsLoader = Callable[[], Awaitable[McpSettingsDTO]]
 
-DISABLED_MESSAGE = "is disabled for MCP by an InfraKitchen administrator"
+# neutral wording: AI chat users read it too, relayed by the model
+DISABLED_MESSAGE = "is turned off by an InfraKitchen administrator"
 DOCS_RESOURCE_SCHEME = "docs://"
 # the documentation resources are the same content as the read_doc tool, so they share its switch
 DOCS_RESOURCE_OPTION = "read_doc"
@@ -78,7 +83,7 @@ class McpToolPolicyMiddleware(Middleware):
             raise ToolError(
                 f"Action `{action}` is not available for {entity} through MCP. Available actions: {available}."
             )
-        if not settings.is_enabled(action_key(entity, action)):
+        if action not in settings.enabled_actions(entity):
             raise ToolError(f"Action `{action}` on {entity} {DISABLED_MESSAGE}.")
         return await call_next(context)
 

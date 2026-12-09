@@ -104,6 +104,45 @@ integration_fixtures: list[IntegrationFixture] = [
         },
         "labels": ["cloudflare", "integration", "cdn"],
     },
+    {
+        "name": "Anthropic",
+        "description": get_sentence(),
+        "integration_type": "ai",
+        "integration_provider": "anthropic",
+        "configuration": {
+            "integration_provider": "anthropic",
+            "anthropic_api_key": "test_api_key",
+            "anthropic_model": "claude-opus-5-5",
+            "anthropic_effort": "medium",
+        },
+        "labels": ["anthropic", "integration", "ai"],
+    },
+    {
+        "name": "Google Gemini",
+        "description": get_sentence(),
+        "integration_type": "ai",
+        "integration_provider": "gemini",
+        "configuration": {
+            "integration_provider": "gemini",
+            "gemini_api_key": "test_api_key",
+            "gemini_model": "gemini-4-hydrogen",
+            "gemini_thinking_level": "default",
+        },
+        "labels": ["gemini", "google", "integration", "ai"],
+    },
+    {
+        "name": "llama.cpp",
+        "description": get_sentence(),
+        "integration_type": "ai",
+        "integration_provider": "llamacpp",
+        "configuration": {
+            "integration_provider": "llamacpp",
+            "llamacpp_base_url": "http://localhost:8080",
+            "llamacpp_model": "",
+            "llamacpp_reasoning": "default",
+        },
+        "labels": ["llamacpp", "local", "integration", "ai"],
+    },
 ]
 
 

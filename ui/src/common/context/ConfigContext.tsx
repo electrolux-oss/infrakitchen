@@ -115,6 +115,7 @@ export const ConfigProvider = ({
             }
             websocket
             services
+            aiChat
             cloudProviderRegistry
             gitProviderRegistry
             notificationProviderRegistry
@@ -149,6 +150,7 @@ export const ConfigProvider = ({
         announcements: gql.announcements,
         websocket: gql.websocket,
         services: gql.services,
+        ai_chat: gql.aiChat,
         cloud_provider_registry: gql.cloudProviderRegistry,
         git_provider_registry: gql.gitProviderRegistry,
         container_registry_provider_registry:

@@ -9,6 +9,9 @@ from core.base_models import Base
 from core.models.encrypted_secret import EncryptedSecretStr
 from core.users.model import User
 
+# personal access tokens look like ik_<id hex>_<secret>; other bearer tokens are JWTs
+PAT_PREFIX = "ik_"
+
 
 class PersonalAccessToken(Base):
     __tablename__: str = "personal_access_tokens"

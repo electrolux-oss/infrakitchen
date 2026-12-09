@@ -1,9 +1,11 @@
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from core.adapters.ai_types import AIModelInfo, AIStreamEvent, AITurnRequest
 from core.tools.kubernetes_client import KubernetesClient
 from core.tools.oci_registry import manifest_exists
 
@@ -240,6 +242,63 @@ class IntegrationProvider:
         Must be implemented by subclasses.
         """
         raise NotImplementedError("Subclasses must implement is_valid method.")
+
+    async def aclose(self) -> None:
+        """Close a client ``authenticate`` opened, if the provider keeps one (AI providers do)."""
+        return None
+
+
+class AIProviderAdapter:
+    """Base adapter class for LLM providers used by AI chat, like Anthropic.
+
+    Implementations also subclass ``IntegrationProvider``: they are registered in
+    ``IntegrationProvider.adapters`` (see ``ai_provider_names``) and configured from an integration.
+
+    An adapter translates one model call. The chat service owns the agent loop and runs the tools.
+    Messages the adapter produced (``AIMessage.provider`` equal to its name) are replayed from
+    ``provider_content``, changed only where the provider's API requires it; messages from another
+    provider are rebuilt from the neutral blocks.
+    """
+
+    async def authenticate(self) -> None:
+        """Open the provider client with the configured credentials.
+
+        Implementations also inherit this name from ``IntegrationProvider``; ``aclose`` closes the client.
+        """
+        raise NotImplementedError("Subclasses must implement authenticate method.")
+
+    @property
+    def default_model(self) -> str:
+        """Model used when the conversation does not pick one.
+
+        Must be implemented by subclasses.
+        """
+        raise NotImplementedError("Subclasses must implement default_model.")
+
+    async def list_models(self) -> list[AIModelInfo]:
+        """Models the credentials can use.
+
+        Must be implemented by subclasses.
+        """
+        raise NotImplementedError("Subclasses must implement list_models method.")
+
+    async def stream_turn(self, request: AITurnRequest) -> AsyncIterator[AIStreamEvent]:
+        """Run one model call and stream it, ending with one ``AITurnCompleteEvent``.
+
+        Raises ``AIProviderError`` for provider failures, also when the stream ends before the
+        response finished. Must be implemented by subclasses.
+        """
+        raise NotImplementedError("Subclasses must implement stream_turn method.")
+        yield  # an async generator, like the implementations
+
+    async def aclose(self) -> None:
+        """Close the client ``authenticate`` opened. Safe to call when it was never opened."""
+        return None
+
+
+def ai_provider_names() -> list[str]:
+    """The integration providers AI chat can use: those whose adapter is an ``AIProviderAdapter``."""
+    return [name for name, adapter in IntegrationProvider.adapters.items() if issubclass(adapter, AIProviderAdapter)]
 
 
 WorkerInstancePhase = Literal["pending", "running", "succeeded", "failed", "unknown"]

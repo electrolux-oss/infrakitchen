@@ -43,6 +43,9 @@ export type IntegrationGraphqlRelationField =
 export type IntegrationGraphqlDetailsField =
   (typeof INTEGRATION_GRAPHQL_FIELDS.details)[number];
 
+/** A model an AI integration's credentials can use. */
+export const AI_MODEL_FIELDS = buildSelection(["id", "displayName"]);
+
 export const INTEGRATION_SHORT_FIELDS = `
   ${buildSelection(INTEGRATION_GRAPHQL_FIELDS.short)}
 `;

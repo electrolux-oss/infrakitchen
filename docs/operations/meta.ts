@@ -9,6 +9,7 @@ export default defineMeta({
     "on_demand_workers",
     "activity",
     "mcp",
+    "ai_chat",
     "notifications",
     "feature_flags",
     "iac_tools",

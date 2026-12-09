@@ -205,6 +205,8 @@ Admins switch each tool and each lifecycle action on or off in **Settings → MC
   changes, so agents don't need to reconnect after a change.
 - Switches only narrow what the agent's token allows; they never grant permissions.
 - **Read doc** also controls the `docs://` resources, so turning it off hides the documentation entirely.
+- The same switches apply to [AI Chat](/operations/ai_chat), which uses these tools in the web UI. There they
+  apply whenever AI Chat is on, even with the MCP feature flag off.
 
 :::warning
 With **Destroy** off, an agent can still finish a destroy a person started: **Approve** lets it approve
@@ -244,5 +246,5 @@ storages, integrations, and executors take effect immediately — there is no ap
 | `503 Auth service unavailable` | The server could not validate the token against the auth service. Check the server logs. |
 | `list_docs` returns an empty list | The documentation directory is not bundled in the deployment (for example the container image). The docs tools are available in source/dev deployments. |
 | Repeated GraphQL errors when composing queries | Call `list_schema_types` and `get_schema` first to discover exact field names — field names are `camelCase` and some fields are JSON scalars rather than objects. |
-| `is disabled for MCP by an InfraKitchen administrator` | Enable it in **Settings → MCP**. |
+| `is turned off by an InfraKitchen administrator` | Enable it in **Settings → MCP**. |
 | `patch_action_*` reports no allowed actions | The entity's current state does not permit the action. Query the entity's `*Actions` query to see what is currently allowed. |

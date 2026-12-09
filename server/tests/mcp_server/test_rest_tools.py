@@ -383,6 +383,27 @@ async def test_patch_source_code_version_uses_graphql_mutation():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["deprecated", "DEPRECATED"])
+async def test_patch_source_code_version_sends_lifecycle_state_as_enum_name(value: str):
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={"data": {"updateSourceCodeVersion": {"id": "scv-1", "entityName": "source_code_version"}}},
+        )
+
+    server = _build_server(handler)
+    await server.call_tool(
+        "patch_source_code_version",
+        {"entity_id": "scv-1", "body": {"lifecycle_state": value, "description": "keep case"}},
+    )
+
+    assert captured["body"]["variables"]["input"] == {"lifecycleState": "DEPRECATED", "description": "keep case"}
+
+
+@pytest.mark.asyncio
 async def test_create_storage_uses_graphql_mutation():
     captured: dict[str, Any] = {}
 

@@ -1,0 +1,72 @@
+---
+title: AI Providers
+---
+
+AI integrations connect an AI provider to [AI Chat](/operations/ai_chat). Users chat with an AI
+integration they have **read** access to (grant it from the integration's **Policies** tab), and the AI
+uses InfraKitchen's [MCP tools](/operations/mcp) with that user's permissions. Everyone with access
+shares the integration's key and its cost.
+
+**Test Connection** checks the key (or server) and the model without spending tokens. The **Model**
+field lists the models available once the key or server URL is entered; any model ID can be typed.
+
+Each model call sends the conversation, the results of the AI's tool calls (InfraKitchen data the
+user can read, with secret values masked), the system prompt and the tool list. Check your data
+policies before enabling AI chat.
+
+## Anthropic
+
+Create an API key in the [Claude Console](https://console.anthropic.com/settings/keys), see
+[Anthropic API: getting started](https://platform.claude.com/docs/en/api/overview). A dedicated
+workspace with a spend limit is a good way to cap cost.
+
+| Field | Description | Default |
+| --- | --- | --- |
+| **Anthropic API Key** | Stored encrypted. | |
+| **Model** | See [models](https://platform.claude.com/docs/en/models/overview). | `claude-opus-5-5` |
+| **Effort** | `low` to `max`. Higher is slower and uses more tokens. | `medium` |
+
+## Google Gemini
+
+Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys), see
+[Using Gemini API keys](https://aistudio.google.com/docs/api-key). Billing and quotas are those of
+the key's Google Cloud project.
+
+| Field | Description | Default |
+| --- | --- | --- |
+| **Gemini API Key** | Stored encrypted. | |
+| **Model** | See [models](https://aistudio.google.com/docs/models). | `gemini-4-hydrogen` |
+| **Thinking level** | `minimal` to `xhigh`, or **Model default**. Not every model accepts every level; an unsupported one fails the first message. | Model default |
+
+Some models need billing enabled (see [pricing](https://aistudio.google.com/docs/pricing)). Test
+Connection does not detect this: on a free-tier key the first chat message fails with a quota error.
+
+## llama.cpp
+
+Chat with a model you host on [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server`;
+prompts and tool results stay on your server. See the
+[server docs](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) for options and
+[function calling](https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md) for
+models that call tools well. For example:
+
+```shell
+llama-server -m model.gguf --host 0.0.0.0 --port 8080 -c 32768 --api-key "$LLAMA_API_KEY"
+```
+
+Give it a large context (`-c`): every call carries a long system prompt and the tool list. Don't pass
+`--no-jinja`, tool calling needs it.
+
+| Field | Description | Default |
+| --- | --- | --- |
+| **Server URL** | As InfraKitchen's server reaches it, e.g. `http://llama.internal:8080`. | |
+| **API Key** | The server's `--api-key`, if set. Stored encrypted. | |
+| **Model** | Blank uses the server's model. Required in router mode (no `-m`). | blank |
+| **Reasoning** | **Off**, **Low**, **Medium**, **High** or **Server default**. | Server default |
+| **Max output tokens** | `0` writes until the context is full. | `0` |
+| **Verify the server's TLS certificate** | Turn off only for a self-signed `https` server. | On |
+
+## Adding Providers
+
+Write an adapter that subclasses `AIProviderAdapter` and `IntegrationProvider`
+(`server/src/core/adapters/provider_adapters.py`), add its configuration to the integration schema,
+and add its form to the UI.

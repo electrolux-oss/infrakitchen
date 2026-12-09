@@ -14,6 +14,7 @@ import { useEntityPreview } from "../components/entity_preview/EntityPreviewCont
 import { useLocalStorage } from "../context";
 import { useConfig } from "../context/ConfigContext";
 import { useEntityProvider } from "../context/EntityContext";
+import { useLiveUpdates } from "../hooks/useLiveUpdates";
 import { useLogStreamSubscription } from "../hooks/useLogStreamSubscription";
 import { CODE_FONT_FAMILY } from "../theme";
 
@@ -28,7 +29,8 @@ export const LogLiveTail = () =>
   useEntityPreview() ? null : <LogLiveTailWindow />;
 
 const LogLiveTailWindow = () => {
-  const { ikApi, webSocketEnabled, globalConfig } = useConfig();
+  const { ikApi } = useConfig();
+  const liveUpdates = useLiveUpdates();
   const { entity } = useEntityProvider();
   const { get, setKey } = useLocalStorage<Record<string, unknown>>();
   const isMinimizedSaved = get("log_live_tail_minimized") as
@@ -149,8 +151,6 @@ const LogLiveTailWindow = () => {
   // Expanding ring around the minimized icon while logs are arriving.
   const showActivity = isMinimized && isReceivingLogs;
 
-  const subscriptionEnabled = !!webSocketEnabled && !!globalConfig?.websocket;
-
   const handleLogMessage = useCallback(
     (data: string, level?: string) => {
       const isFooter = level === "footer";
@@ -184,11 +184,11 @@ const LogLiveTailWindow = () => {
     ikApi,
     entityName: entity.entityName,
     entityId: entity.id,
-    enabled: subscriptionEnabled,
+    enabled: liveUpdates,
     onMessage: handleLogMessage,
   });
 
-  if (webSocketEnabled === false || !globalConfig?.websocket) {
+  if (!liveUpdates) {
     return null;
   }
 

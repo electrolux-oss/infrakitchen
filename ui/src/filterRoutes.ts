@@ -431,6 +431,14 @@ const allRoutes: LazyRouteDefinition[] = [
     permissionAction: "read",
   },
 
+  // ── AI chat ───────────────────────────────────────────────────────────────────
+  {
+    path: "/ai-chat/:conversation_id?",
+    Component: lz(() => import("./ai_chat/pages/AiChat"), "AiChatPage"),
+    requiredPermission: "api:ai_chat",
+    permissionAction: "read",
+    featureFlag: "ai_chat",
+  },
   // ── Services ──────────────────────────────────────────────────────────────────
   {
     path: "/services",

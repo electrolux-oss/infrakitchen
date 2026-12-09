@@ -105,7 +105,7 @@ async def test_tool_list_ignores_the_switches(tmp_path):
 async def test_disabled_tool_is_rejected(tmp_path):
     server, requests = _build_server(tmp_path, McpSettingsDTO(enabled={"graphql_query": False}))
 
-    with pytest.raises(Exception, match="disabled for MCP"):
+    with pytest.raises(Exception, match="turned off by an InfraKitchen administrator"):
         await server.call_tool("graphql_query", {"query": "{ ping }"})
     assert requests == []
 
@@ -113,7 +113,7 @@ async def test_disabled_tool_is_rejected(tmp_path):
 async def test_disabled_create_tool_never_reaches_the_api(tmp_path):
     server, requests = _build_server(tmp_path, McpSettingsDTO(enabled={"create_resource": False}))
 
-    with pytest.raises(Exception, match="disabled for MCP"):
+    with pytest.raises(Exception, match="turned off by an InfraKitchen administrator"):
         await server.call_tool("create_resource", {"body": {"name": "x", "template_id": "t"}})
     assert requests == []
 
@@ -121,9 +121,9 @@ async def test_disabled_create_tool_never_reaches_the_api(tmp_path):
 async def test_destroy_is_rejected_by_default_before_any_api_call(tmp_path):
     server, requests = _build_server(tmp_path)
 
-    with pytest.raises(Exception, match="disabled for MCP"):
+    with pytest.raises(Exception, match="turned off by an InfraKitchen administrator"):
         await server.call_tool("patch_action_resource", {"entity_id": "abc", "action": "destroy"})
-    with pytest.raises(Exception, match="disabled for MCP"):
+    with pytest.raises(Exception, match="turned off by an InfraKitchen administrator"):
         await server.call_tool("patch_action_resource", {"entity_id": "abc", "action": " DESTROY "})
     assert requests == []
 
@@ -165,12 +165,12 @@ async def test_a_change_applies_to_the_next_call(tmp_path):
     register_rest_write_tools(server, client)
     arguments = {"entity_id": "abc", "action": "destroy"}
 
-    with pytest.raises(Exception, match="disabled for MCP"):
+    with pytest.raises(Exception, match="turned off by an InfraKitchen administrator"):
         await server.call_tool("patch_action_resource", arguments)
     settings = McpSettingsDTO(enabled={action_key("resource", "destroy"): True})
     _ = await server.call_tool("patch_action_resource", arguments)
     settings = McpSettingsDTO(enabled={action_key("resource", "approve"): False})
-    with pytest.raises(Exception, match="disabled for MCP"):
+    with pytest.raises(Exception, match="turned off by an InfraKitchen administrator"):
         await server.call_tool("patch_action_resource", {"entity_id": "abc", "action": "approve"})
 
     assert len(requests) == 1
@@ -209,7 +209,7 @@ async def test_settings_failure_denies_the_call():
 async def test_delete_and_cascade_destroy_are_rejected_by_default(tmp_path, action):
     server, requests = _build_server(tmp_path)
 
-    with pytest.raises(Exception, match="disabled for MCP"):
+    with pytest.raises(Exception, match="turned off by an InfraKitchen administrator"):
         await server.call_tool("patch_action_resource", {"entity_id": "abc", "action": action})
     assert requests == []
 
@@ -228,7 +228,7 @@ async def test_docs_resources_follow_the_read_doc_switch(tmp_path):
     assert "Intro" in str(await allowed.read_resource("docs://intro.md"))
 
     blocked, _ = _build_server(tmp_path, McpSettingsDTO(enabled={"read_doc": False}))
-    with pytest.raises(Exception, match="disabled for MCP"):
+    with pytest.raises(Exception, match="turned off by an InfraKitchen administrator"):
         await blocked.read_resource("docs://intro.md")
 
 

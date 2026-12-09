@@ -1,3 +1,4 @@
+import { OpenAiChatButton } from "../../ai_chat/components/OpenAiChatButton";
 import { EntityTableColumn } from "../../common/components/entity_table/EntityTable";
 import {
   createActionsColumn,
@@ -14,6 +15,29 @@ import { RenderCellParams } from "../../ui";
 import { integrationTypeOptions, pickableProviders } from "../constants";
 import { integrationCreateOptions } from "../createOptions";
 import { integrationTypeChipColor } from "../types";
+
+/** Create shortcuts, plus "Open chat" for AI integrations. */
+const integrationActionsColumn = (): EntityTableColumn => {
+  const column = createActionsColumn(
+    ["integrationType", "integrationProvider", "status"],
+    integrationCreateOptions,
+  );
+  return {
+    ...column,
+    renderCell: (params: RenderCellParams) => (
+      <div className="flex h-full items-center justify-end gap-2">
+        <OpenAiChatButton integration={params.row} />
+        {column.renderCell?.(params)}
+      </div>
+    ),
+    renderCardCell: (params: RenderCellParams) => (
+      <>
+        <OpenAiChatButton integration={params.row} className="w-full" />
+        {column.renderCardCell?.(params)}
+      </>
+    ),
+  };
+};
 
 const providerOptions = pickableProviders.map((provider) => ({
   label: provider.name,
@@ -63,8 +87,5 @@ export const integrationTableColumns: EntityTableColumn[] = [
   statusColumn(),
   updatedWithCreatorFilterColumn(),
   labelsColumn("integration"),
-  createActionsColumn(
-    ["integrationType", "integrationProvider"],
-    integrationCreateOptions,
-  ),
+  integrationActionsColumn(),
 ];

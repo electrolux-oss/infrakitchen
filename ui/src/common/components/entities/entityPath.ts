@@ -21,3 +21,14 @@ export const entityListPath = (linkPrefix: string, type: string) =>
  */
 export const toEntityType = (entityName: string) =>
   entityName.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);
+
+/**
+ * snake_case entity type of a value that should name one, e.g. an
+ * `entityName` read from API data or written by an AI; null for anything
+ * else.
+ */
+export const entityTypeOf = (name: unknown): string | null => {
+  if (typeof name !== "string") return null;
+  const type = toEntityType(name);
+  return /^[a-z][a-z_]*$/.test(type) ? type : null;
+};

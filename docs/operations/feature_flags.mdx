@@ -32,3 +32,11 @@ The Services catalog can be enabled or disabled using this feature flag.
 The MCP (Model Context Protocol) endpoint can be enabled or disabled using this feature flag.
 When enabled, AI agents can connect to InfraKitchen via MCP. See [MCP Support](/operations/mcp) for details.
 Per-tool limits: see [Restricting what agents can do](/operations/mcp#restricting-what-agents-can-do).
+
+## AI Chat
+
+AI chat in the web UI can be enabled or disabled using this feature flag (off by default, experimental).
+When enabled, users with read access to an [AI integration](/integrations/ai) can chat with it, and the AI
+uses InfraKitchen with their permissions. Responses stream live when the **Websocket** flag is on;
+otherwise the page polls. AI chat does not need the **MCP** flag, but the tool and action switches in
+**Settings → MCP** apply to it. See [AI Chat](/operations/ai_chat) for details.

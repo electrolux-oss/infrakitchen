@@ -6,8 +6,8 @@ from uuid import uuid4
 import pytest
 
 from application.general_settings.crud import GeneralSettingsCRUD
-from application.general_settings.mcp_catalog import MCP_OPTIONS
-from application.general_settings.model import MCP_OPTIONS_SETTING, MCP_SETTINGS_ID, GeneralSettings
+from application.general_settings.mcp_catalog import MCP_ENTITIES, MCP_OPTIONS
+from application.general_settings.model import MCP_OPTIONS_SETTING, MCP_SETTINGS_ID, GeneralSettings, McpSettingsDTO
 from application.general_settings.service import GeneralSettingsService, McpSettingsService
 from core.users.model import UserDTO
 
@@ -94,3 +94,35 @@ async def test_update_rejects_unknown_options():
 
     crud.upsert.assert_not_awaited()
     audit_log.create_log.assert_not_awaited()
+
+
+def test_enabled_actions_lists_the_actions_that_are_on_in_catalog_order():
+    settings = McpSettingsDTO(enabled={"resource:approve": False, "resource:destroy": True})
+
+    actions = settings.enabled_actions("resource")
+
+    assert "approve" not in actions
+    assert "destroy" in actions
+    # delete and cascade destroy stay at their default: off
+    assert "delete" not in actions and "cascade_destroy" not in actions
+    catalog_order = [action.value for action in MCP_ENTITIES["resource"].actions]
+    assert actions == [action for action in catalog_order if action in actions]
+    assert settings.enabled_actions("unknown") == []
+
+
+def test_offers_tool_follows_the_switches():
+    settings = McpSettingsDTO(
+        enabled={
+            "graphql_query": False,
+            "template:disable": False,
+            "template:enable": False,
+        }
+    )
+
+    assert settings.offers_tool("get_schema")
+    assert not settings.offers_tool("graphql_query")
+    # a patch_action tool is offered while one of its actions is on (template delete is off by default)
+    assert settings.offers_tool("patch_action_resource")
+    assert not settings.offers_tool("patch_action_template")
+    # anything outside the catalog never is
+    assert not settings.offers_tool("unknown_tool")

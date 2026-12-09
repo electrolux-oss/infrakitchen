@@ -16,6 +16,7 @@ import {
   useEventProvider,
   usePermissionProvider,
 } from "../../common/context";
+import { useLiveUpdates } from "../../common/hooks/useLiveUpdates";
 import { GqlEntityQueueStatus } from "../../workers/graphql";
 import {
   ACTIVE_TASK_QUEUE_FILTER,
@@ -263,10 +264,10 @@ const TaskQueueContext = createContext<TaskQueueContextType | undefined>(
  * Without websocket events the queue is polled instead.
  */
 export const TaskQueueProvider = ({ children }: { children: ReactNode }) => {
-  const { ikApi, webSocketEnabled, globalConfig } = useConfig();
+  const { ikApi } = useConfig();
   const { permissions } = usePermissionProvider();
   const { event, resyncVersion } = useEventProvider();
-  const liveUpdates = !!webSocketEnabled && !!globalConfig?.websocket;
+  const liveUpdates = useLiveUpdates();
   const canReadTasks =
     permissions["*"] === "admin" || !!permissions["api:task"];
 

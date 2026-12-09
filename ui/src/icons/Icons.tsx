@@ -11,15 +11,21 @@ import deviconPlainGooglecloudData from "@iconify-icons/devicon-plain/googleclou
 import deviconPlainMongodbData from "@iconify-icons/devicon-plain/mongodb";
 import deviconPlainPostgresqlData from "@iconify-icons/devicon-plain/postgresql";
 import deviconPlainSlackData from "@iconify-icons/devicon-plain/slack";
+import simpleIconsAnthropicData from "@iconify-icons/simple-icons/anthropic";
 import simpleIconsBitbucketData from "@iconify-icons/simple-icons/bitbucket";
 import simpleIconsCloudflareData from "@iconify-icons/simple-icons/cloudflare";
 import simpleIconsDatadogData from "@iconify-icons/simple-icons/datadog";
 import simpleIconsGithubData from "@iconify-icons/simple-icons/github";
+import simpleIconsGoogleGeminiData from "@iconify-icons/simple-icons/googlegemini";
 import simpleIconsKubernetesData from "@iconify-icons/simple-icons/kubernetes";
 import simpleIconsMicrosoftData from "@iconify-icons/simple-icons/microsoft";
 import simpleIconsOpentofuData from "@iconify-icons/simple-icons/opentofu";
 
-import { HeroCloudIcon, HeroUserCircleIcon } from "./heroicons";
+import {
+  HeroCloudIcon,
+  HeroCpuChipIcon,
+  HeroUserCircleIcon,
+} from "./heroicons";
 
 // Brand and provider icons take Iconify's props (width/height/color/className/style).
 export type IconProps = Omit<React.ComponentProps<typeof Icon>, "icon">;
@@ -91,6 +97,17 @@ export const CloudflareIcon: React.FC<IconProps> = (props) => (
   <Icon icon={simpleIconsCloudflareData} ssr {...props} />
 );
 
+export const AnthropicIcon: React.FC<IconProps> = (props) => (
+  <Icon icon={simpleIconsAnthropicData} ssr {...props} />
+);
+
+export const GeminiIcon: React.FC<IconProps> = (props) => (
+  <Icon icon={simpleIconsGoogleGeminiData} ssr {...props} />
+);
+
+// llama.cpp has no logo in the icon sets
+export const LlamaCppIcon = HeroCpuChipIcon;
+
 export const OpenTofuIcon: React.FC<IconProps> = (props) => (
   <Icon icon={simpleIconsOpentofuData} ssr {...props} />
 );
@@ -130,6 +147,9 @@ const providerIcons = new Map<string, React.ElementType>([
   ["kubernetes", KubernetesIcon],
   ["slack", SlackIcon],
   ["aws_ecr", AwsIcon],
+  ["anthropic", AnthropicIcon],
+  ["gemini", GeminiIcon],
+  ["llamacpp", LlamaCppIcon],
   ["guest", HeroUserCircleIcon],
 ]);
 
