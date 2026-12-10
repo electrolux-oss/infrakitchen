@@ -4,9 +4,9 @@ title: MCP Support
 
 InfraKitchen supports the [Model Context Protocol](https://modelcontextprotocol.io) (MCP),
 exposing a stateless, streamable HTTP endpoint at `/api/mcp` so AI agents can inspect and manage
-your infrastructure. MCP tools call the REST and GraphQL APIs with the client's own bearer token,
-so an agent can do exactly what its service account is allowed to do — the protocol grants no
-additional privileges.
+your infrastructure. MCP tools call the REST and GraphQL APIs with the client's own credentials
+(an OAuth sign-in or a bearer token), so an agent can do exactly what that identity is allowed to
+do — the protocol grants no additional privileges.
 
 ## Enabling MCP
 
@@ -18,9 +18,69 @@ When the flag is on, the endpoint is served at `/api/mcp`; when it is off, reque
 ## Authentication
 
 The MCP endpoint requires authentication on every request. The data and actions available
-through MCP mirror the permissions of the authenticating identity. Two token types work:
+through MCP mirror the permissions of the authenticating identity. You can sign in with OAuth,
+or send a token yourself:
 
-### Option A: Scoped personal access token
+### Option A: Sign in with OAuth
+
+MCP clients that support OAuth (Claude Code, Cursor, VS Code, OpenCode, and others) can sign
+in through the browser, with no token to copy. Add the server by URL only and the client walks
+you through the login on first connect.
+
+OAuth is available when [`INFRAKITCHEN_URL`](../deployment) is set to the externally visible
+base URL of InfraKitchen (for example `https://infrakitchen.example.com`). Without it the
+endpoint only accepts bearer tokens.
+
+<Steps>
+
+<Step title="Add the server without a token">
+
+```bash
+claude mcp add --transport http infrakitchen https://<your-infrakitchen-host>/api/mcp
+```
+
+</Step>
+
+<Step title="Sign in and choose permissions">
+
+The client opens your browser. Sign in to InfraKitchen as usual, then on the consent page
+pick the permissions the client gets (the same picker as for scoped personal access tokens)
+and click **Allow**. The browser hands control back to the client.
+
+:::warning[Full access]
+The **Full access** switch gives the client everything your account can do, including
+approving, destroying and managing permissions. Leave it off and grant only the scopes
+the agent needs.
+:::
+
+</Step>
+
+</Steps>
+
+How OAuth sign-ins behave:
+
+- The client gets a 1-hour access token and a 30-day refresh token. Refresh tokens can be
+  used only once, and the client gets a new one each time, so it stays signed in for as long
+  as it keeps refreshing at least once every 30 days.
+- The granted scopes are enforced exactly like a scoped personal access token's: the client
+  never exceeds them, even when your account is an admin.
+- A deactivated user can no longer refresh, and any access token stops working right away.
+- Actions are recorded in the [Audit Logs](activity/audit) under your user.
+- Desktop clients that pick a new local port on every login (`http://localhost:<port>/...`)
+  are supported. Redirects must otherwise use `https`, or a custom app scheme such as `cursor://`.
+
+:::note[Revoking a client]
+There is no per-client revoke yet. To cut off a client, remove it from the client's own MCP
+settings; its refresh token expires after 30 days at most. Deactivating the user stops all
+of that user's clients immediately.
+:::
+
+If InfraKitchen runs behind a reverse proxy, it must forward `/.well-known/` to the backend
+as well as `/api/`. MCP clients discover the OAuth endpoints there. The
+[nginx examples](https://github.com/electrolux-oss/infrakitchen/tree/main/docs/examples)
+include this.
+
+### Option B: Scoped personal access token
 
 A user creates a token for the agent from their own account with explicitly granted
 permissions — the agent can never exceed those grants.
@@ -68,13 +128,13 @@ Scoped tokens:
 An unscoped token carries your full permissions.
 :::
 
-### Option B: Service account token
+### Option C: Service account token
 
 For unattended workloads owning their own permissions, create an auth provider of type
 `ik_service_account` with its own user, then mint a 30-day token via the
 `serviceAccountToken` GraphQL mutation. See [Service Account](../integrations/auth#service-account).
 
-Either token is sent the same way:
+Options B and C send the token as a header:
 
 ```text
 Authorization: Bearer <token>
@@ -88,7 +148,9 @@ generate a new token and update your client configuration.
 
 ## Connecting an MCP client
 
-Any MCP client that supports streamable HTTP can connect to the endpoint.
+Any MCP client that supports streamable HTTP can connect to the endpoint. With
+[OAuth](#option-a-sign-in-with-oauth), add the server by URL only and leave out the
+`Authorization` header in the examples below.
 
 ### Claude Code
 
@@ -239,7 +301,7 @@ storages, integrations, and executors take effect immediately — there is no ap
 | Symptom | Cause and fix |
 | ------- | ------------- |
 | `404 Not Found` on `/api/mcp` | A plain 404 can mean the MCP feature flag is off — toggle the [**MCP** feature flag](/operations/feature_flags#mcp) — or that the path is wrong. Note: an unauthenticated request never gets a 401 when the flag is off, so absence of an auth error confirms the flag is on. |
-| `401 Missing Authorization header` | The client is not sending the bearer header. Configure it as shown in [Authentication](#authentication). |
+| `401 Missing Authorization header` | The client is not sending a token. Configure a header as shown in [Authentication](#authentication), or, for OAuth, check that `INFRAKITCHEN_URL` is set so the server advertises its OAuth endpoints. |
 | `401 Invalid or expired token` | The token expired or was revoked. Generate a new one and update the client configuration. |
 | `503 Auth service unavailable` | The server could not validate the token against the auth service. Check the server logs. |
 | `list_docs` returns an empty list | The documentation directory is not bundled in the deployment (for example the container image). The docs tools are available in source/dev deployments. |
