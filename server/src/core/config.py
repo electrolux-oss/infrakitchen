@@ -97,6 +97,19 @@ class Settings(BaseSettings):
     IMAGE_BUILD_START_TIMEOUT_SECONDS: int = 600
     IMAGE_BUILD_FAILED_RETENTION_SECONDS: int = 3600
     IMAGE_BUILD_STORAGE_LIMIT: str = "20Gi"
+    # AI chat
+    AI_CHAT_MAX_TOOL_ITERATIONS: int = 25  # model calls per user prompt
+    AI_CHAT_TURN_TIMEOUT_SECONDS: int = 900  # a response running longer than this is stopped
+    AI_CHAT_TOOL_TIMEOUT_SECONDS: int = 120  # one tool call
+    AI_CHAT_MAX_TOOL_RESULT_CHARS: int = 40000  # longer tool results are truncated with a note to the model
+    AI_CHAT_MAX_TOKENS: int = 64000  # output tokens per model call
+    AI_CHAT_MAX_PARALLEL_TOOL_CALLS: int = 4
+    AI_CHAT_MAX_ACTIVE_TURNS_PER_USER: int = 2
+    AI_CHAT_MAX_INPUT_CHARS: int = 100000
+    AI_CHAT_TURN_LEASE_SECONDS: int = 90  # a running response without a heartbeat for this long is marked interrupted
+    AI_CHAT_HEARTBEAT_SECONDS: int = 20
+    AI_CHAT_STREAM_FLUSH_MS: int = 100  # streamed text is sent to the browser in batches this often
+    AI_CHAT_MAX_JSON_RETRIES: int = 2
 
     class ConfigDict:
         env_file = ".env"
@@ -117,6 +130,7 @@ class InfrakitchenConfig(metaclass=SingletonMeta):
     websocket: bool = True
     services: bool = False
     mcp: bool = False
+    ai_chat: bool = False
     server_version: str = BUILD_INFO["version"]
     git_commit: str = BUILD_INFO["git_commit"]
     git_commit_short: str = BUILD_INFO["git_commit_short"]

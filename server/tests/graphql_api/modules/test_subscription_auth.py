@@ -6,12 +6,12 @@ from unittest.mock import AsyncMock
 import pytest
 from core.errors import AccessDenied, AccessUnauthorized
 
-from graphql_api.modules.log.subscriptions import _authenticate_subscription
+from graphql_api.helpers import authenticate_subscription
 from graphql_api.schema import schema
 
 
 @pytest.mark.asyncio
-async def test_authenticate_subscription_uses_shared_token_resolution(mock_user_dto):
+async def test_authenticate_subscription_uses_shared_token_resolution(mock_user_dto, monkeypatch):
     service = SimpleNamespace()
     request = SimpleNamespace(state=SimpleNamespace())
     info: Any = SimpleNamespace(
@@ -23,11 +23,9 @@ async def test_authenticate_subscription_uses_shared_token_resolution(mock_user_
     )
 
     get_user_from_token = AsyncMock(return_value=mock_user_dto)
-    from graphql_api.modules.log import subscriptions as subscriptions_module
+    monkeypatch.setattr("graphql_api.helpers.get_user_from_token", get_user_from_token)
 
-    subscriptions_module.get_user_from_token = get_user_from_token
-
-    user = await _authenticate_subscription(info)
+    user = await authenticate_subscription(info)
 
     assert user == mock_user_dto
     assert info.context["user"] == mock_user_dto
@@ -46,12 +44,12 @@ async def test_authenticate_subscription_rejects_invalid_shared_token(monkeypatc
     )
 
     monkeypatch.setattr(
-        "graphql_api.modules.log.subscriptions.get_user_from_token",
+        "graphql_api.helpers.get_user_from_token",
         AsyncMock(side_effect=AccessUnauthorized("Invalid authentication credentials")),
     )
 
     with pytest.raises(PermissionError, match="Invalid authentication token"):
-        await _authenticate_subscription(info)
+        await authenticate_subscription(info)
 
 
 class _FakeHub:
@@ -86,7 +84,7 @@ async def test_event_stream_forwards_only_readable_entities_and_masks_secrets(mo
         ]
     )
     monkeypatch.setattr(event_module.pubsub, "hub", hub)
-    monkeypatch.setattr(event_module, "_authenticate_subscription", AsyncMock(return_value=mock_user_dto))
+    monkeypatch.setattr(event_module, "authenticate_subscription", AsyncMock(return_value=mock_user_dto))
 
     async def _has_access(user, api, action):
         return api == "resource"
@@ -142,7 +140,7 @@ async def test_event_stream_sends_queue_items_to_readers_of_their_entity(monkeyp
 
     hub = _FakeHub([_item("t1", "resource"), _item("t2", "workspace"), _item("t3", "storage")])
     monkeypatch.setattr(event_module.pubsub, "hub", hub)
-    monkeypatch.setattr(event_module, "_authenticate_subscription", AsyncMock(return_value=mock_user_dto))
+    monkeypatch.setattr(event_module, "authenticate_subscription", AsyncMock(return_value=mock_user_dto))
 
     async def _has_access(user, api, action):
         return api == "resource"
@@ -169,7 +167,7 @@ async def test_event_stream_forwards_resync_to_everyone(monkeypatch, mock_user_d
 
     hub = _FakeHub([{"_metadata": {"event": pubsub.EVENTS_RESYNC}}])
     monkeypatch.setattr(event_module.pubsub, "hub", hub)
-    monkeypatch.setattr(event_module, "_authenticate_subscription", AsyncMock(return_value=mock_user_dto))
+    monkeypatch.setattr(event_module, "authenticate_subscription", AsyncMock(return_value=mock_user_dto))
     monkeypatch.setattr(event_module, "user_has_access_to_api", AsyncMock(return_value=False))
 
     result = await schema.subscribe(
@@ -189,7 +187,7 @@ async def test_log_stream_requires_log_read_permission(monkeypatch, mock_user_dt
 
     hub = _FakeHub([{"lines": [{"data": "secret output"}]}])
     monkeypatch.setattr(log_module.pubsub, "hub", hub)
-    monkeypatch.setattr(log_module, "_authenticate_subscription", AsyncMock(return_value=mock_user_dto))
+    monkeypatch.setattr(log_module, "authenticate_subscription", AsyncMock(return_value=mock_user_dto))
     monkeypatch.setattr(log_module, "check_log_entity_access", AsyncMock(side_effect=AccessDenied("Access denied")))
 
     result = await schema.subscribe(

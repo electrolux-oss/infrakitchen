@@ -1,7 +1,13 @@
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
-from core.adapters.provider_adapters import IntegrationProvider, SecretProviderAdapter
-from core.errors import CannotProceed
+from core.adapters.ai_types import AIModelInfo, AIProviderError
+from core.adapters.provider_adapters import AIProviderAdapter, IntegrationProvider, SecretProviderAdapter
+from core.errors import BusinessLogicError, CannotProceed
+
+logger = logging.getLogger(__name__)
 
 
 async def get_integration_adapter(
@@ -13,6 +19,39 @@ async def get_integration_adapter(
         return provider_adapter_cls(configuration=config, integration_id=integration_id, **kwargs)
 
     raise CannotProceed(f"Provider {provider} is not supported")
+
+
+async def get_ai_adapter(provider: str, config: Any, integration_id: Any = None) -> AIProviderAdapter:
+    """The AI chat adapter of an integration, not connected yet (``authenticate`` opens its client)."""
+    adapter = await get_integration_adapter(provider, config, integration_id=integration_id)
+    if not isinstance(adapter, AIProviderAdapter):
+        raise BusinessLogicError(f"{provider} is not an AI provider.", error_code="AI_PROVIDER_UNSUPPORTED")
+    return adapter
+
+
+@asynccontextmanager
+async def connected_ai_adapter(
+    provider: str, config: Any, integration_id: Any = None
+) -> AsyncIterator[AIProviderAdapter]:
+    """The AI chat adapter of an integration, authenticated. Its client is closed on exit."""
+    adapter = await get_ai_adapter(provider, config, integration_id=integration_id)
+    try:
+        await adapter.authenticate()
+        yield adapter
+    finally:
+        try:
+            await adapter.aclose()
+        except Exception as e:
+            logger.warning("Could not close the %s client: %s", provider, e)
+
+
+async def list_ai_models(provider: str, config: Any, integration_id: Any = None) -> list[AIModelInfo]:
+    """Models an AI integration's credentials can use."""
+    async with connected_ai_adapter(provider, config, integration_id=integration_id) as adapter:
+        try:
+            return await adapter.list_models()
+        except AIProviderError as e:
+            raise CannotProceed(f"Could not list models: {e}") from e
 
 
 async def get_secret_adapter(

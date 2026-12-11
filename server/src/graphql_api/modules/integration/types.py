@@ -49,6 +49,14 @@ class IntegrationValidationType:
 
 
 @strawberry.type
+class AiModelType:
+    """A model an AI integration's credentials can use."""
+
+    id: str
+    display_name: str | None
+
+
+@strawberry.type
 class IntegrationOidcType:
     issuer_url: str
     jwks_url: str

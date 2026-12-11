@@ -2,7 +2,7 @@
 title: Overview
 ---
 
-Integrations are the foundation of InfraKitchen's connectivity to external systems. They securely store credentials and configuration needed to interact with cloud providers, Git repositories, container registries, notification channels, and authentication systems.
+Integrations are the foundation of InfraKitchen's connectivity to external systems. They securely store credentials and configuration needed to interact with cloud providers, Git repositories, container registries, notification channels, AI providers, and authentication systems.
 
 ## What are Integrations?
 
@@ -21,7 +21,7 @@ All integrations share common properties:
 | Property          | Description                           | Required |
 | ----------------- | ------------------------------------- | -------- |
 | **Name**          | Human-readable identifier             | ✅       |
-| **Type**          | Cloud, Git, Notification, or Container Registry | ✅       |
+| **Type**          | Cloud, Git, Notification, Container Registry, or AI | ✅       |
 | **Provider**      | Specific provider (AWS, GitHub, etc.) | ✅       |
 | **Configuration** | Provider-specific settings            | ✅       |
 | **Description**   | Purpose and usage notes               | ❌       |
@@ -116,3 +116,9 @@ Before deletion:
 ### Notification Providers
 
 - [Slack Setup Guide](./notification#slack) - Bot token, scopes, and channel setup
+
+### AI Providers
+
+- [Anthropic Setup Guide](./ai#anthropic) - API key, model, effort, and sharing for AI chat
+- [Google Gemini Setup Guide](./ai#google-gemini) - AI Studio API key, model, and thinking level for AI chat
+- [llama.cpp Setup Guide](./ai#llamacpp) - self-hosted llama-server for AI chat

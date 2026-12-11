@@ -17,6 +17,7 @@ from core.config import Settings
 from core.dependencies import get_async_session
 from core.errors import AccessUnauthorized, EntityExistsError
 from core.audit_logs.functions import audit_permission_denial
+from core.personal_access_tokens.model import PAT_PREFIX
 from core.personal_access_tokens.scopes import (
     get_current_token_scopes,
     set_current_token_identity,
@@ -256,7 +257,7 @@ async def get_user_from_token(service: SSOService, token: str | None = Security(
     if token is None:
         raise AccessUnauthorized("Invalid authentication credentials")
 
-    if token.startswith("ik_"):
+    if token.startswith(PAT_PREFIX):
         personal_token = await service.personal_access_token_service.get_valid_token(token)
         if personal_token is None:
             raise AccessUnauthorized("Invalid authentication credentials")

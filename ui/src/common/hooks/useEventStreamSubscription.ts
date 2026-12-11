@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useRef } from "react";
-
-import { createClient, Client } from "graphql-ws";
-
 import { InfraKitchenApi } from "../../api/InfraKitchenApi";
+
+import { useGraphqlSubscription } from "./useGraphqlSubscription";
 
 const EVENT_STREAM_SUBSCRIPTION = `
   subscription EventStream {
@@ -42,75 +40,13 @@ export function useEventStreamSubscription({
   onError,
   onConnected,
 }: UseEventStreamSubscriptionOptions): void {
-  const clientRef = useRef<Client | null>(null);
-  const unsubscribeRef = useRef<(() => void) | null>(null);
-
-  const onMessageRef = useRef(onMessage);
-  onMessageRef.current = onMessage;
-  const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
-  const onConnectedRef = useRef(onConnected);
-  onConnectedRef.current = onConnected;
-
-  const cleanup = useCallback(() => {
-    unsubscribeRef.current?.();
-    unsubscribeRef.current = null;
-    clientRef.current?.dispose();
-    clientRef.current = null;
-  }, []);
-
-  useEffect(() => {
-    if (!enabled) {
-      return;
-    }
-
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const url = `${protocol}//${window.location.host}/api/graphql`;
-
-    const client = createClient({
-      url,
-      connectionParams: async () => {
-        const token = await ikApi.getToken();
-        return { token };
-      },
-      shouldRetry: () => true,
-      retryAttempts: Infinity,
-      retryWait: async (retries) => {
-        const delay = Math.min(1000 * 2 ** retries, 30_000);
-        await new Promise((resolve) => setTimeout(resolve, delay));
-      },
-      lazy: false,
-      on: {
-        connected: () => {
-          onConnectedRef.current?.();
-        },
-      },
-    });
-
-    clientRef.current = client;
-
-    const unsubscribe = client.subscribe(
-      {
-        query: EVENT_STREAM_SUBSCRIPTION,
-      },
-      {
-        next: ({ data }) => {
-          const eventStream = (data as { eventStream?: EventStreamMessage })
-            ?.eventStream;
-          if (eventStream) {
-            onMessageRef.current(eventStream);
-          }
-        },
-        error: (err) => {
-          onErrorRef.current?.(err);
-        },
-        complete: () => {
-          // Subscription ended normally.
-        },
-      },
-    );
-    unsubscribeRef.current = unsubscribe;
-
-    return cleanup;
-  }, [ikApi, enabled, cleanup]);
+  useGraphqlSubscription<EventStreamMessage>({
+    ikApi,
+    enabled,
+    query: EVENT_STREAM_SUBSCRIPTION,
+    field: "eventStream",
+    onData: onMessage,
+    onError,
+    onConnected,
+  });
 }

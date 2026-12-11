@@ -11,7 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from core.base_models import BaseWithoutId
 
-from .mcp_catalog import MCP_OPTIONS, MCP_OPTIONS_BY_KEY
+from .mcp_catalog import MCP_ENTITIES, MCP_OPTIONS, MCP_OPTIONS_BY_KEY, action_key, patch_action_entity
 
 # entity id used for audit logs of the general settings
 GENERAL_SETTINGS_ID = uuid.UUID(int=2)
@@ -78,6 +78,23 @@ class McpSettingsDTO(BaseModel):
 
     def disabled_keys(self) -> set[str]:
         return {option.key for option in MCP_OPTIONS if not self.is_enabled(option.key)}
+
+    def enabled_actions(self, entity: str) -> list[str]:
+        """The lifecycle actions of an entity's `patch_action_<entity>` tool that are on, in catalog order."""
+        mcp_entity = MCP_ENTITIES.get(entity)
+        if mcp_entity is None:
+            return []
+        return [action.value for action in mcp_entity.actions if self.is_enabled(action_key(entity, action.value))]
+
+    def offers_tool(self, name: str) -> bool:
+        """Whether a tool can do anything: it is on, or it is a `patch_action_<entity>` with an action on.
+
+        Callers that build the tool list on every request (AI chat) leave the others out.
+        """
+        entity = patch_action_entity(name)
+        if entity is not None:
+            return bool(self.enabled_actions(entity))
+        return self.is_enabled(name)
 
 
 PlatformNameSuffix = Annotated[

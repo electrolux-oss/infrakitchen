@@ -8,6 +8,7 @@ import {
   EntityFetchTableRef,
 } from "../../common/components/entity_table/EntityFetchTable";
 import { useEventProvider, usePermissionProvider } from "../../common/context";
+import { useLiveUpdates } from "../../common/hooks/useLiveUpdates";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import PageContainer from "../../common/PageContainer";
 import { HeroPlusCircleIcon } from "../../icons";
@@ -39,12 +40,12 @@ import {
 const POLL_INTERVAL_MS = 3000;
 
 export const ToolsPage = () => {
-  const { ikApi, webSocketEnabled, globalConfig } = useConfig();
+  const { ikApi } = useConfig();
   const { event } = useEventProvider();
   const { permissions } = usePermissionProvider();
   // tools are visible to everyone, only super admins can manage them
   const canManage = permissions["*"] === "admin";
-  const liveUpdates = !!webSocketEnabled && !!globalConfig?.websocket;
+  const liveUpdates = useLiveUpdates();
 
   const tableRef = useRef<EntityFetchTableRef>(null);
 

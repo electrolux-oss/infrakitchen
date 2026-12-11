@@ -3,14 +3,19 @@ import logging
 from typing import Any
 from uuid import UUID
 
+from pydantic import TypeAdapter
 
 from core.models.encrypted_secret import EncryptedSecretStr
-from core.adapters.functions import get_integration_adapter
+from core.adapters.ai_types import AIModelInfo
+from core.adapters.functions import get_integration_adapter, list_ai_models
+from core.adapters.provider_adapters import ai_provider_names
 from application.providers.gcp import gcp_oidc
 from application.integrations.schema import (
     AWSECRIntegrationConfig,
     AWSIntegrationConfig,
     GCPIntegrationConfig,
+    IntegrationConfigType,
+    LlamaCppIntegrationConfig,
     PostgreSQLIntegrationConfig,
 )
 from application.providers.postgresql import PostgresqlProvider
@@ -40,6 +45,11 @@ from .schema import (
 from ..utils.constants import MASKED_VALUE
 
 logger = logging.getLogger(__name__)
+
+
+def _secret_destination(config: Any) -> str | None:
+    """Where an AI integration sends its key: the llama.cpp server URL. The other providers have fixed URLs."""
+    return config.llamacpp_base_url if isinstance(config, LlamaCppIntegrationConfig) else None
 
 
 class IntegrationService:
@@ -120,6 +130,8 @@ class IntegrationService:
         ]
         notification_providers = ["slack"]
         container_registry_providers = ["aws_ecr"]
+        # the registered AIProviderAdapters, as AI chat and the model list use them
+        ai_providers = ai_provider_names()
         if integration.integration_type == "cloud":
             if integration.integration_provider not in cloud_providers:
                 raise ValueError(f"Invalid integration provider, must be one of {', '.join(cloud_providers)}")
@@ -134,6 +146,9 @@ class IntegrationService:
                 raise ValueError(
                     f"Invalid integration provider, must be one of {', '.join(container_registry_providers)}"
                 )
+        elif integration.integration_type == "ai":
+            if integration.integration_provider not in ai_providers:
+                raise ValueError(f"Invalid integration provider, must be one of {', '.join(ai_providers)}")
 
         _ = await self.resolve_linked_aws_configuration(getattr(integration, "configuration", None), requester)
         self._ensure_gcp_oidc_signing_material(getattr(integration, "configuration", None))
@@ -290,28 +305,24 @@ class IntegrationService:
     def validate_configuration(self, integration_update: IntegrationUpdate, existing_integration: Integration) -> None:
         if not integration_update.configuration:
             return
+        self._restore_masked_secrets(integration_update.configuration, existing_integration, integration_update.name)
 
-        existing_integration_config = IntegrationDTO.model_validate(existing_integration)
-        existing_secrets = existing_integration_config.configuration.get_secrets()
-        new_secret_names = {secret_name for secret_name, _ in integration_update.configuration.get_secrets()}
+    @staticmethod
+    def _restore_masked_secrets(config: Any, existing_integration: Integration, name: str | None) -> None:
+        """Secrets the form sends back masked (how it shows saved ones) keep their saved value."""
+        existing_secrets = IntegrationDTO.model_validate(existing_integration).configuration.get_secrets()
+        new_secret_names = {secret_name for secret_name, _ in config.get_secrets()}
 
-        for secret in existing_secrets:
-            secret_name = secret[0]
-            existing_secret_value = secret[1]
-
+        for secret_name, existing_secret_value in existing_secrets:
             if secret_name not in new_secret_names:
                 continue
 
-            new_secret_value: EncryptedSecretStr | None = getattr(integration_update.configuration, secret_name, None)
+            new_secret_value: EncryptedSecretStr | None = getattr(config, secret_name, None)
             if new_secret_value is None:
-                raise ValueError(
-                    f"Secret field '{secret_name}' is required for integration '{integration_update.name}'"
-                )
+                raise ValueError(f"Secret field '{secret_name}' is required for integration '{name}'")
 
             if MASKED_VALUE in new_secret_value.get_decrypted_value():
-                # If masked value is provided (displayed FE form value) in the update request,
-                # the existing secret shouldn't be updated
-                setattr(integration_update.configuration, secret_name, existing_secret_value)
+                setattr(config, secret_name, existing_secret_value)
 
     async def resolve_linked_aws_configuration(
         self, config: Any, requester: UserDTO | None = None
@@ -347,6 +358,7 @@ class IntegrationService:
         integration_id: str | UUID | None = None,
         requester: UserDTO | None = None,
     ) -> IntegrationValidationResponse:
+        provider_adapter_instance = None
         try:
             adapter_kwargs: dict[str, Any] = {}
             aws_configuration = await self.resolve_linked_aws_configuration(integration_config, requester)
@@ -364,7 +376,44 @@ class IntegrationService:
             logger.error(f"Unexpected error during connection validation: {e}", exc_info=True)
             integration_is_valid = False
             message = f"Unexpected error: {str(e)}"
+        finally:
+            if provider_adapter_instance is not None:
+                try:
+                    await provider_adapter_instance.aclose()
+                except Exception as e:
+                    logger.warning(f"Could not close the {integration_provider} client: {e}")
         return IntegrationValidationResponse(is_valid=integration_is_valid, message=message)
+
+    async def list_ai_models(
+        self,
+        integration_provider: str,
+        configuration: dict[str, Any],
+        existing_integration_id: str | UUID | None = None,
+    ) -> list[AIModelInfo]:
+        """Models an AI integration's credentials can use, for picking one in the form.
+
+        The configuration may be unsaved. With an existing integration, a secret the form shows
+        masked is taken from the saved configuration.
+        """
+        if integration_provider not in ai_provider_names():
+            raise ValueError(f"{integration_provider} is not an AI provider")
+        config = TypeAdapter(IntegrationConfigType).validate_python(
+            {**configuration, "integration_provider": integration_provider}
+        )
+        if existing_integration_id is not None:
+            existing = await self.crud.get_by_id(existing_integration_id)
+            if existing is None:
+                raise EntityNotFound("Integration not found")
+            if existing.integration_provider != integration_provider:
+                raise ValueError("The integration provider cannot change")
+            masked = any(MASKED_VALUE in value.get_decrypted_value() for _, value in config.get_secrets())
+            saved_config = IntegrationDTO.model_validate(existing).configuration
+            if masked and _secret_destination(config) != _secret_destination(saved_config):
+                # the saved key is only sent where the saved integration sends it
+                raise ValueError("The server URL changed: enter the API key again to list its models")
+            self._restore_masked_secrets(config, existing, existing.name)
+
+        return await list_ai_models(integration_provider, config)
 
     # PostgreSQL: one integration owns one database, created on integration creation
     @staticmethod

@@ -8,6 +8,7 @@ from fastmcp import FastMCP
 from application.general_settings.mcp_catalog import MCP_ENTITIES, normalize_action
 from core.constants.model import ModelActions
 
+from .annotations import DESTRUCTIVE, WRITE
 from .context import request_auth_token
 
 GRAPHQL_PATH = "/api/graphql"
@@ -24,6 +25,9 @@ class EntityWrites:
     create_graphql_input_type: str | None = None
     patch_graphql_mutation: str | None = None
     patch_graphql_input_type: str | None = None
+    # Top-level patch body keys whose values are GraphQL enums; the values are uppercased
+    # to enum member names so callers can send either `deprecated` or `DEPRECATED`.
+    patch_graphql_enum_fields: frozenset[str] = frozenset()
     graphql_selection: str = "id entityName"
     create_hint: str = ""
     patch_hint: str = ""
@@ -145,6 +149,7 @@ ENTITIES: list[EntityWrites] = [
         create_graphql_input_type="SourceCodeVersionCreateInput!",
         patch_graphql_mutation="updateSourceCodeVersion",
         patch_graphql_input_type="SourceCodeVersionUpdateInput!",
+        patch_graphql_enum_fields=frozenset({"lifecycle_state"}),
         graphql_selection="id sourceCodeFolder sourceCodeVersion sourceCodeBranch entityName",
         create_hint=(
             "Pins a specific version (branch/tag, folder) of a `source_code` and is what a "
@@ -158,7 +163,10 @@ ENTITIES: list[EntityWrites] = [
         ),
         patch_hint=(
             "Source code version writes use GraphQL mutations. Prefer snake_case keys in the MCP "
-            "body; they are translated to GraphQL camelCase automatically where needed."
+            "body; they are translated to GraphQL camelCase automatically where needed. "
+            "Set the version lifecycle with `lifecycle_state`: one of `preview`, `active`, "
+            "`deprecated`, `archived`, `unknown`. The `disable` action also archives the version, "
+            "and `enable` resets its lifecycle to `unknown`."
         ),
     ),
     EntityWrites(
@@ -262,7 +270,7 @@ def _register_create(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrit
             return await _graphql_create(client, entity, body)
         return await _post(client, entity.path, body)
 
-    mcp.tool(name=f"create_{entity.name}", description=description)(create)
+    mcp.tool(name=f"create_{entity.name}", description=description, annotations=WRITE)(create)
 
 
 def _register_patch(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrites) -> None:
@@ -278,7 +286,7 @@ def _register_patch(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrite
             return await _graphql_patch(client, entity, entity_id, body)
         return await _patch(client, f"{entity.path}/{entity_id}", body)
 
-    mcp.tool(name=f"patch_{entity.name}", description=description)(patch)
+    mcp.tool(name=f"patch_{entity.name}", description=description, annotations=WRITE)(patch)
 
 
 def _register_action(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrites) -> None:
@@ -311,7 +319,7 @@ def _register_action(mcp: FastMCP, client: httpx.AsyncClient, entity: EntityWrit
             return await _graphql_cascade_destroy(client, entity, entity_id)
         return await _graphql_action(client, entity, entity_id, requested)
 
-    mcp.tool(name=f"patch_action_{entity.name}", description=description)(patch_action)
+    mcp.tool(name=f"patch_action_{entity.name}", description=description, annotations=DESTRUCTIVE)(patch_action)
 
 
 async def _post(client: httpx.AsyncClient, path: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -356,6 +364,10 @@ async def _graphql_patch(
     assert mutation_name is not None
     assert input_type is not None
 
+    body = {
+        key: value.upper() if key in entity.patch_graphql_enum_fields and isinstance(value, str) else value
+        for key, value in body.items()
+    }
     query = f"""
     mutation Update{_pascal_case(entity.name)}($id: UUID!, $input: {input_type}) {{
       {mutation_name}(id: $id, input: $input) {{

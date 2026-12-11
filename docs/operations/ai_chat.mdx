@@ -1,0 +1,72 @@
+---
+title: AI Chat
+---
+
+AI Chat lets users ask about their infrastructure and have an AI make changes from the web UI. It uses
+the same tools as the [MCP endpoint](/operations/mcp).
+
+## Enabling AI Chat
+
+1. Turn on the [**AI Chat** feature flag](/operations/feature_flags#ai-chat).
+2. Create an [AI integration](/integrations/ai) (Anthropic, Google Gemini or llama.cpp).
+3. Give users **read** access to the integration.
+
+Users open **AI Chat** from the header icon, or with **Open chat** on an AI integration. Each chat uses the
+model set on its integration.
+
+## Permissions
+
+- Using AI chat needs the `ai_chat` permission (in the default role); scoped tokens need `read:ai_chat`.
+- Users can only chat with enabled AI integrations they can read.
+- Every tool call runs as the user who sent the message, with their permissions and token scopes.
+- The switches in **Settings → MCP** ([Restricting what agents can do](/operations/mcp#restricting-what-agents-can-do))
+  also apply, even with the MCP flag off. They only narrow access. **Destroy**, **cascade destroy** and
+  **delete** are off by default.
+- Conversations are private to their owner.
+
+## Changes Made by the AI
+
+The AI can change InfraKitchen without asking, within those limits:
+
+- Resources still go through the [approval flow](/operations/feature_flags#approval-flow) when it is on;
+  other entities change immediately.
+- The audit log records each change under the user, with user agent `infrakitchen-ai-chat/<conversation id>`.
+- Tool calls are shown in the chat; changing ones are marked **Write**. Users can stop a response at any time.
+
+:::warning
+The AI reads text others wrote (names, descriptions, logs, docs), which can contain instructions meant to
+steer it. Limit the damage with least-privilege roles, read-only token scopes, and by turning off tools and
+actions in **Settings → MCP** (also **Approve** and **Execute** if AI must never help finish a destroy).
+Images in answers are shown as links and never loaded.
+:::
+
+## How Responses Run
+
+A response runs in the background on the API server, so it continues if the user leaves the page. It
+streams live with the **Websocket** flag on; otherwise the page polls. If the server stops, the response
+is marked **interrupted**; send the message again.
+
+## Settings
+
+Environment variables of the API server:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AI_CHAT_MAX_TOOL_ITERATIONS` | `25` | Model calls per response. |
+| `AI_CHAT_TURN_TIMEOUT_SECONDS` | `900` | Longest a response may run. |
+| `AI_CHAT_TOOL_TIMEOUT_SECONDS` | `120` | Time limit of one tool call. |
+| `AI_CHAT_MAX_TOOL_RESULT_CHARS` | `40000` | Longer tool results are cut. |
+| `AI_CHAT_MAX_TOKENS` | `64000` | Output tokens per model call. |
+| `AI_CHAT_MAX_PARALLEL_TOOL_CALLS` | `4` | Tool calls run at the same time. |
+| `AI_CHAT_MAX_ACTIVE_TURNS_PER_USER` | `2` | Responses one user can run at once. |
+| `AI_CHAT_MAX_INPUT_CHARS` | `100000` | Longest user message. |
+| `AI_CHAT_TURN_LEASE_SECONDS` | `90` | Silence after which a response is marked interrupted. |
+| `AI_CHAT_HEARTBEAT_SECONDS` | `20` | How often a running response reports. |
+| `AI_CHAT_STREAM_FLUSH_MS` | `100` | Batching interval of streamed text. |
+| `AI_CHAT_MAX_JSON_RETRIES` | `2` | Retries when the model writes an unreadable tool call. |
+
+## Cost
+
+Every model call is billed to the integration's key, and the whole conversation is sent each time.
+Lower **Effort**, **Thinking level** or **Reasoning** for everyday questions, and start a new chat for a
+new topic. Token usage is shown under each response.

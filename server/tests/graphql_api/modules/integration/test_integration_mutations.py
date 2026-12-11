@@ -714,3 +714,72 @@ class TestIntegrationValidationMutations:
         assert result.errors is not None
         assert any("Access denied" in error.message for error in result.errors)
         mock_integration_service.validate.assert_not_awaited()
+
+
+INTEGRATION_AI_MODELS_MUTATION = """
+    mutation IntegrationAiModels($input: IntegrationAiModelsInput!) {
+        integrationAiModels(input: $input) {
+            id
+            displayName
+        }
+    }
+"""
+
+
+class TestIntegrationAiModels:
+    @pytest.mark.asyncio
+    @patch("graphql_api.modules.integration.mutations.user_has_access_to_api", new_callable=AsyncMock)
+    @patch("graphql_api.modules.integration.mutations.get_integration_service")
+    async def test_new_configuration_needs_integration_write_access(
+        self, mock_get_service, mock_has_access, mock_integration_service, mocked_user
+    ):
+        from core.adapters.ai_types import AIModelInfo
+
+        mock_has_access.return_value = True
+        mock_integration_service.list_ai_models = AsyncMock(
+            return_value=[AIModelInfo(id="gemini-4-hydrogen", display_name="Gemini 4 Hydrogen")]
+        )
+        mock_get_service.return_value = mock_integration_service
+
+        result = await schema.execute(
+            INTEGRATION_AI_MODELS_MUTATION,
+            variable_values={"input": {"integrationProvider": "gemini", "configuration": {"gemini_api_key": "k"}}},
+            context_value=make_context(mocked_user),
+        )
+
+        assert result.errors is None
+        assert result.data == {"integrationAiModels": [{"id": "gemini-4-hydrogen", "displayName": "Gemini 4 Hydrogen"}]}
+        mock_has_access.assert_awaited_once_with(mocked_user, "integration", action="write")
+        mock_integration_service.list_ai_models.assert_awaited_once_with(
+            integration_provider="gemini", configuration={"gemini_api_key": "k"}, existing_integration_id=None
+        )
+
+    @pytest.mark.asyncio
+    @patch("graphql_api.modules.integration.mutations.user_has_access_to_entity", new_callable=AsyncMock)
+    @patch("graphql_api.modules.integration.mutations.get_integration_service")
+    async def test_saved_integration_needs_write_access_to_it(
+        self, mock_get_service, mock_has_access, mock_integration_service, mocked_user
+    ):
+        integration_id = uuid4()
+        mock_has_access.return_value = False
+        mock_integration_service.list_ai_models = AsyncMock()
+        mock_get_service.return_value = mock_integration_service
+
+        result = await schema.execute(
+            INTEGRATION_AI_MODELS_MUTATION,
+            variable_values={
+                "input": {
+                    "integrationProvider": "gemini",
+                    "configuration": {"gemini_api_key": "**********"},
+                    "integrationId": str(integration_id),
+                }
+            },
+            context_value=make_context(mocked_user),
+        )
+
+        assert result.errors is not None
+        assert any("Access denied" in error.message for error in result.errors)
+        mock_has_access.assert_awaited_once_with(
+            mocked_user, str(integration_id), action="write", entity_name="integration"
+        )
+        mock_integration_service.list_ai_models.assert_not_awaited()

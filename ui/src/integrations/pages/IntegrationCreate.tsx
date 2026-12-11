@@ -264,7 +264,9 @@ const IntegrationCreatePage = () => {
           subheader={
             providerObject.type === IntegrationType.CONTAINER_REGISTRY
               ? `Provide your integration name and ${providerObject.name} registry details`
-              : `Provide your integration name and ${providerObject.name} ${connectionType === ConnectionType.SSH ? "SSH key" : "token"}`
+              : providerObject.type === IntegrationType.AI
+                ? `Provide your integration name and ${providerObject.name} ${providerObject.slug === "llamacpp" ? "server details" : "API key"}`
+                : `Provide your integration name and ${providerObject.name} ${connectionType === ConnectionType.SSH ? "SSH key" : "token"}`
           }
         />
 

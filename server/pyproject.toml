@@ -118,6 +118,8 @@ dependencies = [
   "strawberry-graphql[fastapi]>=0.320.0",
   "strawberry-sqlalchemy-mapper>=0.8.0",
   "jinja2>=3.1.6",
+  "anthropic>=2.16.0",
+  "google-genai>=3.7.0",
 ]
 requires-python = ">=3.14"
 readme = "README.md"

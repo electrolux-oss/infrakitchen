@@ -97,7 +97,7 @@ export const McpSettingsSection = () => {
   return (
     <BaseCard
       name="MCP"
-      description="Choose what AI agents may do through MCP. Calls to disabled tools and actions are rejected, starting with the next call after you save. These limits apply while the MCP feature flag is on and never grant more than the agent's token allows."
+      description="Choose what AI agents may do, through MCP and in AI chat. Calls to disabled tools and actions are rejected, starting with the next call after you save, and AI chat stops offering them to the model. The limits apply to MCP clients while the MCP feature flag is on, and to AI chat whenever it is on. They never grant more than the user or token allows."
       className="mt-8"
       actions={
         <div className="flex gap-2">

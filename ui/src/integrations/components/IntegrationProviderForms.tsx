@@ -17,6 +17,8 @@ import {
   TextField,
 } from "../../ui";
 
+import { AiModelField } from "./AiModelField";
+
 interface FormValues {
   configuration: object;
 }
@@ -468,6 +470,8 @@ export const renderFieldsForProvider = (
   errors: FieldErrors<FormValues>,
   readonly: boolean = false,
   isCreateMode: boolean = false,
+  /** Set when editing a saved integration. */
+  integrationId?: string,
 ) => {
   switch (provider) {
     case "aws":
@@ -1238,6 +1242,295 @@ export const renderFieldsForProvider = (
                 }
                 readOnly={readonly}
               />
+            )}
+          />
+        </>
+      );
+
+    case "anthropic":
+      return (
+        <>
+          <Controller
+            name="configuration.anthropic_api_key"
+            control={control}
+            defaultValue=""
+            rules={{ required: "Anthropic API key is required" }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                label="Anthropic API Key"
+                fullWidth
+                margin="normal"
+                type="password"
+                error={
+                  !!(errors.configuration as FieldErrors)?.anthropic_api_key
+                }
+                helperText={
+                  (errors.configuration as any)?.anthropic_api_key?.message ||
+                  "API key from the Claude Console"
+                }
+                required
+                readOnly={readonly}
+              />
+            )}
+          />
+
+          <AiModelField
+            control={control}
+            provider="anthropic"
+            modelKey="anthropic_model"
+            listingKeys={["anthropic_api_key"]}
+            defaultModel="claude-opus-5-5"
+            hint="Default model for AI chat, e.g. claude-opus-5-5, claude-sonnet-5-5 or claude-haiku-5-5"
+            error={(errors.configuration as any)?.anthropic_model?.message}
+            readonly={readonly}
+            integrationId={integrationId}
+          />
+
+          <Controller
+            name="configuration.anthropic_effort"
+            control={control}
+            defaultValue="medium"
+            render={({ field }) => (
+              <FormControl fullWidth margin="normal">
+                <InputLabel id="anthropic-effort-label">Effort</InputLabel>
+                <Select
+                  {...field}
+                  labelId="anthropic-effort-label"
+                  label="Effort"
+                  disabled={readonly}
+                >
+                  {["low", "medium", "high", "xhigh", "max"].map((effort) => (
+                    <MenuItem key={effort} value={effort}>
+                      {effort}
+                    </MenuItem>
+                  ))}
+                </Select>
+                <FormHelperText>
+                  How thoroughly the model works. Higher effort is slower and
+                  uses more tokens
+                </FormHelperText>
+              </FormControl>
+            )}
+          />
+        </>
+      );
+
+    case "gemini":
+      return (
+        <>
+          <Controller
+            name="configuration.gemini_api_key"
+            control={control}
+            defaultValue=""
+            rules={{ required: "Gemini API key is required" }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                label="Gemini API Key"
+                fullWidth
+                margin="normal"
+                type="password"
+                error={!!(errors.configuration as FieldErrors)?.gemini_api_key}
+                helperText={
+                  (errors.configuration as any)?.gemini_api_key?.message ||
+                  "API key from Google AI Studio"
+                }
+                required
+                readOnly={readonly}
+              />
+            )}
+          />
+
+          <AiModelField
+            control={control}
+            provider="gemini"
+            modelKey="gemini_model"
+            listingKeys={["gemini_api_key"]}
+            defaultModel="gemini-4-hydrogen"
+            hint="Default model for AI chat, e.g. gemini-4-hydrogen (free tier), gemini-4-neon or gemini-4-carbon (paid only)"
+            error={(errors.configuration as any)?.gemini_model?.message}
+            readonly={readonly}
+            integrationId={integrationId}
+          />
+
+          <Controller
+            name="configuration.gemini_thinking_level"
+            control={control}
+            defaultValue="default"
+            render={({ field }) => (
+              <FormControl fullWidth margin="normal">
+                <InputLabel id="gemini-thinking-level-label">
+                  Thinking level
+                </InputLabel>
+                <Select
+                  {...field}
+                  labelId="gemini-thinking-level-label"
+                  label="Thinking level"
+                  disabled={readonly}
+                >
+                  {["default", "minimal", "low", "medium", "high", "xhigh"].map(
+                    (level) => (
+                      <MenuItem key={level} value={level}>
+                        {level === "default" ? "Model default" : level}
+                      </MenuItem>
+                    ),
+                  )}
+                </Select>
+                <FormHelperText>
+                  How much the model reasons before answering. Not every model
+                  supports every level; Test Connection does not check it
+                </FormHelperText>
+              </FormControl>
+            )}
+          />
+        </>
+      );
+
+    case "llamacpp":
+      return (
+        <>
+          <Controller
+            name="configuration.llamacpp_base_url"
+            control={control}
+            defaultValue=""
+            rules={{
+              required: "Server URL is required",
+              pattern: {
+                value: /^https?:\/\/\S+$/,
+                message: "Start the URL with http:// or https://",
+              },
+            }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                label="Server URL"
+                fullWidth
+                margin="normal"
+                placeholder="http://llama.internal:8080"
+                error={
+                  !!(errors.configuration as FieldErrors)?.llamacpp_base_url
+                }
+                helperText={
+                  (errors.configuration as any)?.llamacpp_base_url?.message ||
+                  "Address of llama-server as InfraKitchen's server reaches it"
+                }
+                required
+                readOnly={readonly}
+              />
+            )}
+          />
+
+          <Controller
+            name="configuration.llamacpp_api_key"
+            control={control}
+            defaultValue=""
+            render={({ field }) => (
+              <TextField
+                {...field}
+                value={field.value ?? ""}
+                label="API Key"
+                fullWidth
+                margin="normal"
+                type="password"
+                helperText="Only when llama-server runs with --api-key"
+                readOnly={readonly}
+              />
+            )}
+          />
+
+          <AiModelField
+            control={control}
+            provider="llamacpp"
+            modelKey="llamacpp_model"
+            listingKeys={["llamacpp_base_url", "llamacpp_api_key"]}
+            listingNeeds="the server URL"
+            defaultModel=""
+            required={false}
+            hint="Leave blank to use the model the server runs. A server in router mode needs one"
+            error={(errors.configuration as any)?.llamacpp_model?.message}
+            readonly={readonly}
+            integrationId={integrationId}
+          />
+
+          <Controller
+            name="configuration.llamacpp_reasoning"
+            control={control}
+            defaultValue="default"
+            render={({ field }) => (
+              <FormControl fullWidth margin="normal">
+                <InputLabel id="llamacpp-reasoning-label">Reasoning</InputLabel>
+                <Select
+                  {...field}
+                  labelId="llamacpp-reasoning-label"
+                  label="Reasoning"
+                  disabled={readonly}
+                >
+                  <MenuItem value="default">Server default</MenuItem>
+                  <MenuItem value="off">Off</MenuItem>
+                  <MenuItem value="low">Low</MenuItem>
+                  <MenuItem value="medium">Medium</MenuItem>
+                  <MenuItem value="high">High</MenuItem>
+                </Select>
+                <FormHelperText>
+                  For reasoning models. The chat template decides what each
+                  level does; models without reasoning ignore it
+                </FormHelperText>
+              </FormControl>
+            )}
+          />
+
+          <Controller
+            name="configuration.llamacpp_max_tokens"
+            control={control}
+            defaultValue={0}
+            rules={{ min: { value: 0, message: "Must be 0 or more" } }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                onChange={(event) =>
+                  field.onChange(
+                    event.target.value === "" ? 0 : Number(event.target.value),
+                  )
+                }
+                type="number"
+                label="Max output tokens"
+                fullWidth
+                margin="normal"
+                error={
+                  !!(errors.configuration as FieldErrors)?.llamacpp_max_tokens
+                }
+                helperText={
+                  (errors.configuration as any)?.llamacpp_max_tokens?.message ||
+                  "Per model call. 0 leaves it to the server, which stops when the context is full"
+                }
+                readOnly={readonly}
+              />
+            )}
+          />
+
+          <Controller
+            name="configuration.llamacpp_verify_tls"
+            control={control}
+            defaultValue={true}
+            render={({ field }) => (
+              <>
+                <FormControlLabel
+                  className="-ml-[3.5px]"
+                  control={
+                    <Switch
+                      {...field}
+                      checked={field.value}
+                      disabled={readonly}
+                    />
+                  }
+                  label="Verify the server's TLS certificate"
+                />
+                <span className="mt-1 block text-caption text-fg-muted">
+                  Turn off only for an https server with a self-signed
+                  certificate
+                </span>
+              </>
             )}
           />
         </>
