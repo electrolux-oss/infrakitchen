@@ -4,6 +4,8 @@ import jwt
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 
+from core.sso.return_to import RETURN_TO_COOKIE, post_login_url
+
 from core.errors import AccessUnauthorized, EntityExistsError
 from core.sso.service import SSOService
 from core.users.schema import UserCreateWithProvider
@@ -92,7 +94,8 @@ async def guest_callback(
 
     expiration = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=30)
     token = create_user_token(user, expiration)
-    response = RedirectResponse(url="/")
+    response = RedirectResponse(url=post_login_url(request))
+    response.delete_cookie(RETURN_TO_COOKIE)
     response.set_cookie(
         key="guest-token",
         value=token,

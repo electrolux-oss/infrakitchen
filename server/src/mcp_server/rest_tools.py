@@ -8,7 +8,7 @@ from fastmcp import FastMCP
 from application.general_settings.mcp_catalog import MCP_ENTITIES, normalize_action
 from core.constants.model import ModelActions
 
-from .context import request_auth_token
+from .context import get_request_authorization
 
 GRAPHQL_PATH = "/api/graphql"
 GRAPHQL_JSON_SCALAR_FIELDS = {"configuration"}
@@ -451,7 +451,7 @@ async def _graphql_request(
 
 
 def _auth_headers() -> dict[str, str]:
-    auth = request_auth_token.get(None)
+    auth = get_request_authorization()
     return {"Authorization": auth} if auth else {}
 
 

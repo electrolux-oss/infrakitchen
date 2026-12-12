@@ -8,7 +8,7 @@ from application.projects.functions import merge_project_permissions
 from application.services.model import Service
 from core.constants.model import ModelActions
 from core.errors import EntityNotFound
-from core.users.functions import require_entity_write_access, user_entity_permissions
+from core.users.functions import require_entity_write_access, token_allows, user_entity_permissions
 from core.users.model import UserDTO
 
 
@@ -45,9 +45,11 @@ async def get_service_permissions(requester: UserDTO, service_id: str | UUID, se
     Service owners are service admins.
     """
     requester_permissions = await user_entity_permissions(requester, service_id, "service")
-    if await requester_is_service_owner(requester, service):
+    if token_allows("admin", "service") and await requester_is_service_owner(requester, service):
         requester_permissions = [*requester_permissions, "admin"]
-    return await merge_project_permissions(requester, requester_permissions, service.project if service else None)
+    return await merge_project_permissions(
+        requester, requester_permissions, service.project if service else None, "service"
+    )
 
 
 async def get_service_actions(
