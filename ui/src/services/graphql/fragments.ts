@@ -94,6 +94,8 @@ const SOURCE_CODE_FIELDS = `
   entityName
   integration {
     id
+    name
+    integrationProvider
   }
 `;
 

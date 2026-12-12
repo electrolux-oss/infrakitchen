@@ -92,7 +92,11 @@ export type GqlServiceSourceCode = {
   status: string;
   updatedAt: string;
   entityName: string;
-  integration: { id: string } | null;
+  integration: {
+    id: string;
+    name: string;
+    integrationProvider: string;
+  } | null;
 };
 
 type GqlServiceFieldTypes = GqlServiceDetailFieldTypes &

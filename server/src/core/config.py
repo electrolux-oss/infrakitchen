@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     IMAGE_BUILD_NAMESPACE: str = ""  # default uses namespace infrakitchen runs in
     IMAGE_BUILD_BUILDKIT_IMAGE: str = "moby/buildkit:v0.23.2-rootless"
     IMAGE_BUILD_GIT_IMAGE: str = "alpine/git:2.49.1"
-    IMAGE_BUILD_TIMEOUT_SECONDS: int = 3600
+    IMAGE_BUILD_TIMEOUT_SECONDS: int = 7200  # maximum time allowed for an image build to complete
     IMAGE_BUILD_POLL_SECONDS: int = 5
     IMAGE_BUILD_START_TIMEOUT_SECONDS: int = 600
     IMAGE_BUILD_FAILED_RETENTION_SECONDS: int = 3600

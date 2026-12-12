@@ -227,6 +227,9 @@ class IntegrationProvider:
         """
         raise NotImplementedError("Subclasses must implement get_git_client method.")
 
+    def get_git_credentials(self) -> dict[str, str]:
+        return {}
+
     async def get_kubernetes_client(self, cluster_metadata: dict[str, Any]) -> KubernetesClient:
         """Get the kubernetes client for the integration provider.
 

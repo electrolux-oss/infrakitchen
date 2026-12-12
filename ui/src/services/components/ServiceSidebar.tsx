@@ -223,9 +223,23 @@ export const ServiceSidebar = ({
           }
           display={
             service.sourceCode ? (
-              <span className="text-body2 break-all">
-                {service.sourceCode.sourceCodeUrl}
-              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-body2 break-all">
+                  {service.sourceCode.sourceCodeUrl}
+                </span>
+                {service.sourceCode.integration && (
+                  <span className="min-w-0">
+                    <EntityReference
+                      id={service.sourceCode.integration.id}
+                      entityName="integration"
+                      name={service.sourceCode.integration.name}
+                      provider={
+                        service.sourceCode.integration.integrationProvider
+                      }
+                    />
+                  </span>
+                )}
+              </div>
             ) : (
               <span className="text-body2 text-fg-muted">Not set</span>
             )
@@ -233,7 +247,9 @@ export const ServiceSidebar = ({
           onSave={(value) =>
             saveField({
               repositoryUrl: value.url.trim(),
-              repositoryIntegrationId: value.integrationId,
+              repositoryIntegrationId: value.url.trim()
+                ? value.integrationId
+                : null,
             })
           }
           renderEditor={({ value, onChange }) => (
@@ -248,23 +264,21 @@ export const ServiceSidebar = ({
                 margin="normal"
                 autoFocus
               />
-              {value.url.trim() && (
-                <ReferenceInput
-                  ikApi={ikApi}
-                  buffer={buffer}
-                  setBuffer={setBuffer}
-                  entity_name="integrations"
-                  filter={{ integration_type: "git" }}
-                  value={value.integrationId}
-                  onChange={(integrationId: string | null) =>
-                    onChange({ ...value, integrationId })
-                  }
-                  ariaLabel="Git integration"
-                  label="Git Integration"
-                  required
-                  helpertext={gitIntegrationHint(value.url)}
-                />
-              )}
+              <ReferenceInput
+                ikApi={ikApi}
+                buffer={buffer}
+                setBuffer={setBuffer}
+                entity_name="integrations"
+                filter={{ integration_type: "git" }}
+                value={value.integrationId}
+                onChange={(integrationId: string | null) =>
+                  onChange({ ...value, integrationId })
+                }
+                ariaLabel="Git integration"
+                label="Git Integration"
+                required={!!value.url.trim()}
+                helpertext={gitIntegrationHint(value.url)}
+              />
             </>
           )}
           span="full"

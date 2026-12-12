@@ -120,6 +120,15 @@ class BitbucketProvider(IntegrationProvider, BitbucketAuthentication):
         return git_client
 
     @override
+    def get_git_credentials(self) -> dict[str, str]:
+        if not self.bitbucket_key:
+            return {}
+        credentials = {"BITBUCKET_API_TOKEN": self.bitbucket_key.get_decrypted_value()}
+        if self.bitbucket_user:
+            credentials["BITBUCKET_USERNAME"] = str(self.bitbucket_user)
+        return credentials
+
+    @override
     async def is_valid(self) -> bool:
         bitbucket_api_client = await self.get_api_client()
         try:
