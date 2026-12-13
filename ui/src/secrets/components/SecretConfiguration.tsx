@@ -107,9 +107,13 @@ export const SecretConfiguration = ({ secret }: SecretConfigurationProps) => {
   const saveConfiguration = useCallback(
     async (configuration: SecretUpdate["configuration"]) => {
       const input: SecretUpdateFieldInput = {
-        configuration,
         // secret_provider is the Pydantic discriminator for the configuration
-        // union type; the backend needs it to deserialize the correct variant.
+        // union type; it must live inside the configuration object for the
+        // backend to deserialize the correct variant.
+        configuration: {
+          ...configuration,
+          secret_provider: secret.secretProvider,
+        },
         secretProvider: secret.secretProvider,
       };
       try {

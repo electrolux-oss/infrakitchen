@@ -110,6 +110,19 @@ class SecretUpdate(BaseModel):
             raise ValueError("At least one field must be provided in Secret update.")
         return values
 
+    @model_validator(mode="before")
+    @classmethod
+    def propagate_secret_provider(cls, values):
+        # The configuration union is discriminated by `secret_provider`; fall back to the
+        # top-level value when the client sends it only alongside the configuration.
+        if not isinstance(values, dict):
+            return values
+        configuration = values.get("configuration")
+        provider = values.get("secret_provider")
+        if isinstance(configuration, dict) and provider and "secret_provider" not in configuration:
+            values = {**values, "configuration": {**configuration, "secret_provider": provider}}
+        return values
+
 
 class SecretShort(BaseModel):
     id: uuid.UUID = Field(...)
