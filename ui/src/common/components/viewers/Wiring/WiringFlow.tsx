@@ -355,7 +355,7 @@ export function WiringFlow({
   const selectedWireRef = useRef(selectedWire);
   selectedWireRef.current = selectedWire;
   /** Node ids of the last sync, to tell which nodes are new. */
-  const syncedIds = useRef(new Set<string>());
+  const syncedIdsRef = useRef(new Set<string>());
 
   const selectWire = useCallback((id: string | null, at?: Point) => {
     const w = id ? wiresRef.current.find((w) => w.id === id) : undefined;
@@ -406,7 +406,7 @@ export function WiringFlow({
 
   // Edges whose look did not change keep their object, so they do not
   // re-render
-  const edgeCache = useRef(new Map<string, WiringFlowEdge>());
+  const edgeCacheRef = useRef(new Map<string, WiringFlowEdge>());
   const edges = useMemo(() => {
     const cache = new Map<string, WiringFlowEdge>();
     const result = wires.map((w) => {
@@ -418,7 +418,7 @@ export function WiringFlow({
             : "dim";
       const selected = w.id === selectedWire;
       const sourceTitle = specById.get(w.source)?.title ?? "";
-      const old = edgeCache.current.get(w.id);
+      const old = edgeCacheRef.current.get(w.id);
       const edge: WiringFlowEdge =
         old &&
         old.data?.rule === w.rule &&
@@ -453,7 +453,7 @@ export function WiringFlow({
       cache.set(w.id, edge);
       return edge;
     });
-    edgeCache.current = cache;
+    edgeCacheRef.current = cache;
     return result;
   }, [wires, selectedIds, selectedWire, specById]);
 
@@ -539,20 +539,20 @@ export function WiringFlow({
   );
 
   // Calls from the parent run one at a time, in order
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const disposed = useRef(false);
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const disposedRef = useRef(false);
   useEffect(() => {
-    disposed.current = false;
+    disposedRef.current = false;
     return () => {
-      disposed.current = true;
+      disposedRef.current = true;
     };
   }, []);
 
   const api = useMemo<WiringEditor>(() => {
     const enqueue = <T,>(task: () => Promise<T>): Promise<T> => {
-      const run = () => (disposed.current ? (undefined as T) : task());
-      const next = queue.current.then(run, run);
-      queue.current = next.catch(() => undefined);
+      const run = () => (disposedRef.current ? (undefined as T) : task());
+      const next = queueRef.current.then(run, run);
+      queueRef.current = next.catch(() => undefined);
       return next;
     };
 
@@ -595,8 +595,8 @@ export function WiringFlow({
         enqueue(async () => {
           const added = nextSpecs
             .map((s) => s.id)
-            .filter((id) => !syncedIds.current.has(id));
-          syncedIds.current = new Set(nextSpecs.map((s) => s.id));
+            .filter((id) => !syncedIdsRef.current.has(id));
+          syncedIdsRef.current = new Set(nextSpecs.map((s) => s.id));
           const wired = wiredIndex(nextWires);
 
           setSpecs(nextSpecs);
@@ -754,7 +754,7 @@ export function WiringFlow({
   useImperativeHandle(ref, () => api, [api]);
 
   return (
-    <WiringNodeActionsContext.Provider value={actions}>
+    <WiringNodeActionsContext value={actions}>
       <div className="absolute inset-0 select-none">
         <ReactFlow<WiringFlowNode, WiringFlowEdge>
           nodes={nodes}
@@ -784,6 +784,6 @@ export function WiringFlow({
           proOptions={PRO_OPTIONS}
         />
       </div>
-    </WiringNodeActionsContext.Provider>
+    </WiringNodeActionsContext>
   );
 }

@@ -102,14 +102,14 @@ export const TemplateVersionReorderDialog = ({
   // Values as stored in the backend, keyed by id; used to send only real changes.
   const [storedById, setStoredById] = useState<
     Map<string, { index: number; lifecycleState: string }>
-  >(new Map());
+  >(() => new Map());
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropIndicatorIndex, setDropIndicatorIndex] = useState<number | null>(
     null,
   );
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  const rowRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const rowElementsRef = useRef<Map<string, HTMLElement>>(new Map());
 
   const loadVersions = useCallback(async () => {
     if (!open || !templateId) return;
@@ -374,8 +374,8 @@ export const TemplateVersionReorderDialog = ({
                   )}
                   key={item.id}
                   ref={(el: HTMLDivElement | null) => {
-                    if (el) rowRefs.current.set(item.id, el);
-                    else rowRefs.current.delete(item.id);
+                    if (el) rowElementsRef.current.set(item.id, el);
+                    else rowElementsRef.current.delete(item.id);
                   }}
                   onDragOver={(event) => handleDragOver(event, index)}
                   onDrop={handleDrop}
@@ -407,7 +407,7 @@ export const TemplateVersionReorderDialog = ({
                         handleDragStart(
                           event,
                           item.id,
-                          rowRefs.current.get(item.id) || null,
+                          rowElementsRef.current.get(item.id) || null,
                         )
                       }
                       onDragEnd={handleDragEnd}

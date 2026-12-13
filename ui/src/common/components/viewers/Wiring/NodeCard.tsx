@@ -494,20 +494,20 @@ function ConstantBody({
 
   // Every commit rebuilds and re-syncs the whole graph, so send edits once
   // typing pauses or the field loses focus
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const queued = useRef<{ name?: string; defaultValue?: string }>({});
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const queuedRef = useRef<{ name?: string; defaultValue?: string }>({});
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const commit = () => {
-    clearTimeout(timer.current);
-    const patch = queued.current;
-    queued.current = {};
+    clearTimeout(timerRef.current);
+    const patch = queuedRef.current;
+    queuedRef.current = {};
     if (Object.keys(patch).length) onChangeRef.current(patch);
   };
   const queue = (patch: { name?: string; defaultValue?: string }) => {
-    queued.current = { ...queued.current, ...patch };
-    clearTimeout(timer.current);
-    timer.current = setTimeout(commit, COMMIT_DELAY);
+    queuedRef.current = { ...queuedRef.current, ...patch };
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(commit, COMMIT_DELAY);
   };
   // Send what is queued if the node goes away mid-edit
   useEffect(() => commit, []);

@@ -1,10 +1,10 @@
 import {
   PropsWithChildren,
   createContext,
-  useContext,
   useEffect,
   useMemo,
   useRef,
+  use,
 } from "react";
 
 import { useConfig } from "../..";
@@ -136,13 +136,11 @@ export function FilterProvider(props: FilterProviderProps) {
     ],
   );
 
-  return (
-    <FilterContext.Provider value={value}>{children}</FilterContext.Provider>
-  );
+  return <FilterContext value={value}>{children}</FilterContext>;
 }
 
 export function useFilterContext() {
-  const context = useContext(FilterContext);
+  const context = use(FilterContext);
 
   if (!context) {
     throw new Error("useFilterContext must be used within a FilterProvider");

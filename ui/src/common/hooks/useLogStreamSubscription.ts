@@ -70,6 +70,7 @@ export function useLogStreamSubscription({
       retryWait: async (retries) => {
         // Exponential backoff: 1s, 2s, 4s, … capped at 30s
         const delay = Math.min(1000 * 2 ** retries, 30_000);
+        // eslint-disable-next-line @eslint-react/web-api-no-leaked-timeout -- backoff sleep awaited by graphql-ws; the client is disposed on cleanup
         await new Promise((resolve) => setTimeout(resolve, delay));
       },
       lazy: false,

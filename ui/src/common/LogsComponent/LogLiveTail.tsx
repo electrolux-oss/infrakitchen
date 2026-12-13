@@ -46,7 +46,7 @@ const LogLiveTailWindow = () => {
 
   // Resizing State
   const [dimensions, setDimensions] = useState({ width: 500, height: 400 });
-  const isResizing = useRef(false);
+  const isResizingRef = useRef(false);
 
   const pendingMessagesRef = useRef<string[]>([]);
   const batchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -102,7 +102,7 @@ const LogLiveTailWindow = () => {
 
   // Resize Logic
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!isResizing.current) return;
+    if (!isResizingRef.current) return;
     const newWidth = window.innerWidth - e.clientX - 20;
     const newHeight = window.innerHeight - e.clientY - 20;
 
@@ -113,14 +113,14 @@ const LogLiveTailWindow = () => {
   }, []);
 
   const stopResizing = useCallback(() => {
-    isResizing.current = false;
+    isResizingRef.current = false;
     document.removeEventListener("mousemove", handleMouseMove);
     document.removeEventListener("mouseup", stopResizing);
   }, [handleMouseMove]);
   const startResizing = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
-      isResizing.current = true;
+      isResizingRef.current = true;
       document.addEventListener("mousemove", handleMouseMove);
       document.addEventListener("mouseup", stopResizing);
     },

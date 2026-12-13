@@ -243,6 +243,7 @@ const IntegrationCreatePage = () => {
               </p>
               <div className="flex flex-col gap-2">
                 {providerObject.instructions.map((line, index) => (
+                  // eslint-disable-next-line @eslint-react/no-array-index-key -- ordered, static setup steps
                   <div className="flex gap-3" key={index}>
                     <StepNumber className="mt-[0.8px]" step={index + 1} />
                     <span className="self-center">{line}</span>

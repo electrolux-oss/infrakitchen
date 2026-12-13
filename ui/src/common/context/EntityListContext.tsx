@@ -1,10 +1,10 @@
 import {
   createContext,
-  useContext,
   useState,
   ReactNode,
   useEffect,
   useCallback,
+  use,
 } from "react";
 
 import { GetListParams } from "../../types";
@@ -46,7 +46,7 @@ export const EntityListProvider = ({
 }) => {
   const [entities, setEntities] = useState<Record<string, any>[]>([]);
   const [total, setTotal] = useState<number>(0);
-  const [refresh, refreshNumber] = useState<number>(1);
+  const [refresh, setRefresh] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const { ikApi } = useConfig();
@@ -112,7 +112,7 @@ export const EntityListProvider = ({
   }, [ikApi, refresh, entity_name, params, entityFieldMap, transformFn]);
 
   const refreshList = useCallback(() => {
-    refreshNumber((prev) => prev + 1);
+    setRefresh((prev) => prev + 1);
   }, []);
 
   const contextValue: EntityListContextType = {
@@ -124,15 +124,11 @@ export const EntityListProvider = ({
     refreshList,
   };
 
-  return (
-    <EntityListContext.Provider value={contextValue}>
-      {children}
-    </EntityListContext.Provider>
-  );
+  return <EntityListContext value={contextValue}>{children}</EntityListContext>;
 };
 
 export const useEntityListProvider = () => {
-  const context = useContext(EntityListContext);
+  const context = use(EntityListContext);
   if (!context) {
     throw new Error("useListProvider must be used within a ListProvider");
   }

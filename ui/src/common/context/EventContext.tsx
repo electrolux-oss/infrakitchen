@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, ReactNode } from "react";
+import { createContext, useRef, useState, ReactNode, use } from "react";
 
 import { flushSync } from "react-dom";
 
@@ -25,7 +25,7 @@ export const EventContext = createContext<EventContextType | undefined>(
 export const EventProvider = ({ children }: { children: ReactNode }) => {
   const [event, setEvent] = useState<any>();
   const [resyncVersion, setResyncVersion] = useState(0);
-  const connectedBefore = useRef(false);
+  const connectedBeforeRef = useRef(false);
   const { ikApi, webSocketEnabled, globalConfig } = useConfig();
 
   const subscriptionEnabled = !!webSocketEnabled && !!globalConfig?.websocket;
@@ -35,8 +35,8 @@ export const EventProvider = ({ children }: { children: ReactNode }) => {
     enabled: subscriptionEnabled,
     onConnected: () => {
       // The first connect has nothing to catch up on: views load after it anyway
-      if (connectedBefore.current) setResyncVersion((prev) => prev + 1);
-      connectedBefore.current = true;
+      if (connectedBeforeRef.current) setResyncVersion((prev) => prev + 1);
+      connectedBeforeRef.current = true;
     },
     onMessage: (data) => {
       if (data.event === EVENTS_RESYNC) {
@@ -45,6 +45,7 @@ export const EventProvider = ({ children }: { children: ReactNode }) => {
       }
       // Consumers react to `event` in effects: commit each event on its own, otherwise
       // events arriving back to back are batched and only the last one is seen
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- see comment above
       flushSync(() => setEvent(data.payload));
     },
   });
@@ -54,15 +55,11 @@ export const EventProvider = ({ children }: { children: ReactNode }) => {
     resyncVersion,
   };
 
-  return (
-    <EventContext.Provider value={contextValue}>
-      {children}
-    </EventContext.Provider>
-  );
+  return <EventContext value={contextValue}>{children}</EventContext>;
 };
 
 export const useEventProvider = () => {
-  const context = useContext(EventContext);
+  const context = use(EventContext);
   if (!context) {
     throw new Error("useEventProvider must be used within an EventProvider");
   }

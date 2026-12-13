@@ -104,14 +104,14 @@ export const ServiceCommits = ({
   const [syncing, setSyncing] = useState(
     () => isActiveStatus(sourceCode.status) || awaitingFirstSync,
   );
-  const syncTimeout = useRef(
+  const syncTimeoutRef = useRef(
     awaitingFirstSync ? FIRST_SYNC_TIMEOUT_MS : SYNC_TIMEOUT_MS,
   );
-  const syncStartedFrom = useRef<string | null>(sourceCode.updatedAt);
+  const syncStartedFromRef = useRef<string | null>(sourceCode.updatedAt);
 
   const startSync = useCallback(async () => {
-    syncStartedFrom.current = sourceCode.updatedAt;
-    syncTimeout.current = SYNC_TIMEOUT_MS;
+    syncStartedFromRef.current = sourceCode.updatedAt;
+    syncTimeoutRef.current = SYNC_TIMEOUT_MS;
     setSyncing(true);
     try {
       await ikApi.graphqlRequest(SYNC_SERVICE_SOURCE_CODE_MUTATION, {
@@ -126,7 +126,7 @@ export const ServiceCommits = ({
 
   useEffect(() => {
     if (!syncing) return;
-    const deadline = Date.now() + syncTimeout.current;
+    const deadline = Date.now() + syncTimeoutRef.current;
     let timer: ReturnType<typeof setTimeout>;
     let cancelled = false;
     const poll = async () => {
@@ -140,7 +140,7 @@ export const ServiceCommits = ({
         const finished =
           !!current &&
           !isActiveStatus(current.status) &&
-          current.updatedAt !== syncStartedFrom.current;
+          current.updatedAt !== syncStartedFromRef.current;
         if (cancelled) return;
         if (!finished && Date.now() < deadline) {
           timer = setTimeout(poll, SYNC_POLL_INTERVAL_MS);

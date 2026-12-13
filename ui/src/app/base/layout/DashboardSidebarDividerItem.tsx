@@ -7,7 +7,7 @@ import { drawerTransition } from "./mixins";
 import { Divider } from "@/index";
 
 export default function DashboardSidebarDividerItem() {
-  const sidebarContext = React.useContext(DashboardSidebarContext);
+  const sidebarContext = React.use(DashboardSidebarContext);
   if (!sidebarContext) {
     throw new Error("Sidebar context was used without a provider.");
   }

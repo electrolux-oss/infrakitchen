@@ -209,7 +209,9 @@ export const BatchVariablesEditDialog = ({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Draft>({});
-  const [invalidCells, setInvalidCells] = useState<Set<string>>(new Set());
+  const [invalidCells, setInvalidCells] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [schemaById, setSchemaById] = useState<SchemaByResource>({});
 
   useEffect(() => {

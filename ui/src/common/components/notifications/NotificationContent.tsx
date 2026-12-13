@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { Ref } from "react";
 
 import { toast } from "sonner";
 
@@ -51,10 +51,13 @@ const variantIcons = {
   info: HeroInformationCircleIcon,
 };
 
-export const NotificationContent = forwardRef<
-  HTMLDivElement,
-  NotificationContentProps
->(({ id, message, variant, title }, ref) => {
+export const NotificationContent = ({
+  ref,
+  id,
+  message,
+  variant,
+  title,
+}: NotificationContentProps & { ref?: Ref<HTMLDivElement> }) => {
   const closeSnackbar = (key: string | number) => toast.dismiss(key);
   const DynamicIcon = variantIcons[variant];
 
@@ -90,6 +93,6 @@ export const NotificationContent = forwardRef<
       </div>
     </div>
   );
-});
+};
 
 NotificationContent.displayName = "NotificationContent";

@@ -86,9 +86,9 @@ export function GlobalCreateDialog({
   // filters): that is a replace and must not throw the form away.
   const location = useLocation();
   const navigationType = useNavigationType();
-  const openedAt = useRef(location.key);
+  const openedAtRef = useRef(location.key);
   useEffect(() => {
-    if (location.key === openedAt.current) return;
+    if (location.key === openedAtRef.current) return;
     if (navigationType === NavigationType.Replace) return;
     if (navigationType === NavigationType.Push && typeKey) {
       setStored(LAST_TYPE_STORAGE_KEY, typeKey);

@@ -39,7 +39,8 @@ export function FormControlLabel({
   const isDisabled = disabled ?? control.props.disabled ?? false;
   const shownControl =
     disabled !== undefined && isValidElement(control)
-      ? cloneElement(control, { disabled })
+      ? // eslint-disable-next-line @eslint-react/no-clone-element -- forwards `disabled` to the passed control
+        cloneElement(control, { disabled })
       : control;
 
   return (

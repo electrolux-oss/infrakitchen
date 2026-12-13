@@ -3,9 +3,9 @@ import {
   HTMLAttributes,
   ReactNode,
   SyntheticEvent,
-  useContext,
   useId,
   useState,
+  use,
 } from "react";
 
 import { cn } from "../utils/cn";
@@ -60,9 +60,7 @@ export function Accordion({
   };
 
   return (
-    <AccordionContext.Provider
-      value={{ expanded: isExpanded, toggle, disabled, id }}
-    >
+    <AccordionContext value={{ expanded: isExpanded, toggle, disabled, id }}>
       <div
         className={cn(
           "d-collapse overflow-clip rounded-none border border-divider bg-paper p-1",
@@ -80,7 +78,7 @@ export function Accordion({
       >
         {children}
       </div>
-    </AccordionContext.Provider>
+    </AccordionContext>
   );
 }
 
@@ -103,7 +101,7 @@ export function AccordionSummary({
   children,
   ...rest
 }: AccordionSummaryProps) {
-  const state = useContext(AccordionContext);
+  const state = use(AccordionContext);
   const expanded = state?.expanded ?? false;
   return (
     <div
@@ -148,7 +146,7 @@ export function AccordionDetails({
   className,
   ...rest
 }: HTMLAttributes<HTMLDivElement>) {
-  const state = useContext(AccordionContext);
+  const state = use(AccordionContext);
   return (
     <div
       id={state ? `${state.id}-details` : undefined}

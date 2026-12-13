@@ -143,7 +143,7 @@ const WiringDiagramInner = ({
   const [wire, setWire] = useState<SelectedWire | null>(null);
   const [editor, setEditor] = useState<WiringEditor | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const lastLayout = useRef("");
+  const lastLayoutRef = useRef("");
 
   const { ref: fillRef, height: fillHeight } = useFillViewportHeight({
     enabled: height === "fill",
@@ -249,8 +249,8 @@ const WiringDiagramInner = ({
     void (async () => {
       await editor.sync(graph.nodes, graph.wires);
       const signature = layoutSignature(graph.nodes, graph.wires);
-      if (signature === lastLayout.current) return;
-      lastLayout.current = signature;
+      if (signature === lastLayoutRef.current) return;
+      lastLayoutRef.current = signature;
       await editor.arrange(layoutGrid());
       await editor.fit();
     })();

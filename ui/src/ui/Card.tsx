@@ -1,4 +1,4 @@
-import { ElementType, forwardRef, HTMLAttributes, ReactNode } from "react";
+import { ElementType, HTMLAttributes, ReactNode, Ref } from "react";
 
 import { cn } from "../utils/cn";
 
@@ -11,10 +11,13 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
 /**
  * Bordered content card (daisyUI `card`): paper fill, divider border, 16px padding.
  */
-export const Card = forwardRef<HTMLElement, CardProps>(function Card(
-  { variant = "elevation", component: Component = "div", className, ...rest },
+export const Card = function Card({
   ref,
-) {
+  variant = "elevation",
+  component: Component = "div",
+  className,
+  ...rest
+}: CardProps & { ref?: Ref<HTMLElement> }) {
   return (
     <Component
       ref={ref}
@@ -26,7 +29,7 @@ export const Card = forwardRef<HTMLElement, CardProps>(function Card(
       {...rest}
     />
   );
-});
+};
 
 export interface CardHeaderProps extends Omit<
   HTMLAttributes<HTMLDivElement>,

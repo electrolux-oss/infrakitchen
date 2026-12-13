@@ -500,21 +500,20 @@ export function Autocomplete<
         }}
       >
         {multiple &&
-          selectedItems
-            .slice(0, limitTags)
-            .map((item, index) => (
-              <RemovableLabel
-                key={`${itemKey(item)}-${index}`}
-                size="small"
-                className="max-w-full"
-                label={renderValue ? renderValue(item) : getOptionLabel(item)}
-                {...getSelectedItemProps({ selectedItem: item, index })}
-                removeLabel={`Remove ${getOptionLabel(item)}`}
-                onRemove={
-                  interactive ? () => removeSelectedItem(item) : undefined
-                }
-              />
-            ))}
+          selectedItems.slice(0, limitTags).map((item, index) => (
+            <RemovableLabel
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- index keeps keys unique when items repeat
+              key={`${itemKey(item)}-${index}`}
+              size="small"
+              className="max-w-full"
+              label={renderValue ? renderValue(item) : getOptionLabel(item)}
+              {...getSelectedItemProps({ selectedItem: item, index })}
+              removeLabel={`Remove ${getOptionLabel(item)}`}
+              onRemove={
+                interactive ? () => removeSelectedItem(item) : undefined
+              }
+            />
+          ))}
         {limitTags !== undefined && selectedItems.length > limitTags && (
           <Label size="small" label={`+${selectedItems.length - limitTags}`} />
         )}
@@ -577,6 +576,7 @@ export function Autocomplete<
               const optionDisabled = getOptionDisabled?.(option) ?? false;
               return (
                 <li
+                  // eslint-disable-next-line @eslint-react/no-array-index-key -- index keeps keys unique when options repeat
                   key={`${index}-${itemKey(option as Item)}`}
                   {...getItemProps({ item: option, index })}
                   className={cn(

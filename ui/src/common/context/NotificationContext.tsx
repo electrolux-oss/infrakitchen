@@ -1,10 +1,10 @@
 import {
   createContext,
-  useContext,
   useEffect,
   useState,
   ReactNode,
   useCallback,
+  use,
 } from "react";
 
 import {
@@ -146,14 +146,12 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <NotificationContext.Provider value={contextValue}>
-      {children}
-    </NotificationContext.Provider>
+    <NotificationContext value={contextValue}>{children}</NotificationContext>
   );
 };
 
 export const useNotificationProvider = () => {
-  const context = useContext(NotificationContext);
+  const context = use(NotificationContext);
   if (!context) {
     throw new Error(
       "useNotificationProvider must be used within a NotificationProvider",

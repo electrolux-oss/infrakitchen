@@ -1,11 +1,11 @@
 import {
   cloneElement,
   ElementType,
-  forwardRef,
   HTMLAttributes,
   MouseEvent,
   ReactElement,
   ReactNode,
+  Ref,
 } from "react";
 
 import { cn } from "../utils/cn";
@@ -65,23 +65,21 @@ const sizeClasses: Record<LabelSize, string> = {
 };
 
 /** The shared pill for metadata, counts, statuses and selected input values. */
-export const Label = forwardRef<HTMLElement, LabelProps>(function Label(
-  {
-    label,
-    tone = "default",
-    size = "medium",
-    case: labelCase = "none",
-    icon,
-    children,
-    onClick,
-    clickable,
-    component,
-    className,
-    labelClassName,
-    ...rest
-  },
+export const Label = function Label({
   ref,
-) {
+  label,
+  tone = "default",
+  size = "medium",
+  case: labelCase = "none",
+  icon,
+  children,
+  onClick,
+  clickable,
+  component,
+  className,
+  labelClassName,
+  ...rest
+}: LabelProps & { ref?: Ref<HTMLElement> }) {
   const Component: ElementType = component ?? (onClick ? "button" : "span");
   const interactive = Boolean(onClick || clickable || component);
   // Respect explicit icon sizing; otherwise scale with the label's text.
@@ -107,6 +105,7 @@ export const Label = forwardRef<HTMLElement, LabelProps>(function Label(
     >
       {icon && (
         <span className="-mr-1 ml-1 inline-flex text-[1.25em]">
+          {/* eslint-disable-next-line @eslint-react/no-clone-element -- sizes the passed icon to the label text */}
           {hasIconSize ? icon : cloneElement(icon, { fontSize: "inherit" })}
         </span>
       )}
@@ -121,4 +120,4 @@ export const Label = forwardRef<HTMLElement, LabelProps>(function Label(
       {children}
     </Component>
   );
-});
+};

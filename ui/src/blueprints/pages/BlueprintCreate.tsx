@@ -55,11 +55,11 @@ export const BlueprintCreatePage = () => {
   });
 
   // Prefill once from router state (e.g. Cascade → Create Blueprint)
-  const prefilled = useRef(false);
+  const prefilledRef = useRef(false);
   const { prefillTemplates } = form;
   useEffect(() => {
-    if (prefilled.current) return;
-    prefilled.current = true;
+    if (prefilledRef.current) return;
+    prefilledRef.current = true;
     const prefill = locationState;
     if (prefill?.name) setValue("name", prefill.name);
     if (prefill?.templateIds?.length)

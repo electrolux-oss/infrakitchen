@@ -275,6 +275,7 @@ const ExecutionErrorItems = ({ details }: { details: ErrorDetails }) => {
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0">
       {shown.map((item, i) => (
+        // eslint-disable-next-line @eslint-react/no-array-index-key -- diagnostics carry no id; the list never reorders
         <li className="min-w-0 [word-break:break-word]" key={i}>
           {item.loc && (
             <span className="font-mono text-(length:--text-body2) break-all">
@@ -411,12 +412,14 @@ export const AuditExecutionResult = ({
               )}
             >
               {segments.map((seg, i) => (
+                // eslint-disable-next-line @eslint-react/no-array-index-key -- fixed segments of one summary string
                 <span key={i}>
                   {i > 0 && " · "}
                   {TOFU_COUNT_RE.test(seg) || /^destroyed \d+$/.test(seg)
                     ? seg.split(" ").map((chunk, j) => (
                         <span
                           className={cn(j > 0 && "ml-1", chunkColor(chunk))}
+                          // eslint-disable-next-line @eslint-react/no-array-index-key -- fixed words of one segment
                           key={j}
                         >
                           {chunk}

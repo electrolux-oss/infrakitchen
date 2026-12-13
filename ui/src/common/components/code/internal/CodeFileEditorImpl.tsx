@@ -64,14 +64,14 @@ export default function CodeFileEditorImpl({
   );
 
   // The editor owns the live text, so the file only changes for outside edits.
-  const lastEmitted = useRef(value);
+  const lastEmittedRef = useRef(value);
   const [version, setVersion] = useState(0);
   const file = useMemo<FileContents>(
-    () => codeFile(filename, lastEmitted.current, language, `${version}`),
+    () => codeFile(filename, lastEmittedRef.current, language, `${version}`),
     [filename, language, version],
   );
-  if (value !== lastEmitted.current) {
-    lastEmitted.current = value;
+  if (value !== lastEmittedRef.current) {
+    lastEmittedRef.current = value;
     setVersion((current) => current + 1);
   }
 
@@ -89,7 +89,7 @@ export default function CodeFileEditorImpl({
 
   const handleChange = useCallback(
     (event: { file: FileContents }) => {
-      lastEmitted.current = event.file.contents;
+      lastEmittedRef.current = event.file.contents;
       onChange?.(event.file.contents);
       setHistoryTick((tick) => tick + 1);
     },

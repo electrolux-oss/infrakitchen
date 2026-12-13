@@ -1,10 +1,10 @@
 import {
   useState,
   useCallback,
-  useContext,
   createContext,
   ReactNode,
   useEffect,
+  use,
 } from "react";
 
 import { InfraKitchenApi } from "../../api";
@@ -370,14 +370,14 @@ export const SourceCodeVersionConfigProvider = ({
   };
 
   return (
-    <SourceCodeVersionConfigContext.Provider value={value}>
+    <SourceCodeVersionConfigContext value={value}>
       {children}
-    </SourceCodeVersionConfigContext.Provider>
+    </SourceCodeVersionConfigContext>
   );
 };
 
 export const useSourceCodeVersionConfigContext = () => {
-  const context = useContext(SourceCodeVersionConfigContext);
+  const context = use(SourceCodeVersionConfigContext);
   if (context === undefined) {
     throw new Error(
       "useSourceCodeVersionConfigContext must be used within a SourceCodeVersionConfigProvider",

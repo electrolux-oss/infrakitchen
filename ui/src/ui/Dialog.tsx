@@ -5,10 +5,10 @@ import {
   MouseEvent,
   ReactNode,
   SyntheticEvent,
-  useContext,
   useEffect,
   useId,
   useRef,
+  use,
 } from "react";
 
 import { createPortal } from "react-dom";
@@ -69,7 +69,7 @@ export function Dialog({
   const id = useId();
   const titleId = `${id}-title`;
   const boxRef = useRef<HTMLDivElement>(null);
-  const pressedBackdrop = useRef(false);
+  const pressedBackdropRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -104,17 +104,17 @@ export function Dialog({
   // mousedown happens before focus is restored, and only when the press
   // also started on the backdrop (a drag out of a text field doesn't close).
   const onBackdropMouseDown = (event: MouseEvent<HTMLDivElement>) => {
-    pressedBackdrop.current = event.target === event.currentTarget;
+    pressedBackdropRef.current = event.target === event.currentTarget;
   };
   const onBackdropClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (pressedBackdrop.current && event.target === event.currentTarget) {
+    if (pressedBackdropRef.current && event.target === event.currentTarget) {
       onClose?.(event, "backdropClick");
     }
-    pressedBackdrop.current = false;
+    pressedBackdropRef.current = false;
   };
 
   return createPortal(
-    <DialogTitleIdContext.Provider value={titleId}>
+    <DialogTitleIdContext value={titleId}>
       <div
         {...{ [OVERLAY_ATTR]: "" }}
         className={cn(
@@ -149,7 +149,7 @@ export function Dialog({
           {children}
         </div>
       </div>
-    </DialogTitleIdContext.Provider>,
+    </DialogTitleIdContext>,
     document.body,
   );
 }
@@ -160,7 +160,7 @@ export function DialogTitle({
   children,
   ...rest
 }: HTMLAttributes<HTMLHeadingElement>) {
-  const contextId = useContext(DialogTitleIdContext);
+  const contextId = use(DialogTitleIdContext);
   return (
     <h2
       id={id ?? contextId}

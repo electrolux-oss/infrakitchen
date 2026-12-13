@@ -177,7 +177,9 @@ const DiffRow = ({ line }: { line: DiffLine }) => {
 export const PlanDiff = ({ lines }: { lines: string[] }) => {
   const parsed = useMemo(() => classifyLines(lines), [lines]);
   const segments = useMemo(() => computeSegments(parsed), [parsed]);
-  const [expandedFolds, setExpandedFolds] = useState<Set<number>>(new Set());
+  const [expandedFolds, setExpandedFolds] = useState<Set<number>>(
+    () => new Set(),
+  );
   const [showAll, setShowAll] = useState(false);
 
   const hasFolds = segments.some((segment) => segment.kind === "fold");
@@ -185,6 +187,7 @@ export const PlanDiff = ({ lines }: { lines: string[] }) => {
   const renderRange = (start: number, end: number) =>
     parsed
       .slice(start, end + 1)
+      // eslint-disable-next-line @eslint-react/no-array-index-key -- the line's position in the parsed plan is its identity
       .map((line, offset) => <DiffRow key={start + offset} line={line} />);
 
   return (

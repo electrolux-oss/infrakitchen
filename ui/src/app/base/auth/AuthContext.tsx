@@ -1,9 +1,9 @@
 import React, {
   createContext,
   useCallback,
-  useContext,
   useEffect,
   useState,
+  use,
 } from "react";
 
 import { jwtDecode } from "jwt-decode";
@@ -134,11 +134,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const value: AuthContextType = { user, login, logout, loading };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext value={value}>{children}</AuthContext>;
 };
 
 export const useAuth = () => {
-  const context = useContext(AuthContext);
+  const context = use(AuthContext);
   if (context === undefined) {
     throw new Error("useAuth must be used within an AuthProvider");
   }

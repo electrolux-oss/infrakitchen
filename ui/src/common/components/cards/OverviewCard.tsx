@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { use } from "react";
 
 import { EntityContext } from "../../context/EntityContext";
 import { EntityRefreshButton } from "../buttons/EntityRefreshButton";
@@ -23,7 +23,7 @@ export const OverviewCard = (props: BaseCardProps) => {
   // mounts its context there (useContext returns undefined elsewhere), and
   // EntityRefreshButton reads it via useEntityProvider, which throws if the
   // context is missing.
-  const showRefresh = !!useContext(EntityContext);
+  const showRefresh = !!use(EntityContext);
 
   // Build the header actions in one expression so CardHeader's action slot
   // stays empty (undefined) when there is nothing to show.

@@ -1,10 +1,10 @@
-import { useContext, useEffect } from "react";
+import { useEffect, use } from "react";
 
 import { ConfigContext, PRODUCT_NAME } from "../context/ConfigContext";
 
 export const useDocumentTitle = (title?: string) => {
   // ConfigContext already falls back to the default name; this covers use outside its provider
-  const platformName = useContext(ConfigContext)?.platformName ?? PRODUCT_NAME;
+  const platformName = use(ConfigContext)?.platformName ?? PRODUCT_NAME;
 
   useEffect(() => {
     if (!title) return;

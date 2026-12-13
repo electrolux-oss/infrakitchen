@@ -23,13 +23,14 @@ export function ClickAwayListener({
   children,
 }: ClickAwayListenerProps) {
   const nodeRef = useRef<HTMLElement | null>(null);
-  const handler = useRef(onClickAway);
-  handler.current = onClickAway;
+  const handlerRef = useRef(onClickAway);
+  handlerRef.current = onClickAway;
 
   useEffect(() => {
     const listener = (event: globalThis.MouseEvent | TouchEvent) => {
       const node = nodeRef.current;
-      if (node && !node.contains(event.target as Node)) handler.current(event);
+      if (node && !node.contains(event.target as Node))
+        handlerRef.current(event);
     };
     document.addEventListener("click", listener);
     document.addEventListener("touchend", listener);
@@ -44,5 +45,6 @@ export function ClickAwayListener({
     nodeRef.current = node;
     setRef(childRef, node);
   };
+  // eslint-disable-next-line @eslint-react/no-clone-element -- attaches the listener ref to the single child
   return cloneElement(children, { ref });
 }

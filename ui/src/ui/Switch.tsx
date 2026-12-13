@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { Ref } from "react";
 
 import { cn } from "../utils/cn";
 
@@ -10,10 +10,12 @@ export type SwitchProps = SelectionControlProps;
  * daisyUI `toggle`. Small (the default) and medium reserve a fixed
  * footprint, so rows don't shift.
  */
-export const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch(
-  { className, size = "small", ...props },
+export const Switch = function Switch({
   ref,
-) {
+  className,
+  size = "small",
+  ...props
+}: SwitchProps & { ref?: Ref<HTMLInputElement> }) {
   return (
     <input
       ref={ref}
@@ -28,4 +30,4 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch(
       )}
     />
   );
-});
+};

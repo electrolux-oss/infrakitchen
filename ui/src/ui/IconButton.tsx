@@ -1,9 +1,4 @@
-import {
-  AnchorHTMLAttributes,
-  ButtonHTMLAttributes,
-  forwardRef,
-  Ref,
-} from "react";
+import { AnchorHTMLAttributes, ButtonHTMLAttributes, Ref } from "react";
 
 import { cn } from "../utils/cn";
 
@@ -28,23 +23,20 @@ export type IconButtonProps = IconButtonOwnProps &
  * the muted text color. Small (the default) is 36px with a 16px
  * icon; medium is 40px with a 24px icon.
  */
-export const IconButton = forwardRef<
-  HTMLButtonElement | HTMLAnchorElement,
-  IconButtonProps
->(function IconButton(
-  {
-    size = "small",
-    edge = false,
-    className,
-    href,
-    target,
-    rel,
-    type = "button",
-    children,
-    ...rest
-  },
+export const IconButton = function IconButton({
   ref,
-) {
+  size = "small",
+  edge = false,
+  className,
+  href,
+  target,
+  rel,
+  type = "button",
+  children,
+  ...rest
+}: IconButtonProps & {
+  ref?: Ref<HTMLButtonElement | HTMLAnchorElement>;
+}) {
   const classes = cn(
     BUTTON_BASE,
     "d-btn-square min-h-0 border-0 bg-transparent p-1 hover:bg-hover active:bg-selected disabled:bg-transparent disabled:text-disabled",
@@ -81,4 +73,4 @@ export const IconButton = forwardRef<
       {children}
     </button>
   );
-});
+};

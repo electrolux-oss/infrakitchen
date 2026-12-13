@@ -14,7 +14,7 @@ export function usePersistedPagination(
 ) {
   const { get, setKey } = useLocalStorage<Record<string, number>>();
 
-  const [paginationModel, setModel] = useState<PaginationModel>(() => {
+  const [model, setModel] = useState<PaginationModel>(() => {
     const saved = get(storageKey);
     const valid =
       typeof saved === "number" &&
@@ -35,5 +35,5 @@ export function usePersistedPagination(
     [setKey, storageKey],
   );
 
-  return [paginationModel, setPaginationModel] as const;
+  return [model, setPaginationModel] as const;
 }

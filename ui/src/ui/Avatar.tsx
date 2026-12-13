@@ -1,4 +1,4 @@
-import { forwardRef, HTMLAttributes } from "react";
+import { HTMLAttributes, Ref } from "react";
 
 import { cn } from "../utils/cn";
 
@@ -8,10 +8,14 @@ export interface AvatarProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /** Round initials/image avatar (daisyUI `avatar`). */
-export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(function Avatar(
-  { src, alt, className, children, ...rest },
+export const Avatar = function Avatar({
   ref,
-) {
+  src,
+  alt,
+  className,
+  children,
+  ...rest
+}: AvatarProps & { ref?: Ref<HTMLDivElement> }) {
   return (
     <div
       ref={ref}
@@ -28,4 +32,4 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(function Avatar(
       )}
     </div>
   );
-});
+};

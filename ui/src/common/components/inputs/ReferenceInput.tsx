@@ -1,4 +1,4 @@
-import React, { useEffect, forwardRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import { InfraKitchenApi } from "../../../api/InfraKitchenApi";
 import { IkEntity } from "../../../types";
@@ -32,7 +32,7 @@ interface ReferenceInputProps {
   error?: boolean;
   showFields?: Array<string>;
   helpertext?: string;
-  buffer: Record<string, IkEntity>;
+  buffer: Record<string, IkEntity | IkEntity[]>;
   bufferKey?: string;
   setBuffer: (selectedEntity: any) => void;
   optionFilter?: (option: IkEntity) => boolean;
@@ -46,7 +46,10 @@ interface ReferenceInputProps {
   [key: string]: any; // Allow additional props
 }
 
-const ReferenceInput = forwardRef<any, ReferenceInputProps>((props, _ref) => {
+const ReferenceInput = ({
+  ref: _ref,
+  ...props
+}: ReferenceInputProps & { ref?: React.Ref<any> }) => {
   const {
     ikApi,
     onChange,
@@ -71,7 +74,10 @@ const ReferenceInput = forwardRef<any, ReferenceInputProps>((props, _ref) => {
   const graphqlEntityName = pluralEntityToGraphql(entity_name);
   const graphqlCountName = `${graphqlEntityName}Count`;
   const resolvedBufferKey = bufferKey || entity_name;
-  const allOptions: IkEntity[] = buffer[resolvedBufferKey] || [];
+  const bufferedOptions = buffer[resolvedBufferKey];
+  const allOptions: IkEntity[] = Array.isArray(bufferedOptions)
+    ? bufferedOptions
+    : [];
   const options: IkEntity[] = optionFilter
     ? allOptions.filter(optionFilter)
     : allOptions;
@@ -117,7 +123,7 @@ const ReferenceInput = forwardRef<any, ReferenceInputProps>((props, _ref) => {
     }
     const accessQuery = buildAccessQueryParts(access, includeIds);
     ikApi
-      .graphqlRequest(
+      .graphqlRequest<{ [key: string]: IkEntity[] | number }>(
         `query ReferenceInput($filter: JSON, $sort: [String!], $range: [Int!]${accessQuery.varDefs}) {
                 ${graphqlEntityName}(filter: $filter, sort: $sort, range: $range${accessQuery.args}) {
                   ${buildGraphqlFields(["id", ...queryFields])}
@@ -131,7 +137,7 @@ const ReferenceInput = forwardRef<any, ReferenceInputProps>((props, _ref) => {
           ...accessQuery.variables,
         },
       )
-      .then((response: { [key: string]: IkEntity[] | number }) => {
+      .then((response) => {
         const data = (response[graphqlEntityName] as IkEntity[]) || [];
         if (data.length === 0 && otherProps.required === true) {
           setWarning(
@@ -206,7 +212,7 @@ const ReferenceInput = forwardRef<any, ReferenceInputProps>((props, _ref) => {
       )}
     </FormControl>
   );
-});
+};
 
 ReferenceInput.displayName = "ReferenceInput";
 export default ReferenceInput;

@@ -2,12 +2,12 @@ import {
   createContext,
   ReactNode,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
+  use,
 } from "react";
 
 import {
@@ -331,11 +331,11 @@ export const TaskQueueProvider = ({ children }: { children: ReactNode }) => {
   }, [resyncVersion, refresh]);
 
   // Tasks first seen in an event lack the entity, creator and worker names
-  const pendingDetails = useRef(new Set<string>());
-  const detailsTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pendingDetailsRef = useRef(new Set<string>());
+  const detailsTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const fetchDetails = useCallback(() => {
-    const ids = [...pendingDetails.current];
-    pendingDetails.current.clear();
+    const ids = [...pendingDetailsRef.current];
+    pendingDetailsRef.current.clear();
     if (ids.length === 0) return;
     ikApi
       .graphqlRequest<{ taskQueueItems: GqlTaskQueueItem[] }>(
@@ -350,11 +350,11 @@ export const TaskQueueProvider = ({ children }: { children: ReactNode }) => {
       )
       .catch(() => {});
   }, [ikApi]);
-  useEffect(() => () => clearTimeout(detailsTimer.current), []);
+  useEffect(() => () => clearTimeout(detailsTimerRef.current), []);
 
   // Count of an incomplete store comes from the server
-  const backlogTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(backlogTimer.current), []);
+  const backlogTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(backlogTimerRef.current), []);
 
   useEffect(() => {
     const raw = event?._entity_name === "task" ? event.task_queue_item : null;
@@ -371,14 +371,14 @@ export const TaskQueueProvider = ({ children }: { children: ReactNode }) => {
       prev.creatorName === undefined ||
       (!!task.workerId && task.workerId !== prev.workerId);
     if (ACTIVE_STATUSES.includes(task.status as string) && needsDetails) {
-      pendingDetails.current.add(task.id);
-      clearTimeout(detailsTimer.current);
-      detailsTimer.current = setTimeout(fetchDetails, DETAILS_DEBOUNCE_MS);
+      pendingDetailsRef.current.add(task.id);
+      clearTimeout(detailsTimerRef.current);
+      detailsTimerRef.current = setTimeout(fetchDetails, DETAILS_DEBOUNCE_MS);
     }
     // Throttled, not debounced: a busy queue sends events without pause
-    if (!stateRef.current.complete && !backlogTimer.current) {
-      backlogTimer.current = setTimeout(() => {
-        backlogTimer.current = undefined;
+    if (!stateRef.current.complete && !backlogTimerRef.current) {
+      backlogTimerRef.current = setTimeout(() => {
+        backlogTimerRef.current = undefined;
         refresh();
       }, BACKLOG_REFRESH_MS);
     }
@@ -458,15 +458,11 @@ export const TaskQueueProvider = ({ children }: { children: ReactNode }) => {
     ],
   );
 
-  return (
-    <TaskQueueContext.Provider value={value}>
-      {children}
-    </TaskQueueContext.Provider>
-  );
+  return <TaskQueueContext value={value}>{children}</TaskQueueContext>;
 };
 
 export const useTaskQueue = () => {
-  const context = useContext(TaskQueueContext);
+  const context = use(TaskQueueContext);
   if (!context) {
     throw new Error("useTaskQueue must be used within a TaskQueueProvider");
   }

@@ -105,6 +105,7 @@ export function DataCardList<R = any>({
                 : [index === 0 ? "border-t-0" : "border-t", "border-t-divider"],
               "px-4 py-3",
             )}
+            // eslint-disable-next-line @eslint-react/no-array-index-key -- placeholder skeleton rows
             key={index}
           >
             <Skeleton variant="text" width="60%" height={24} />
@@ -164,6 +165,7 @@ export function DataCardList<R = any>({
 
           return (
             <div
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- fallback when the row has no id
               key={id ?? index}
               role="listitem"
               aria-current={active || undefined}

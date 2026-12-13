@@ -135,7 +135,7 @@ export function Tooltip({
   const id = useId();
   const anchorRef = useRef<HTMLElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<ReturnType<
     typeof computePosition
@@ -145,18 +145,18 @@ export function Tooltip({
 
   const show = useCallback(
     (delay: number) => {
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setOpen(true), delay);
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setOpen(true), delay);
     },
     [setOpen],
   );
   const hide = useCallback(() => {
-    clearTimeout(timer.current);
+    clearTimeout(timerRef.current);
     setOpen(false);
     setPosition(null);
   }, []);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const place = useCallback(() => {
     const anchor = anchorRef.current;
@@ -206,6 +206,7 @@ export function Tooltip({
     setRef(childRef, node);
   };
 
+  // eslint-disable-next-line @eslint-react/no-clone-element -- attaches the anchor ref and aria props to the child
   const child = cloneElement(children, {
     ref: mergedRef,
     "aria-label":

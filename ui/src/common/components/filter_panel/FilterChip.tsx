@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useReducer, Ref } from "react";
 
 import { HeroXMarkIcon } from "../../../icons";
 import { Tooltip } from "../../../ui";
@@ -27,7 +27,7 @@ function useValueLabels(clause: FilterClause, field?: FilterableField) {
   }, [clause.operator, clause.value]);
 
   const resolve = field?.loadReferenceOptions?.resolveByIds;
-  const [, setResolvedVersion] = useState(0);
+  const [, bumpResolvedVersion] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     if (!resolve) return;
@@ -37,7 +37,7 @@ function useValueLabels(clause: FilterClause, field?: FilterableField) {
     resolve(missing)
       .then((options) => {
         options.forEach((o) => referenceLabelCache.set(o.value, o.label));
-        if (active) setResolvedVersion((n) => n + 1);
+        if (active) bumpResolvedVersion();
       })
       .catch(() => undefined);
     return () => {
@@ -70,63 +70,68 @@ interface FilterChipProps {
 }
 
 /** One filter in the bar: "Field operator value", click to edit, × to remove. */
-export const FilterChip = forwardRef<HTMLSpanElement, FilterChipProps>(
-  function FilterChip({ clause, field, active, onEdit, onRemove }, ref) {
-    const labels = useValueLabels(clause, field);
-    const fieldLabel = field?.label ?? clause.field;
-    const operatorLabel = OPERATOR_LABELS[clause.operator];
-    const complete = isClauseComplete(clause);
-    const quote = field?.valueType === "text";
-    const summary = summarize(labels, quote);
-    const fullText = [fieldLabel, operatorLabel, labels.join(", ")]
-      .filter(Boolean)
-      .join(" ");
+export const FilterChip = function FilterChip({
+  ref,
+  clause,
+  field,
+  active,
+  onEdit,
+  onRemove,
+}: FilterChipProps & { ref?: Ref<HTMLSpanElement> }) {
+  const labels = useValueLabels(clause, field);
+  const fieldLabel = field?.label ?? clause.field;
+  const operatorLabel = OPERATOR_LABELS[clause.operator];
+  const complete = isClauseComplete(clause);
+  const quote = field?.valueType === "text";
+  const summary = summarize(labels, quote);
+  const fullText = [fieldLabel, operatorLabel, labels.join(", ")]
+    .filter(Boolean)
+    .join(" ");
 
-    // Only explain what the chip can't show: a draft, or a shortened summary.
-    const truncated = labels.length > MAX_SHOWN_VALUES || summary.length > 32;
-    const tooltip = active
-      ? null
-      : !complete
-        ? "Not applied yet: choose a value"
-        : truncated
-          ? fullText
-          : null;
+  // Only explain what the chip can't show: a draft, or a shortened summary.
+  const truncated = labels.length > MAX_SHOWN_VALUES || summary.length > 32;
+  const tooltip = active
+    ? null
+    : !complete
+      ? "Not applied yet: choose a value"
+      : truncated
+        ? fullText
+        : null;
 
-    return (
-      <Tooltip title={tooltip}>
-        <span
-          ref={ref}
-          className={cn(
-            "inline-flex h-7 max-w-full min-w-0 items-center rounded-full border text-body2 transition-colors",
-            complete
-              ? "border-divider bg-paper text-fg"
-              : "border-dashed border-fg-muted/60 bg-transparent text-fg-muted",
-            active && "border-primary ring-2 ring-primary/20",
-          )}
+  return (
+    <Tooltip title={tooltip}>
+      <span
+        ref={ref}
+        className={cn(
+          "inline-flex h-7 max-w-full min-w-0 items-center rounded-full border text-body2 transition-colors",
+          complete
+            ? "border-divider bg-paper text-fg"
+            : "border-dashed border-fg-muted/60 bg-transparent text-fg-muted",
+          active && "border-primary ring-2 ring-primary/20",
+        )}
+      >
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-haspopup="dialog"
+          aria-expanded={active}
+          className="flex h-full min-w-0 cursor-pointer items-center gap-1 rounded-l-full border-0 bg-transparent py-0 pr-1 pl-3 text-inherit focus-visible:outline-2 focus-visible:outline-primary/35"
         >
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-haspopup="dialog"
-            aria-expanded={active}
-            className="flex h-full min-w-0 cursor-pointer items-center gap-1 rounded-l-full border-0 bg-transparent py-0 pr-1 pl-3 text-inherit focus-visible:outline-2 focus-visible:outline-primary/35"
-          >
-            <span className="shrink-0 font-semibold">{fieldLabel}</span>
-            <span className="shrink-0 text-fg-muted">{operatorLabel}</span>
-            {summary && (
-              <span className="max-w-60 min-w-0 truncate">{summary}</span>
-            )}
-          </button>
-          <button
-            type="button"
-            aria-label={`Remove ${fieldLabel} filter`}
-            onClick={onRemove}
-            className="mr-1 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-primary/35 [&_svg]:text-sm"
-          >
-            <HeroXMarkIcon />
-          </button>
-        </span>
-      </Tooltip>
-    );
-  },
-);
+          <span className="shrink-0 font-semibold">{fieldLabel}</span>
+          <span className="shrink-0 text-fg-muted">{operatorLabel}</span>
+          {summary && (
+            <span className="max-w-60 min-w-0 truncate">{summary}</span>
+          )}
+        </button>
+        <button
+          type="button"
+          aria-label={`Remove ${fieldLabel} filter`}
+          onClick={onRemove}
+          className="mr-1 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-primary/35 [&_svg]:text-sm"
+        >
+          <HeroXMarkIcon />
+        </button>
+      </span>
+    </Tooltip>
+  );
+};

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo } from "react";
+import { createContext, useEffect, useMemo, use } from "react";
 
 import {
   Handle,
@@ -55,7 +55,7 @@ export function WiringNodeView({
   data,
   selected,
 }: NodeProps<WiringFlowNode>) {
-  const actions = useContext(WiringNodeActionsContext);
+  const actions = use(WiringNodeActionsContext);
   const updateNodeInternals = useUpdateNodeInternals();
   const { spec, wired, wiredKey, expanded } = data;
 

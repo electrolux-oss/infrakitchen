@@ -9,7 +9,7 @@ import { getNotificationEntityLink } from "./notificationLinks";
 export const GlobalNotificationPopup = () => {
   const { notification, markNotificationsRead } = useNotificationProvider();
   const { linkPrefix } = useConfig();
-  const lastSourceId = useRef<string | null>(null);
+  const lastSourceIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!notification) return;
@@ -25,8 +25,8 @@ export const GlobalNotificationPopup = () => {
       ]
         .filter(Boolean)
         .join("|");
-    if (sourceId === lastSourceId.current) return; // simple dedupe
-    lastSourceId.current = sourceId;
+    if (sourceId === lastSourceIdRef.current) return; // simple dedupe
+    lastSourceIdRef.current = sourceId;
 
     const severity = (notification.status || "info") as
       "default" | "error" | "success" | "warning" | "info";

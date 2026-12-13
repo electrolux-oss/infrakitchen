@@ -1,9 +1,4 @@
-import {
-  forwardRef,
-  HTMLAttributes,
-  KeyboardEvent,
-  LiHTMLAttributes,
-} from "react";
+import { HTMLAttributes, KeyboardEvent, LiHTMLAttributes, Ref } from "react";
 
 import { cn } from "../utils/cn";
 
@@ -37,31 +32,27 @@ export interface ListItemProps extends LiHTMLAttributes<HTMLLIElement> {
   disableGutters?: boolean;
 }
 
-export const ListItem = forwardRef<HTMLLIElement, ListItemProps>(
-  function ListItem(
-    {
-      dense,
-      disablePadding = false,
-      disableGutters = false,
-      className,
-      ...rest
-    },
-    ref,
-  ) {
-    return (
-      <li
-        ref={ref}
-        className={cn(
-          "relative flex w-full items-center text-left",
-          !disablePadding && (dense ? "py-1" : "py-2"),
-          !disablePadding && !disableGutters && "px-4",
-          className,
-        )}
-        {...rest}
-      />
-    );
-  },
-);
+export const ListItem = function ListItem({
+  ref,
+  dense,
+  disablePadding = false,
+  disableGutters = false,
+  className,
+  ...rest
+}: ListItemProps & { ref?: Ref<HTMLLIElement> }) {
+  return (
+    <li
+      ref={ref}
+      className={cn(
+        "relative flex w-full items-center text-left",
+        !disablePadding && (dense ? "py-1" : "py-2"),
+        !disablePadding && !disableGutters && "px-4",
+        className,
+      )}
+      {...rest}
+    />
+  );
+};
 
 export interface ListItemButtonProps extends HTMLAttributes<HTMLDivElement> {
   selected?: boolean;
@@ -71,43 +62,39 @@ export interface ListItemButtonProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /** Clickable list row; Enter and Space activate it. */
-export const ListItemButton = forwardRef<HTMLDivElement, ListItemButtonProps>(
-  function ListItemButton(
-    {
-      selected = false,
-      disabled = false,
-      dense = false,
-      alignItems = "center",
-      className,
-      onKeyDown,
-      ...rest
-    },
-    ref,
-  ) {
-    return (
-      <div
-        ref={ref}
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-disabled={disabled || undefined}
-        aria-selected={selected || undefined}
-        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-          onKeyDown?.(event);
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            event.currentTarget.click();
-          }
-        }}
-        className={cn(
-          "flex min-w-0 grow cursor-pointer px-4 text-left outline-none hover:bg-hover focus-visible:bg-hover",
-          dense ? "py-1" : "py-2",
-          alignItems === "flex-start" ? "items-start" : "items-center",
-          selected && "bg-selected hover:bg-selected",
-          disabled && "pointer-events-none opacity-40",
-          className,
-        )}
-        {...rest}
-      />
-    );
-  },
-);
+export const ListItemButton = function ListItemButton({
+  ref,
+  selected = false,
+  disabled = false,
+  dense = false,
+  alignItems = "center",
+  className,
+  onKeyDown,
+  ...rest
+}: ListItemButtonProps & { ref?: Ref<HTMLDivElement> }) {
+  return (
+    <div
+      ref={ref}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || undefined}
+      aria-selected={selected || undefined}
+      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        onKeyDown?.(event);
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          event.currentTarget.click();
+        }
+      }}
+      className={cn(
+        "flex min-w-0 grow cursor-pointer px-4 text-left outline-none hover:bg-hover focus-visible:bg-hover",
+        dense ? "py-1" : "py-2",
+        alignItems === "flex-start" ? "items-start" : "items-center",
+        selected && "bg-selected hover:bg-selected",
+        disabled && "pointer-events-none opacity-40",
+        className,
+      )}
+      {...rest}
+    />
+  );
+};

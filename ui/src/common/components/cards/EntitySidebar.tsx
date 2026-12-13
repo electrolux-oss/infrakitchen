@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext } from "react";
+import { createContext, ReactNode, use } from "react";
 
 import { Card } from "../../../ui";
 import { CountLabel } from "../labels/CountLabel";
@@ -14,7 +14,7 @@ export interface EntitySidebarLayoutProps {
 const EntitySidebarContext = createContext<ReactNode>(null);
 
 /** Context sidebar supplied by the surrounding EntitySidebarLayout, if any. */
-export const useEntitySidebar = () => useContext(EntitySidebarContext);
+export const useEntitySidebar = () => use(EntitySidebarContext);
 
 /**
  * Entity detail layout: the tab bar spans the full page width and
@@ -26,12 +26,12 @@ export const EntitySidebarLayout = ({
   sidebar,
   banner,
 }: EntitySidebarLayoutProps) => (
-  <EntitySidebarContext.Provider value={sidebar}>
+  <EntitySidebarContext value={sidebar}>
     <div className="flex w-full min-w-0 flex-col gap-4">
       {banner}
       {children}
     </div>
-  </EntitySidebarContext.Provider>
+  </EntitySidebarContext>
 );
 
 export interface EntitySidebarProps {

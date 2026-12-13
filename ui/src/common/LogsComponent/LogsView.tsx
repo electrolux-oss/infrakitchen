@@ -54,12 +54,12 @@ export const LogsView = (props: {
 
   const [logs, setLogs] = useState<GqlLog[]>([]);
   const [hasMore, setHasMore] = useState(true);
-  const isFetching = useRef(false);
+  const isFetchingRef = useRef(false);
   const indexRef = useRef(1);
 
   const fetchMoreData = useCallback(() => {
-    if (isFetching.current) return; // prevent concurrent fetches
-    isFetching.current = true;
+    if (isFetchingRef.current) return; // prevent concurrent fetches
+    isFetchingRef.current = true;
 
     const filter: Record<string, string | number> = { entity_id: entityId };
     if (auditLogId) {
@@ -91,7 +91,7 @@ export const LogsView = (props: {
       })
       .catch(() => setHasMore(false))
       .finally(() => {
-        isFetching.current = false;
+        isFetchingRef.current = false;
       });
   }, [ikApi, entityId, auditLogId, traceId, executionTime]);
 
