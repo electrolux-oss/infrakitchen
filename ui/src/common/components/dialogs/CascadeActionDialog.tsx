@@ -212,7 +212,7 @@ export const CascadeActionDialog = ({
   const [preview, setPreview] = useState<GqlResourceCascadeNode[] | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
   const excludeIds = [...excluded].sort();
   const excludeKey = excludeIds.join(",");
 

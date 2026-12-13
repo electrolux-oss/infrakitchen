@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { Ref } from "react";
 
 import { useConfig } from "../../common";
 import {
@@ -22,10 +22,11 @@ type WorkerTemplateSelectProps = Omit<
  * An empty value means the global default template is used,
  * or static workers when no default is set.
  */
-export const WorkerTemplateSelect = forwardRef<
-  HTMLElement,
-  WorkerTemplateSelectProps
->(({ helperText, ...props }, ref) => {
+export const WorkerTemplateSelect = ({
+  ref,
+  helperText,
+  ...props
+}: WorkerTemplateSelectProps & { ref?: Ref<HTMLElement> }) => {
   const { ikApi } = useConfig();
   if (!useCanSelectWorkerTemplate()) return null;
   return (
@@ -54,6 +55,6 @@ export const WorkerTemplateSelect = forwardRef<
       }
     />
   );
-});
+};
 
 WorkerTemplateSelect.displayName = "WorkerTemplateSelect";

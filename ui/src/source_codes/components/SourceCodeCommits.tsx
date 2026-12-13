@@ -204,12 +204,12 @@ export const SourceCodeCommits = ({
   );
 
   // A shared link opens the page of its commit.
-  const initialSha = useRef(highlightedSha);
+  const initialShaRef = useRef(highlightedSha);
   useEffect(() => {
-    if (initialSha.current) {
+    if (initialShaRef.current) {
       void jumpToCommit(
-        initialSha.current,
-        `Commit ${initialSha.current.slice(0, 7)} is not on ${branch}`,
+        initialShaRef.current,
+        `Commit ${initialShaRef.current.slice(0, 7)} is not on ${branch}`,
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

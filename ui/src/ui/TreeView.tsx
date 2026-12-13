@@ -5,10 +5,10 @@ import {
   MouseEvent,
   ReactNode,
   SyntheticEvent,
-  useContext,
   useLayoutEffect,
   useRef,
   useState,
+  use,
 } from "react";
 
 import { HeroChevronDownIcon } from "../icons";
@@ -218,7 +218,7 @@ export function TreeView<Multiple extends boolean | undefined = undefined>({
   };
 
   return (
-    <TreeContext.Provider value={context}>
+    <TreeContext value={context}>
       <ul
         ref={rootRef}
         role="tree"
@@ -229,7 +229,7 @@ export function TreeView<Multiple extends boolean | undefined = undefined>({
       >
         {children}
       </ul>
-    </TreeContext.Provider>
+    </TreeContext>
   );
 }
 
@@ -250,10 +250,11 @@ export function TreeItem({
   className,
   children,
 }: TreeItemProps) {
-  const tree = useContext(TreeContext);
-  const level = useContext(LevelContext);
+  const tree = use(TreeContext);
+  const level = use(LevelContext);
   if (!tree) throw new Error("TreeItem must be rendered inside a TreeView");
 
+  // eslint-disable-next-line @eslint-react/no-children-to-array -- only checks whether nested items exist
   const hasChildren = Children.toArray(children).length > 0;
   const expanded = hasChildren && tree.isExpanded(itemId);
   const selected = tree.isSelected(itemId);
@@ -307,9 +308,7 @@ export function TreeItem({
       {hasChildren && (
         <Collapse in={expanded} inert={!expanded}>
           <ul role="group" className="m-0 list-none p-0 pl-4">
-            <LevelContext.Provider value={level + 1}>
-              {children}
-            </LevelContext.Provider>
+            <LevelContext value={level + 1}>{children}</LevelContext>
           </ul>
         </Collapse>
       )}

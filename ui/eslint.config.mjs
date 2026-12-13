@@ -1,9 +1,9 @@
 import { defineConfig } from "eslint/config";
-import { fixupConfigRules, fixupPluginRules } from "@eslint/compat";
+import { fixupConfigRules } from "@eslint/compat";
 import typescriptEslint from "@typescript-eslint/eslint-plugin";
-import react from "eslint-plugin-react";
+import eslintReact from "@eslint-react/eslint-plugin";
 import unusedImports from "eslint-plugin-unused-imports";
-import importPlugin from "eslint-plugin-import";
+import importPlugin from "eslint-plugin-import-x";
 import globals from "globals";
 import tsParser from "@typescript-eslint/parser";
 import path from "node:path";
@@ -23,21 +23,21 @@ export default defineConfig([
   { ignores: ["**/dist/**", "**/node_modules/**"] },
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
-    extends: fixupConfigRules(
-      compat.extends(
-        "eslint:recommended",
-        "plugin:react/recommended",
-        "plugin:react/jsx-runtime",
-        "plugin:react-hooks/recommended",
-        "prettier",
+    extends: [
+      ...fixupConfigRules(
+        compat.extends(
+          "eslint:recommended",
+          "plugin:react-hooks/recommended",
+          "prettier",
+        ),
       ),
-    ),
+      eslintReact.configs["recommended-typescript"],
+    ],
 
     plugins: {
       "@typescript-eslint": typescriptEslint,
-      react: fixupPluginRules(react),
       "unused-imports": unusedImports,
-      import: importPlugin,
+      "import-x": importPlugin,
     },
 
     languageOptions: {
@@ -51,17 +51,11 @@ export default defineConfig([
       parser: tsParser,
     },
 
-    settings: {
-      react: {
-        version: "detect",
-      },
-    },
-
     rules: {
       "no-console": "error",
       "no-unused-vars": "off",
       "unused-imports/no-unused-imports": "error",
-      "import/prefer-default-export": "off",
+      "import-x/prefer-default-export": "off",
       "react-hooks/exhaustive-deps": "error",
       "react-hooks/immutability": "off",
       "react-hooks/incompatible-library": "off",
@@ -69,7 +63,19 @@ export default defineConfig([
       "react-hooks/refs": "off",
       "react-hooks/set-state-in-effect": "off",
 
-      "import/order": [
+      // Hook rules are owned by eslint-plugin-react-hooks (tuned above);
+      // turn off the @eslint-react duplicates so findings aren't reported twice.
+      "@eslint-react/error-boundaries": "off",
+      "@eslint-react/exhaustive-deps": "off",
+      "@eslint-react/purity": "off",
+      "@eslint-react/rules-of-hooks": "off",
+      "@eslint-react/set-state-in-effect": "off",
+      "@eslint-react/set-state-in-render": "off",
+      "@eslint-react/static-components": "off",
+      "@eslint-react/unsupported-syntax": "off",
+      "@eslint-react/use-memo": "off",
+
+      "import-x/order": [
         "error",
         {
           groups: [

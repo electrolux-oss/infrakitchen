@@ -38,7 +38,9 @@ export const McpConsentPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [fullAccess, setFullAccess] = useState(false);
-  const [selectedScopes, setSelectedScopes] = useState<Set<string>>(new Set());
+  const [selectedScopes, setSelectedScopes] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [initialised, setInitialised] = useState(false);
 
   useEffect(() => {
@@ -46,14 +48,19 @@ export const McpConsentPage = () => {
       setError("Missing authorization request.");
       return;
     }
+    const controller = new AbortController();
     fetch(`${API_BASE}/${encodeURIComponent(txn)}`, {
       credentials: "same-origin",
+      signal: controller.signal,
     })
       .then(async (response) => {
         if (!response.ok) throw new Error(await errorMessage(response));
         setRequest(await response.json());
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
   }, [txn]);
 
   // Default selection: what the client asked for (capped at what the user may

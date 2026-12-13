@@ -59,6 +59,7 @@ export function Pagination({
       {pageItems(count, page, siblingCount).map((item, index) =>
         item === "gap" ? (
           <span
+            // eslint-disable-next-line @eslint-react/no-array-index-key -- gap markers have no identity beyond position
             key={`gap-${index}`}
             className="min-w-[26px] text-center text-fg"
           >

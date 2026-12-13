@@ -1,10 +1,10 @@
 import {
   createContext,
-  useContext,
   useState,
   ReactNode,
   useCallback,
   useMemo,
+  use,
 } from "react";
 
 import { InfraKitchenApi } from "../../api/InfraKitchenApi";
@@ -214,13 +214,11 @@ export const ConfigProvider = ({
     [config, getBootstrapConfig, platformNamePreview, setAnnouncements],
   );
 
-  return (
-    <ConfigContext.Provider value={value}>{children}</ConfigContext.Provider>
-  );
+  return <ConfigContext value={value}>{children}</ConfigContext>;
 };
 
 export const useConfig = () => {
-  const context = useContext(ConfigContext);
+  const context = use(ConfigContext);
   if (!context) {
     throw new Error("useConfig must be used within a ConfigProvider");
   }

@@ -56,8 +56,8 @@ export const EntityPreviewHostProvider = ({
   );
 
   return (
-    <EntityPreviewHostContext.Provider value={host}>
-      <EntityPeekContext.Provider value={peekState}>
+    <EntityPreviewHostContext value={host}>
+      <EntityPeekContext value={peekState}>
         {children}
         {peekState.peek && (
           <EntityPreview
@@ -66,7 +66,7 @@ export const EntityPreviewHostProvider = ({
             onClose={clear}
           />
         )}
-      </EntityPeekContext.Provider>
-    </EntityPreviewHostContext.Provider>
+      </EntityPeekContext>
+    </EntityPreviewHostContext>
   );
 };

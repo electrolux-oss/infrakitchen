@@ -1,4 +1,4 @@
-import { FC, forwardRef, useState } from "react";
+import { FC, useState, Ref } from "react";
 
 import MDEditor from "@uiw/react-md-editor/nohighlight";
 
@@ -116,8 +116,11 @@ const MarkdownEditorInner: FC<MarkdownEditorProps> = ({
   );
 };
 
-export const MarkdownEditor = forwardRef<HTMLDivElement, MarkdownEditorProps>(
-  (props, _ref) => <MarkdownEditorInner {...props} />,
+export const MarkdownEditor = ({
+  ref: _ref,
+  ...props
+}: MarkdownEditorProps & { ref?: Ref<HTMLDivElement> }) => (
+  <MarkdownEditorInner {...props} />
 );
 
 MarkdownEditor.displayName = "MarkdownEditor";

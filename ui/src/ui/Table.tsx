@@ -3,7 +3,7 @@ import {
   HTMLAttributes,
   TdHTMLAttributes,
   ThHTMLAttributes,
-  useContext,
+  use,
 } from "react";
 
 import { cn } from "../utils/cn";
@@ -33,8 +33,8 @@ export function Table({
   ...rest
 }: TableProps) {
   return (
-    <TableSizeContext.Provider value={size}>
-      <TableStickyContext.Provider value={stickyHeader}>
+    <TableSizeContext value={size}>
+      <TableStickyContext value={stickyHeader}>
         <table
           className={cn(
             "d-table w-full border-collapse rounded-none text-body2",
@@ -42,16 +42,16 @@ export function Table({
           )}
           {...rest}
         />
-      </TableStickyContext.Provider>
-    </TableSizeContext.Provider>
+      </TableStickyContext>
+    </TableSizeContext>
   );
 }
 
 export function TableHead(props: HTMLAttributes<HTMLTableSectionElement>) {
   return (
-    <TableHeadContext.Provider value={true}>
+    <TableHeadContext value={true}>
       <thead {...props} />
-    </TableHeadContext.Provider>
+    </TableHeadContext>
   );
 }
 
@@ -88,9 +88,9 @@ export function TableCell({
   className,
   ...rest
 }: TableCellProps) {
-  const size = useContext(TableSizeContext);
-  const sticky = useContext(TableStickyContext);
-  const inHead = useContext(TableHeadContext);
+  const size = use(TableSizeContext);
+  const sticky = use(TableStickyContext);
+  const inHead = use(TableHeadContext);
   const Cell = component ?? (inHead ? "th" : "td");
   return (
     <Cell

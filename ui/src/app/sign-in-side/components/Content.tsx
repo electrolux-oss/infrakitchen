@@ -40,8 +40,8 @@ export default function Content() {
         <InfrakitchenLogo />
       </div>
       <div className="flex w-full max-w-130 flex-[unset] flex-col gap-8 sm:max-w-140 md:max-w-150 lg:max-w-105 lg:flex-none">
-        {items.map((item, index) => (
-          <div className="flex flex-row gap-4" key={index}>
+        {items.map((item) => (
+          <div className="flex flex-row gap-4" key={item.title}>
             {item.icon}
             <div>
               <p className="m-0 mb-[0.35em] text-body2 font-medium">

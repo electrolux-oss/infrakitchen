@@ -3,7 +3,7 @@ import {
   createContext,
   HTMLAttributes,
   InputHTMLAttributes,
-  useContext,
+  use,
 } from "react";
 
 import { cn } from "../utils/cn";
@@ -36,7 +36,7 @@ export function RadioGroup({
   ...rest
 }: RadioGroupProps) {
   return (
-    <RadioGroupContext.Provider value={{ name, value, onChange }}>
+    <RadioGroupContext value={{ name, value, onChange }}>
       <div
         role="radiogroup"
         className={cn(
@@ -46,7 +46,7 @@ export function RadioGroup({
         )}
         {...rest}
       />
-    </RadioGroupContext.Provider>
+    </RadioGroupContext>
   );
 }
 
@@ -65,7 +65,7 @@ export function Radio({
   onChange,
   ...rest
 }: RadioProps) {
-  const group = useContext(RadioGroupContext);
+  const group = use(RadioGroupContext);
   return (
     <input
       type="radio"

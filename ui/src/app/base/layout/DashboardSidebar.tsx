@@ -505,7 +505,7 @@ export default function DashboardSidebar({
   ]);
 
   return (
-    <DashboardSidebarContext.Provider value={sidebarContextValue}>
+    <DashboardSidebarContext value={sidebarContextValue}>
       {/* Phones (and tablets without collapsing): an overlay drawer that
           slides in over a dimmed backdrop. Kept mounted for fast opening. */}
       <div
@@ -540,6 +540,6 @@ export default function DashboardSidebar({
         disableCollapsibleSidebar ? "hidden" : "hidden sm:block md:hidden",
       )}
       {renderPermanentDrawer("desktop", "hidden md:block")}
-    </DashboardSidebarContext.Provider>
+    </DashboardSidebarContext>
   );
 }

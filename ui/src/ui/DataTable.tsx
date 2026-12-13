@@ -350,9 +350,9 @@ export function DataTable<R extends RowData = any>({
   const [measuring, setMeasuring] = useState(false);
   // A fresh measure replaces the widths; otherwise they only grow, so paging
   // or refetching doesn't make columns jump back and forth.
-  const freshMeasure = useRef(true);
+  const freshMeasureRef = useRef(true);
   const remeasure = useCallback((fresh: boolean) => {
-    if (fresh) freshMeasure.current = true;
+    if (fresh) freshMeasureRef.current = true;
     setMeasuring(true);
   }, []);
   // Fitting on or off is a fresh layout: drop widths the user dragged.
@@ -398,8 +398,8 @@ export function DataTable<R extends RowData = any>({
         if (width > 0) next[column.field] = width;
       });
     }
-    const fresh = freshMeasure.current;
-    freshMeasure.current = false;
+    const fresh = freshMeasureRef.current;
+    freshMeasureRef.current = false;
     setNatural((previous) => {
       if (fresh) return next;
       const merged: Record<string, number> = {};
@@ -740,6 +740,7 @@ export function DataTable<R extends RowData = any>({
             {showSkeleton &&
               Array.from({ length: SKELETON_ROWS }).map((_, rowIndex) => (
                 <tr
+                  // eslint-disable-next-line @eslint-react/no-array-index-key -- placeholder skeleton rows
                   key={rowIndex}
                   className={
                     compact
@@ -749,6 +750,7 @@ export function DataTable<R extends RowData = any>({
                 >
                   {Array.from({ length: columnCount }).map((_, cellIndex) => (
                     <td
+                      // eslint-disable-next-line @eslint-react/no-array-index-key -- placeholder skeleton cells
                       key={cellIndex}
                       className={cn(
                         cellPadding,

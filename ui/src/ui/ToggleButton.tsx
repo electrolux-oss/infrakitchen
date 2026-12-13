@@ -3,7 +3,7 @@ import {
   createContext,
   HTMLAttributes,
   MouseEvent,
-  useContext,
+  use,
 } from "react";
 
 import { cn } from "../utils/cn";
@@ -56,7 +56,7 @@ export function ToggleButtonGroup<T = unknown>({
     );
   };
   return (
-    <ToggleGroupContext.Provider value={{ value, select, size, fullWidth }}>
+    <ToggleGroupContext value={{ value, select, size, fullWidth }}>
       <div
         role="group"
         className={cn(
@@ -68,7 +68,7 @@ export function ToggleButtonGroup<T = unknown>({
       >
         {children}
       </div>
-    </ToggleGroupContext.Provider>
+    </ToggleGroupContext>
   );
 }
 
@@ -87,7 +87,7 @@ export function ToggleButton({
   onClick,
   ...rest
 }: ToggleButtonProps) {
-  const group = useContext(ToggleGroupContext);
+  const group = use(ToggleGroupContext);
   const isSelected =
     selected ??
     (Array.isArray(group?.value)

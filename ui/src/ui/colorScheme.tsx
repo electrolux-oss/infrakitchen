@@ -2,11 +2,11 @@ import {
   createContext,
   ReactNode,
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useState,
+  use,
 } from "react";
 
 import {
@@ -89,17 +89,17 @@ const ColorSchemeContext = createContext<ColorSchemeContextValue | null>(null);
  * variables in styles.css and themes/*.css key on.
  */
 export function ColorSchemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<ColorSchemeMode>(() =>
+  const [modeState, setModeState] = useState<ColorSchemeMode>(() =>
     readStored(COLOR_SCHEME_STORAGE_KEY, isMode, "system"),
   );
-  const [theme, setThemeState] = useState<UiTheme>(() => {
+  const [themeState, setThemeState] = useState<UiTheme>(() => {
     dropStaleTheme();
     return readStored(THEME_STORAGE_KEY, isTheme, DEFAULT_THEME);
   });
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
-  const availableSchemes = themeSchemes(theme);
+  const availableSchemes = themeSchemes(themeState);
   const wanted: ResolvedColorScheme =
-    mode === "system" ? (prefersDark ? "dark" : "light") : mode;
+    modeState === "system" ? (prefersDark ? "dark" : "light") : modeState;
   const resolvedMode: ResolvedColorScheme = availableSchemes.includes(wanted)
     ? wanted
     : availableSchemes[0];
@@ -110,8 +110,8 @@ export function ColorSchemeProvider({ children }: { children: ReactNode }) {
 
   // Also replaces an unknown id that index.html let through.
   useLayoutEffect(() => {
-    document.documentElement.dataset.ikTheme = theme;
-  }, [theme]);
+    document.documentElement.dataset.ikTheme = themeState;
+  }, [themeState]);
 
   // A change made in another tab arrives as a storage event.
   useEffect(() => {
@@ -138,27 +138,23 @@ export function ColorSchemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      mode,
+      mode: modeState,
       resolvedMode,
       availableSchemes,
       setMode,
-      theme,
+      theme: themeState,
       setTheme,
     }),
     // availableSchemes is derived from the theme and stable per theme.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, resolvedMode, setMode, theme, setTheme],
+    [modeState, resolvedMode, setMode, themeState, setTheme],
   );
 
-  return (
-    <ColorSchemeContext.Provider value={value}>
-      {children}
-    </ColorSchemeContext.Provider>
-  );
+  return <ColorSchemeContext value={value}>{children}</ColorSchemeContext>;
 }
 
 export function useColorScheme(): ColorSchemeContextValue {
-  const context = useContext(ColorSchemeContext);
+  const context = use(ColorSchemeContext);
   if (!context) {
     throw new Error("useColorScheme must be used within ColorSchemeProvider");
   }

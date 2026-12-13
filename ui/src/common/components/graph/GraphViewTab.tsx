@@ -247,13 +247,13 @@ function EntityGraphView({ entity_id, entity_name }: GraphViewProps) {
   }, [activeId, data]);
 
   // Only nodes whose highlight changed get a new object and re-render
-  const shownCache = useRef(new Map<EntityFlowNode, EntityFlowNode>());
+  const shownCacheRef = useRef(new Map<EntityFlowNode, EntityFlowNode>());
   const shownNodes = useMemo(() => {
     const cache = new Map<EntityFlowNode, EntityFlowNode>();
     const result = nodes.map((n) => {
       const highlighted = activeId !== null && neighbours.has(n.id);
       const dimmed = activeId !== null && !highlighted;
-      const old = shownCache.current.get(n);
+      const old = shownCacheRef.current.get(n);
       const shown =
         old &&
         Boolean(old.data.highlighted) === highlighted &&
@@ -263,7 +263,7 @@ function EntityGraphView({ entity_id, entity_name }: GraphViewProps) {
       cache.set(n, shown);
       return shown;
     });
-    shownCache.current = cache;
+    shownCacheRef.current = cache;
     return result;
   }, [nodes, activeId, neighbours]);
 

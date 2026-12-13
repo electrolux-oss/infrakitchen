@@ -49,7 +49,7 @@ export default function DashboardSidebarPageItem({
   nestedNavigation,
   permissionKey,
 }: DashboardSidebarPageItemProps) {
-  const sidebarContext = React.useContext(DashboardSidebarContext);
+  const sidebarContext = React.use(DashboardSidebarContext);
   if (!sidebarContext) {
     throw new Error("Sidebar context was used without a provider.");
   }
@@ -243,11 +243,11 @@ export default function DashboardSidebarPageItem({
                 {title}
               </p>
               <ul className="m-0 list-none p-0">
-                <DashboardSidebarContext.Provider
+                <DashboardSidebarContext
                   value={miniNestedNavigationSidebarContextValue}
                 >
                   {nestedNavigation}
-                </DashboardSidebarContext.Provider>
+                </DashboardSidebarContext>
               </ul>
             </div>
           </div>

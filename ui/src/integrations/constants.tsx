@@ -1,3 +1,5 @@
+/* eslint-disable @eslint-react/no-missing-key --
+   instruction steps are static data; IntegrationCreate keys each step when it renders the list. */
 import { InlineCode } from "../common/components/code/InlineCode";
 import {
   AwsIcon,

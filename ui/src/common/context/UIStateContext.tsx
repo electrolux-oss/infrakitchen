@@ -1,10 +1,10 @@
 import React, {
   createContext,
-  useContext,
   useCallback,
   useMemo,
   useState,
   useEffect,
+  use,
 } from "react";
 
 export interface LocalStorageContextType<T = any> {
@@ -79,15 +79,13 @@ export const LocalStorageProvider: React.FC<{
   );
 
   return (
-    <LocalStorageContext.Provider value={contextValue}>
-      {children}
-    </LocalStorageContext.Provider>
+    <LocalStorageContext value={contextValue}>{children}</LocalStorageContext>
   );
 };
 
 // Hook for accessing the local storage store context
 export function useLocalStorage<T = any>() {
-  const ctx = useContext(
+  const ctx = use(
     LocalStorageContext as React.Context<
       LocalStorageContextType<T> | undefined
     >,

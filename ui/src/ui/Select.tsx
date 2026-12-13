@@ -1,7 +1,6 @@
 import {
   Children,
   FocusEvent,
-  forwardRef,
   isValidElement,
   KeyboardEvent,
   MouseEvent,
@@ -65,36 +64,39 @@ function isSameValue(a: unknown, b: unknown) {
   return a === b || (a != null && b != null && String(a) === String(b));
 }
 
-function SelectInner<T>(
-  {
-    value,
-    onChange,
-    onBlur,
-    onOpen,
-    onClose,
-    name = "",
-    id,
-    children,
-    multiple = false,
-    renderValue,
-    displayEmpty = false,
-    disabled,
-    error,
-    label,
-    labelId,
-    variant = "outlined",
-    size,
-    fullWidth,
-    required,
-    className,
-    menuClassName,
-    placeholder,
-    inputProps,
-    "aria-label": ariaLabel,
-    inputRef,
-  }: SelectProps<T>,
-  ref: Ref<HTMLElement>,
-) {
+/**
+ * Dropdown select: a combobox showing the chosen MenuItem (or renderValue)
+ * that opens a listbox Menu. onChange receives `{ target: { value, name } }`,
+ * so react-hook-form's field.onChange works as is.
+ */
+export function Select<T = unknown>({
+  ref,
+  value,
+  onChange,
+  onBlur,
+  onOpen,
+  onClose,
+  name = "",
+  id,
+  children,
+  multiple = false,
+  renderValue,
+  displayEmpty = false,
+  disabled,
+  error,
+  label,
+  labelId,
+  variant = "outlined",
+  size,
+  fullWidth,
+  required,
+  className,
+  menuClassName,
+  placeholder,
+  inputProps,
+  "aria-label": ariaLabel,
+  inputRef,
+}: SelectProps<T> & { ref?: Ref<HTMLElement> }) {
   const control = useFormControl();
   const generatedId = useId();
   const buttonRef = useRef<HTMLDivElement>(null);
@@ -107,6 +109,7 @@ function SelectInner<T>(
   const fieldSize = size ?? control?.size ?? "small";
   const buttonId = inputProps?.id ?? id ?? control?.inputId ?? generatedId;
 
+  // eslint-disable-next-line @eslint-react/no-children-to-array -- options are declared as MenuItem children
   const options = Children.toArray(children).filter(
     (child): child is ReactElement<MenuItemProps> =>
       isValidElement<MenuItemProps>(child),
@@ -168,6 +171,7 @@ function SelectInner<T>(
       .map((option) => option.props.children);
     display = multiple
       ? labels.map((item, index) => (
+          // eslint-disable-next-line @eslint-react/no-array-index-key -- labels of the selected options, in order
           <span key={index}>
             {index > 0 && ", "}
             {item}
@@ -248,7 +252,7 @@ function SelectInner<T>(
           value={Array.isArray(value) ? value.join(",") : String(value ?? "")}
         />
       )}
-      <MenuSelectionContext.Provider value={{ isSelected, select }}>
+      <MenuSelectionContext value={{ isSelected, select }}>
         <Menu
           open={open}
           anchorEl={buttonRef.current}
@@ -263,16 +267,7 @@ function SelectInner<T>(
         >
           {children}
         </Menu>
-      </MenuSelectionContext.Provider>
+      </MenuSelectionContext>
     </>
   );
 }
-
-/**
- * Dropdown select: a combobox showing the chosen MenuItem (or renderValue)
- * that opens a listbox Menu. onChange receives `{ target: { value, name } }`,
- * so react-hook-form's field.onChange works as is.
- */
-export const Select = forwardRef(SelectInner) as <T = unknown>(
-  props: SelectProps<T> & { ref?: Ref<HTMLElement> },
-) => ReturnType<typeof SelectInner>;

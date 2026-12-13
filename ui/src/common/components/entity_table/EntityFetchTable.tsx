@@ -1,10 +1,10 @@
 import {
-  forwardRef,
   useEffect,
   useImperativeHandle,
   useState,
   useMemo,
   useRef,
+  Ref,
 } from "react";
 
 import { useNavigate } from "react-router";
@@ -49,10 +49,10 @@ interface DataGridState {
   view?: EntityListView;
 }
 
-export const EntityFetchTable = forwardRef<
-  EntityFetchTableRef,
-  EntityFetchTableProps
->((props, ref) => {
+export const EntityFetchTable = ({
+  ref,
+  ...props
+}: EntityFetchTableProps & { ref?: Ref<EntityFetchTableRef> }) => {
   const {
     title,
     subtitle,
@@ -321,6 +321,6 @@ export const EntityFetchTable = forwardRef<
       />
     </FilterProvider>
   );
-});
+};
 
 EntityFetchTable.displayName = "EntityFetchTable";

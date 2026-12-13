@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, use } from "react";
 
 import { useParams } from "react-router";
 
@@ -33,7 +33,7 @@ export const EntityPreviewContext =
  * own page. Detail components use it to swap route-bound behaviour (tabs in
  * the URL, page title, navigation after delete) for panel-local behaviour.
  */
-export const useEntityPreview = () => useContext(EntityPreviewContext);
+export const useEntityPreview = () => use(EntityPreviewContext);
 
 /**
  * Id of the entity a detail page shows: the previewed entity inside the

@@ -1,4 +1,4 @@
-import { AnchorHTMLAttributes, ElementType, forwardRef } from "react";
+import { AnchorHTMLAttributes, ElementType, Ref } from "react";
 
 import { cn } from "../utils/cn";
 
@@ -27,17 +27,15 @@ export interface LinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
 /**
  * Text link (daisyUI `link`): link color, underline appearing on hover, focus ring.
  */
-export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
-  {
-    component: Component = "a",
-    underline = "hover",
-    variant = "inherit",
-    color,
-    className,
-    ...rest
-  },
+export const Link = function Link({
   ref,
-) {
+  component: Component = "a",
+  underline = "hover",
+  variant = "inherit",
+  color,
+  className,
+  ...rest
+}: LinkProps & { ref?: Ref<HTMLAnchorElement> }) {
   return (
     <Component
       ref={ref}
@@ -55,4 +53,4 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
       {...rest}
     />
   );
-});
+};

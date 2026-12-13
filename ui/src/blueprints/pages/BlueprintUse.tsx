@@ -157,6 +157,7 @@ const BlockersAlert = ({ items }: { items: ReactNode[] }) =>
       <AlertTitle>Complete these to create the resources</AlertTitle>
       <ul className="m-0 list-disc pl-4">
         {items.map((item, i) => (
+          // eslint-disable-next-line @eslint-react/no-array-index-key -- blockers are plain messages with no identity
           <li key={i}>{item}</li>
         ))}
       </ul>
@@ -769,6 +770,8 @@ export const BlueprintUsePage = () => {
   const withMissing = (map: Record<string, Set<string>>) =>
     Object.keys(map).filter((id) => map[id].size > 0);
 
+  /* eslint-disable @eslint-react/no-missing-key --
+     list items; BlockersAlert keys each entry when it renders them. */
   const blockers: ReactNode[] = [
     !allParentsResolved &&
       "Select existing resources for the required parent templates",
@@ -812,6 +815,7 @@ export const BlueprintUsePage = () => {
       </>
     ),
   ].filter(Boolean);
+  /* eslint-enable @eslint-react/no-missing-key */
 
   return (
     <PageContainer

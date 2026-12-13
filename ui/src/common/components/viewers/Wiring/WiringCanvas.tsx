@@ -129,9 +129,9 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
   const gridRef = useRef<HTMLDivElement>(null);
 
   // Arrange nodes by dependency until the user moves a node or edits wires
-  const autoLayout = useRef(true);
-  const lastLayout = useRef("");
-  const drops = useRef<Record<string, Point>>({});
+  const autoLayoutRef = useRef(true);
+  const lastLayoutRef = useRef("");
+  const dropsRef = useRef<Record<string, Point>>({});
 
   // Created once: they read the latest props through `propsRef`
   const handlers = useMemo<WiringEditorHandlers>(
@@ -146,7 +146,7 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
           keys.add(wiringRuleKey(rule));
           next.push(rule);
         }
-        autoLayout.current = false;
+        autoLayoutRef.current = false;
         p.onWiringChange(next);
       },
       onNodeRemove: (spec) => {
@@ -165,7 +165,7 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
         }
       },
       onNodeMoved: () => {
-        autoLayout.current = false;
+        autoLayoutRef.current = false;
       },
       // Panning repaints the grid directly instead of re-rendering
       onTransform: (t) => paintGrid(gridRef.current, t),
@@ -211,16 +211,16 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
     if (!editor) return;
     void (async () => {
       const added = await editor.sync(graph.nodes, graph.wires);
-      if (autoLayout.current) {
+      if (autoLayoutRef.current) {
         // Re-arrange only when something that affects the layout changed
         const signature = layoutSignature(graph.nodes, graph.wires);
-        if (signature === lastLayout.current) return;
-        lastLayout.current = signature;
+        if (signature === lastLayoutRef.current) return;
+        lastLayoutRef.current = signature;
         await editor.arrange(layoutGrid());
         await editor.fit();
       } else if (added.length > 0) {
-        await editor.place(added, drops.current);
-        for (const id of added) delete drops.current[id];
+        await editor.place(added, dropsRef.current);
+        for (const id of added) delete dropsRef.current[id];
       }
     })();
   }, [editor, graph, layoutGrid]);
@@ -257,8 +257,8 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
 
   const autoArrange = async () => {
     if (!editor) return;
-    autoLayout.current = true;
-    lastLayout.current = "";
+    autoLayoutRef.current = true;
+    lastLayoutRef.current = "";
     await editor.arrange(layoutGrid());
     await editor.fit();
   };
@@ -276,15 +276,15 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
   const libraryAdd = useMemo(
     () => ({
       template: (template: GenericTemplate) => {
-        autoLayout.current = false;
+        autoLayoutRef.current = false;
         propsRef.current.onTemplateAdd(template);
       },
       external: (template: WiringCanvasExternalTemplate) => {
-        autoLayout.current = false;
+        autoLayoutRef.current = false;
         propsRef.current.onExternalTemplateAdd(template);
       },
       constant: (type: ConstantType) => {
-        autoLayout.current = false;
+        autoLayoutRef.current = false;
         propsRef.current.onConstantAdd(type);
       },
     }),
@@ -308,8 +308,8 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
     const pointer = editor.pointerPosition(e.nativeEvent);
     const at = { x: pointer.x - DROP_ANCHOR.x, y: pointer.y - DROP_ANCHOR.y };
     const dropAt = (nodeId: string) => {
-      drops.current[nodeId] = at;
-      autoLayout.current = false;
+      dropsRef.current[nodeId] = at;
+      autoLayoutRef.current = false;
     };
 
     const parse = <T,>(raw: string): T | null => {

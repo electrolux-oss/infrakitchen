@@ -4,8 +4,8 @@ import {
   HTMLAttributes,
   LabelHTMLAttributes,
   ReactNode,
-  useContext,
   useId,
+  use,
 } from "react";
 
 import { cn } from "../utils/cn";
@@ -22,7 +22,7 @@ export interface FormControlState {
 const FormControlContext = createContext<FormControlState | null>(null);
 
 export function useFormControl() {
-  return useContext(FormControlContext);
+  return use(FormControlContext);
 }
 
 export type FormMargin = "none" | "dense" | "normal";
@@ -64,9 +64,7 @@ export function FormControl({
 }: FormControlProps) {
   const inputId = useId();
   return (
-    <FormControlContext.Provider
-      value={{ error, disabled, required, size, inputId }}
-    >
+    <FormControlContext value={{ error, disabled, required, size, inputId }}>
       <Component
         className={cn(
           "group/field relative inline-flex min-w-0 flex-col border-0 p-0 align-top",
@@ -78,7 +76,7 @@ export function FormControl({
       >
         {children}
       </Component>
-    </FormControlContext.Provider>
+    </FormControlContext>
   );
 }
 

@@ -1,12 +1,12 @@
 import {
   createContext,
-  useContext,
   useState,
   ReactNode,
   useEffect,
   useCallback,
   useMemo,
   useRef,
+  use,
 } from "react";
 
 import { ApiClientError, isNotFoundError } from "../../errors";
@@ -114,7 +114,7 @@ export const EntityProvider = ({
   const [userEntityPermissions, setUserEntityPermissions] = useState<string[]>(
     [],
   );
-  const [refresh, refreshNumber] = useState<number>(1);
+  const [refresh, setRefresh] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState<boolean>(false);
@@ -236,7 +236,7 @@ export const EntityProvider = ({
     if (updatedEntity) {
       setEntity(updatedEntity);
     } else {
-      refreshNumber((prev) => prev + 1);
+      setRefresh((prev) => prev + 1);
     }
   }, []);
 
@@ -303,15 +303,11 @@ export const EntityProvider = ({
     pendingChanges,
     hasPendingChange,
   };
-  return (
-    <EntityContext.Provider value={contextValue}>
-      {children}
-    </EntityContext.Provider>
-  );
+  return <EntityContext value={contextValue}>{children}</EntityContext>;
 };
 
 export const useEntityProvider = () => {
-  const context = useContext(EntityContext);
+  const context = use(EntityContext);
   if (!context) {
     throw new Error("useEntityProvider must be used within a EntityProvider");
   }

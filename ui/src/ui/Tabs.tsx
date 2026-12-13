@@ -105,6 +105,7 @@ export function Tabs({
   children,
   ...rest
 }: TabsProps) {
+  // eslint-disable-next-line @eslint-react/no-children-to-array -- tabs are declared as Tab children
   const tabs = Children.toArray(children).filter(isValidElement);
   const fullWidth = variant === "fullWidth";
   const segmented = appearance === "segmented";
@@ -145,7 +146,9 @@ export function Tabs({
       {tabs.map((child, index) => {
         const tab = child as ReactElement<TabProps>;
         const tabValue = tab.props.value ?? index;
+        // eslint-disable-next-line @eslint-react/no-clone-element -- injects value and selection state into each Tab
         return cloneElement(tab, {
+          // eslint-disable-next-line @eslint-react/no-array-index-key -- fallback when a tab has no key
           key: tab.key ?? index,
           value: tabValue,
           selected: tabValue === value,

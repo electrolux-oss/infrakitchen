@@ -20,6 +20,7 @@ import AzureDevopsRepos from "../../providers/azure_devops/Repos";
 import BitbucketOrganizations from "../../providers/bitbucket/Organizations";
 import BitbucketRepos from "../../providers/bitbucket/Repos";
 import GithubRepoInput from "../../providers/github/RepoInput";
+import { GithubRepo } from "../../providers/github/types";
 import { IkEntity } from "../../types";
 import { Button, TextField, MenuItem } from "../../ui";
 import { CREATE_WORKSPACE_MUTATION } from "../graphql";
@@ -238,7 +239,8 @@ const WorkspaceCreatePageInner = () => {
                       error={!!errors.configuration?.organization}
                       helpertext={
                         errors.configuration?.organization
-                          ? errors.configuration?.organization.message
+                          ? (errors.configuration?.organization
+                              .message as string)
                           : "Select organization for the workspace"
                       }
                       value={field.value}
@@ -261,10 +263,10 @@ const WorkspaceCreatePageInner = () => {
                       error={!!errors.configuration}
                       helpertext={
                         errors.configuration
-                          ? errors.configuration.message
+                          ? errors.configuration.message?.toString()
                           : undefined
                       }
-                      value={field.value}
+                      value={field.value as GithubRepo | null}
                       label="Repository URL"
                     />
                   )}
@@ -316,7 +318,7 @@ const WorkspaceCreatePageInner = () => {
                           error={!!errors.configuration?.repo}
                           helpertext={
                             errors.configuration?.repo
-                              ? errors.configuration?.repo.message
+                              ? (errors.configuration?.repo.message as string)
                               : "Select bitbucket_repo for the workspace"
                           }
                           value={field.value}
@@ -342,7 +344,7 @@ const WorkspaceCreatePageInner = () => {
                           error={!!errors.configuration?.repo}
                           helpertext={
                             errors.configuration?.repo
-                              ? errors.configuration?.repo.message
+                              ? (errors.configuration?.repo.message as string)
                               : "Select AzureDevops Repo for the workspace"
                           }
                           value={field.value}

@@ -116,10 +116,10 @@ const CodeSnapshotBrowser: FC<{ files: ParsedFile[] }> = ({ files }) => {
   });
 
   // The model is created once, so later snapshot changes must be pushed in.
-  const modelPaths = useRef(paths);
+  const modelPathsRef = useRef(paths);
   useEffect(() => {
-    if (modelPaths.current === paths) return;
-    modelPaths.current = paths;
+    if (modelPathsRef.current === paths) return;
+    modelPathsRef.current = paths;
     model.resetPaths(paths);
     setSelected((current) =>
       current && filesByPath.has(current) ? current : (paths[0] ?? null),

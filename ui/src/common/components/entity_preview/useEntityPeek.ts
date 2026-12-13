@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { use } from "react";
 
 import {
   EntityPeek,
@@ -26,7 +26,7 @@ const noop = () => {};
  * changes, not on other URL changes.
  */
 export function useEntityPeek() {
-  const state = useContext(EntityPeekContext);
+  const state = use(EntityPeekContext);
   return { peek: state?.peek ?? null, close: state?.closePeek ?? noop };
 }
 
@@ -35,4 +35,4 @@ export function useEntityPeek() {
  * across navigations, so it is cheap to use in every entity link.
  */
 export const useOpenEntityPeek = () =>
-  useContext(EntityPreviewHostContext)?.openPeek ?? null;
+  use(EntityPreviewHostContext)?.openPeek ?? null;

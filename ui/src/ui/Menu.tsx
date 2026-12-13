@@ -1,13 +1,13 @@
 import {
   createContext,
-  forwardRef,
   HTMLAttributes,
   KeyboardEvent,
   MouseEvent,
   ReactNode,
-  useContext,
   useEffect,
   useRef,
+  use,
+  Ref,
 } from "react";
 
 import { cn } from "../utils/cn";
@@ -119,61 +119,57 @@ export interface MenuItemProps extends Omit<
  * Menu row (a daisyUI `menu` item); inside Select it becomes an option for
  * `value`. Enter and Space activate it like a click.
  */
-export const MenuItem = forwardRef<HTMLLIElement, MenuItemProps>(
-  function MenuItem(
-    {
-      value,
-      disabled = false,
-      selected,
-      className,
-      onClick,
-      onKeyDown,
-      children,
-      ...rest
-    },
-    ref,
-  ) {
-    const selection = useContext(MenuSelectionContext);
-    const isOption = selection !== null;
-    const isSelected = selected ?? (isOption && selection.isSelected(value));
+export const MenuItem = function MenuItem({
+  ref,
+  value,
+  disabled = false,
+  selected,
+  className,
+  onClick,
+  onKeyDown,
+  children,
+  ...rest
+}: MenuItemProps & { ref?: Ref<HTMLLIElement> }) {
+  const selection = use(MenuSelectionContext);
+  const isOption = selection !== null;
+  const isSelected = selected ?? (isOption && selection.isSelected(value));
 
-    const activate = (event: MouseEvent<HTMLDivElement>) => {
-      if (disabled) return;
-      onClick?.(event);
-      if (isOption) selection.select(value, event);
-    };
+  const activate = (event: MouseEvent<HTMLDivElement>) => {
+    if (disabled) return;
+    onClick?.(event);
+    if (isOption) selection.select(value, event);
+  };
 
-    return (
-      <li ref={ref} role="none" className="mx-1">
-        <div
-          role={isOption ? "option" : "menuitem"}
-          tabIndex={disabled ? undefined : -1}
-          aria-disabled={disabled || undefined}
-          aria-selected={isOption ? isSelected : undefined}
-          onClick={activate}
-          onKeyDown={(event) => {
-            onKeyDown?.(event);
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              event.currentTarget.click();
-            }
-          }}
-          className={cn(
-            "flex min-h-8 cursor-pointer flex-row items-center gap-0 rounded-surface px-4 py-1.5 text-body2 outline-none select-none",
-            isSelected
-              ? "bg-primary/8 hover:bg-primary/12 focus-visible:bg-primary/12"
-              : "hover:bg-hover focus-visible:bg-hover",
-            disabled && "pointer-events-none cursor-default opacity-40",
-            className,
-          )}
-          {...rest}
-        >
-          {children}
-        </div>
-      </li>
-    );
-  },
-);
+  return (
+    <li ref={ref} role="none" className="mx-1">
+      <div
+        role={isOption ? "option" : "menuitem"}
+        tabIndex={disabled ? undefined : -1}
+        aria-disabled={disabled || undefined}
+        aria-selected={isOption ? isSelected : undefined}
+        onClick={activate}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }}
+        className={cn(
+          "flex min-h-8 cursor-pointer flex-row items-center gap-0 rounded-surface px-4 py-1.5 text-body2 outline-none select-none",
+          isSelected
+            ? "bg-primary/8 hover:bg-primary/12 focus-visible:bg-primary/12"
+            : "hover:bg-hover focus-visible:bg-hover",
+          disabled && "pointer-events-none cursor-default opacity-40",
+          className,
+        )}
+        {...rest}
+      >
+        {children}
+      </div>
+    </li>
+  );
+};
 
 export function ListItemIcon({
   className,

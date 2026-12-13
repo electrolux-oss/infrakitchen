@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { Ref } from "react";
 
 import { HeroPlusCircleIcon } from "../../../icons";
 import { HeroTrashIcon } from "../../../icons";
@@ -34,7 +34,10 @@ interface TagInputProps {
   [key: string]: any;
 }
 
-const TagInput = forwardRef<any, TagInputProps>((props, _ref) => {
+const TagInput = ({
+  ref: _ref,
+  ...props
+}: TagInputProps & { ref?: Ref<any> }) => {
   const {
     errors,
     label,
@@ -100,6 +103,7 @@ const TagInput = forwardRef<any, TagInputProps>((props, _ref) => {
       )}
 
       {currentValue.map((item: Tag, index: number) => (
+        // eslint-disable-next-line @eslint-react/no-array-index-key -- rows carry no id; inputs and errors are addressed by index
         <div className="flex flex-wrap items-start gap-2 pt-0.5" key={index}>
           <TextField
             className="min-w-40 flex-[1_1_180px]"
@@ -174,7 +178,7 @@ const TagInput = forwardRef<any, TagInputProps>((props, _ref) => {
       )}
     </div>
   );
-});
+};
 
 TagInput.displayName = "TagInput";
 export default TagInput;

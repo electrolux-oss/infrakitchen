@@ -64,7 +64,7 @@ const NotificationPreferenceDialog = ({
   const [eventType, setEventType] = useState(
     initialPreference?.eventType ?? "execute",
   );
-  const [channels, setChannels] = useState<NotificationChannel[]>(
+  const [channels, setChannels] = useState<NotificationChannel[]>(() =>
     initialPreference
       ? externalChannels(initialPreference.channels)
       : ["SLACK"],

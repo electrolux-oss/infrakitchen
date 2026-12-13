@@ -76,6 +76,7 @@ export const WorkerLogsDialog = ({
               .replace(/\n$/, "")
               .split("\n")
               .map((line, index) => (
+                // eslint-disable-next-line @eslint-react/no-array-index-key -- static log lines
                 <LogLine key={index} line={line} />
               ))}
           </div>

@@ -61,7 +61,9 @@ const TokenDialog = ({
 }: TokenDialogProps) => {
   const availableScopes = useAvailableScopes();
   const [name, setName] = useState("");
-  const [selectedScopes, setSelectedScopes] = useState<Set<string>>(new Set());
+  const [selectedScopes, setSelectedScopes] = useState<Set<string>>(
+    () => new Set(),
+  );
   // "never", a number of days, or "custom" (uses the date picker value).
   const [expiryChoice, setExpiryChoice] = useState("7");
   const [customExpiresAt, setCustomExpiresAt] = useState("");

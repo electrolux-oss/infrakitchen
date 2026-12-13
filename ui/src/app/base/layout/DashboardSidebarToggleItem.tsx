@@ -22,7 +22,7 @@ export default function DashboardSidebarToggleItem({
   expanded,
   setExpanded,
 }: DashboardSidebarToggleItemProps) {
-  const sidebarContext = React.useContext(DashboardSidebarContext);
+  const sidebarContext = React.use(DashboardSidebarContext);
   if (!sidebarContext) {
     throw new Error("Sidebar context was used without a provider.");
   }

@@ -1,4 +1,4 @@
-import { forwardRef, ReactNode } from "react";
+import { ReactNode, Ref } from "react";
 
 import { Autocomplete } from "../../../ui";
 
@@ -10,7 +10,10 @@ interface LabelInputProps {
   [key: string]: any;
 }
 
-export const LabelInput = forwardRef<any, LabelInputProps>((props, _ref) => {
+export const LabelInput = ({
+  ref: _ref,
+  ...props
+}: LabelInputProps & { ref?: Ref<any> }) => {
   const { errors, value, onChange = () => {}, helpertext } = props;
 
   return (
@@ -31,6 +34,6 @@ export const LabelInput = forwardRef<any, LabelInputProps>((props, _ref) => {
       margin="normal"
     />
   );
-});
+};
 
 LabelInput.displayName = "LabelInput";

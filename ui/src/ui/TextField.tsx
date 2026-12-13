@@ -3,7 +3,6 @@ import {
   ChangeEventHandler,
   CSSProperties,
   FocusEventHandler,
-  forwardRef,
   InputHTMLAttributes,
   KeyboardEventHandler,
   MouseEventHandler,
@@ -113,167 +112,159 @@ function useAutosize(
  * Labelled text input: label above an outlined box, helper text below, with multiline (auto-growing) and select modes.
  * The ref goes to the native input, so react-hook-form's {...field} works.
  */
-export const TextField = forwardRef<InputElement | HTMLElement, TextFieldProps>(
-  function TextField(
-    {
-      label,
-      value,
-      defaultValue,
+export const TextField = function TextField({
+  ref,
+  label,
+  value,
+  defaultValue,
+  onChange,
+  onBlur,
+  onFocus,
+  onKeyDown,
+  onClick,
+  name,
+  id,
+  type = "text",
+  placeholder,
+  helperText,
+  error = false,
+  required = false,
+  disabled = false,
+  fullWidth = false,
+  margin = "none",
+  size = "small",
+  multiline = false,
+  rows,
+  minRows,
+  maxRows,
+  select = false,
+  children,
+  autoFocus,
+  autoComplete,
+  inputMode,
+  inputRef,
+  readOnly,
+  startAdornment,
+  endAdornment,
+  inputProps: htmlInput = {},
+  inputClassName,
+  selectProps,
+  className,
+  "aria-label": ariaLabel,
+}: TextFieldProps & { ref?: Ref<InputElement | HTMLElement> }) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useAutosize(textareaRef, value, minRows, maxRows, rows);
+
+  const setRefs = (node: InputElement | HTMLElement | null) => {
+    for (const target of [ref, inputRef]) {
+      if (typeof target === "function") target(node);
+      else if (target) (target as { current: typeof node }).current = node;
+    }
+  };
+
+  const helperId = helperText ? `${inputId}-helper` : undefined;
+
+  const fieldLabel = label && (
+    <InputLabel htmlFor={inputId}>{label}</InputLabel>
+  );
+
+  let field: ReactNode;
+  if (select) {
+    field = (
+      <Select
+        value={value}
+        onChange={(event) =>
+          onChange?.(event as unknown as ChangeEvent<InputElement>)
+        }
+        onBlur={onBlur}
+        name={name}
+        id={inputId}
+        disabled={disabled}
+        error={error}
+        size={size}
+        required={required}
+        inputRef={setRefs}
+        aria-label={ariaLabel}
+        {...selectProps}
+      >
+        {children}
+      </Select>
+    );
+  } else {
+    const common = {
+      id: inputId,
+      name,
+      // null is a common react-hook-form default; render it as empty.
+      value: (value === null ? "" : value) as string | undefined,
+      defaultValue: defaultValue as string | undefined,
       onChange,
       onBlur,
       onFocus,
       onKeyDown,
-      onClick,
-      name,
-      id,
-      type = "text",
       placeholder,
-      helperText,
-      error = false,
-      required = false,
-      disabled = false,
-      fullWidth = false,
-      margin = "none",
-      size = "small",
-      multiline = false,
-      rows,
-      minRows,
-      maxRows,
-      select = false,
-      children,
+      required,
+      disabled,
+      readOnly,
       autoFocus,
       autoComplete,
-      inputMode,
-      inputRef,
-      readOnly,
-      startAdornment,
-      endAdornment,
-      inputProps: htmlInput = {},
-      inputClassName,
-      selectProps,
-      className,
       "aria-label": ariaLabel,
-    },
-    ref,
-  ) {
-    const generatedId = useId();
-    const inputId = id ?? generatedId;
-    const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-    useAutosize(textareaRef, value, minRows, maxRows, rows);
-
-    const setRefs = (node: InputElement | HTMLElement | null) => {
-      for (const target of [ref, inputRef]) {
-        if (typeof target === "function") target(node);
-        else if (target) (target as { current: typeof node }).current = node;
-      }
+      "aria-invalid": error || undefined,
+      "aria-describedby": helperId,
+      className:
+        "min-w-0 flex-1 border-0 bg-transparent p-0 font-[inherit] text-[inherit] leading-[inherit] text-inherit outline-none placeholder:text-grey-500 placeholder:opacity-70 disabled:text-fg-disabled",
     };
-
-    const helperId = helperText ? `${inputId}-helper` : undefined;
-
-    const fieldLabel = label && (
-      <InputLabel htmlFor={inputId}>{label}</InputLabel>
-    );
-
-    let field: ReactNode;
-    if (select) {
-      field = (
-        <Select
-          value={value}
-          onChange={(event) =>
-            onChange?.(event as unknown as ChangeEvent<InputElement>)
-          }
-          onBlur={onBlur}
-          name={name}
-          id={inputId}
-          disabled={disabled}
-          error={error}
-          size={size}
-          required={required}
-          inputRef={setRefs}
-          aria-label={ariaLabel}
-          {...selectProps}
-        >
-          {children}
-        </Select>
-      );
-    } else {
-      const common = {
-        id: inputId,
-        name,
-        // null is a common react-hook-form default; render it as empty.
-        value: (value === null ? "" : value) as string | undefined,
-        defaultValue: defaultValue as string | undefined,
-        onChange,
-        onBlur,
-        onFocus,
-        onKeyDown,
-        placeholder,
-        required,
-        disabled,
-        readOnly,
-        autoFocus,
-        autoComplete,
-        "aria-label": ariaLabel,
-        "aria-invalid": error || undefined,
-        "aria-describedby": helperId,
-        className:
-          "min-w-0 flex-1 border-0 bg-transparent p-0 font-[inherit] text-[inherit] leading-[inherit] text-inherit outline-none placeholder:text-grey-500 placeholder:opacity-70 disabled:text-fg-disabled",
-      };
-      field = (
-        <div
-          className={cn(
-            inputBoxClasses({ disabled, multiline, size }),
-            inputClassName,
-          )}
-        >
-          {startAdornment}
-          {multiline ? (
-            <textarea
-              {...common}
-              {...(htmlInput as InputHTMLAttributes<HTMLTextAreaElement>)}
-              ref={(node) => {
-                textareaRef.current = node;
-                setRefs(node);
-              }}
-              rows={rows ?? minRows ?? 1}
-              className={cn(
-                common.className,
-                "resize-none",
-                htmlInput.className,
-              )}
-            />
-          ) : (
-            <input
-              {...common}
-              type={type}
-              inputMode={inputMode}
-              {...htmlInput}
-              ref={setRefs}
-              className={cn(common.className, htmlInput.className)}
-            />
-          )}
-          {endAdornment}
-        </div>
-      );
-    }
-
-    return (
-      <FormControl
-        error={error}
-        disabled={disabled}
-        required={required}
-        fullWidth={fullWidth}
-        margin={margin}
-        size={size}
-        className={className}
-        onClick={onClick}
-      >
-        {fieldLabel}
-        {field}
-        {helperText && (
-          <FormHelperText id={helperId}>{helperText}</FormHelperText>
+    field = (
+      <div
+        className={cn(
+          inputBoxClasses({ disabled, multiline, size }),
+          inputClassName,
         )}
-      </FormControl>
+      >
+        {startAdornment}
+        {multiline ? (
+          <textarea
+            {...common}
+            {...(htmlInput as InputHTMLAttributes<HTMLTextAreaElement>)}
+            ref={(node) => {
+              textareaRef.current = node;
+              setRefs(node);
+            }}
+            rows={rows ?? minRows ?? 1}
+            className={cn(common.className, "resize-none", htmlInput.className)}
+          />
+        ) : (
+          <input
+            {...common}
+            type={type}
+            inputMode={inputMode}
+            {...htmlInput}
+            ref={setRefs}
+            className={cn(common.className, htmlInput.className)}
+          />
+        )}
+        {endAdornment}
+      </div>
     );
-  },
-);
+  }
+
+  return (
+    <FormControl
+      error={error}
+      disabled={disabled}
+      required={required}
+      fullWidth={fullWidth}
+      margin={margin}
+      size={size}
+      className={className}
+      onClick={onClick}
+    >
+      {fieldLabel}
+      {field}
+      {helperText && (
+        <FormHelperText id={helperId}>{helperText}</FormHelperText>
+      )}
+    </FormControl>
+  );
+};

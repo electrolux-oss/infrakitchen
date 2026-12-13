@@ -1,4 +1,4 @@
-import { ComponentType, createContext, useContext } from "react";
+import { ComponentType, createContext, use } from "react";
 
 /** Detail page component an entity previews with (reads its id with `useEntityPageId`). */
 export type EntityPreviewPage = ComponentType;
@@ -48,11 +48,11 @@ const noPreviewPage = () => null;
 
 /** The preview panel's slot element; `null` outside the dashboard. */
 export const useEntityPreviewSlot = () =>
-  useContext(EntityPreviewHostContext)?.slot ?? null;
+  use(EntityPreviewHostContext)?.slot ?? null;
 
 /**
  * Resolves the detail page an entity type previews with. Outside the
  * dashboard (no panel to show it in) nothing can be previewed.
  */
 export const useEntityPreviewPage = () =>
-  useContext(EntityPreviewHostContext)?.getPreviewPage ?? noPreviewPage;
+  use(EntityPreviewHostContext)?.getPreviewPage ?? noPreviewPage;

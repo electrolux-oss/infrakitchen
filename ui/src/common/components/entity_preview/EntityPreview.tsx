@@ -54,7 +54,7 @@ export const EntityPreview = ({ type, id, onClose }: EntityPreviewProps) => {
   const entityLabel = humanizeEntityType(type);
 
   return (
-    <EntityPreviewContext.Provider value={contextValue}>
+    <EntityPreviewContext value={contextValue}>
       <EntityPreviewPanel
         entityLabel={entityLabel}
         entityIcon={entityIcons[type]}
@@ -72,7 +72,7 @@ export const EntityPreview = ({ type, id, onClose }: EntityPreviewProps) => {
           {createElement(Page)}
         </EntityPreviewErrorBoundary>
       </EntityPreviewPanel>
-    </EntityPreviewContext.Provider>
+    </EntityPreviewContext>
   );
 };
 

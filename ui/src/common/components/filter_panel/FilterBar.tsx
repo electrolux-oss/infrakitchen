@@ -44,7 +44,7 @@ export const FilterBar = ({
   // A filter just added from the field list starts at the operator step.
   const [newClauseId, setNewClauseId] = useState<string | null>(null);
   const [editorAnchor, setEditorAnchor] = useState<HTMLElement | null>(null);
-  const chipRefs = useRef(new Map<string, HTMLElement>());
+  const chipElementsRef = useRef(new Map<string, HTMLElement>());
 
   const fieldsById = useMemo(
     () => new Map(fields.map((f) => [f.field, f])),
@@ -65,7 +65,7 @@ export const FilterBar = ({
   // pick up the anchor element afterwards.
   useLayoutEffect(() => {
     setEditorAnchor(
-      editingId ? (chipRefs.current.get(editingId) ?? null) : null,
+      editingId ? (chipElementsRef.current.get(editingId) ?? null) : null,
     );
   }, [editingId, clauses]);
 
@@ -112,8 +112,8 @@ export const FilterBar = ({
         <FilterChip
           key={clause.id}
           ref={(el) => {
-            if (el) chipRefs.current.set(clause.id, el);
-            else chipRefs.current.delete(clause.id);
+            if (el) chipElementsRef.current.set(clause.id, el);
+            else chipElementsRef.current.delete(clause.id);
           }}
           clause={clause}
           field={fieldsById.get(clause.field)}

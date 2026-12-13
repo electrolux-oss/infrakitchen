@@ -2,11 +2,11 @@ import {
   createContext,
   ReactNode,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useMemo,
   useState,
+  use,
 } from "react";
 
 import type { CreatePrefillState } from "../hooks/useCreatePrefill";
@@ -32,7 +32,7 @@ export const CreateDialogProvider = CreateDialogContext.Provider;
 
 /** The global Create dialog a create page is rendered in, or null on a route. */
 export function useCreateDialog(): CreateDialogContextValue | null {
-  return useContext(CreateDialogContext);
+  return use(CreateDialogContext);
 }
 
 /** Create page path (e.g. "resources/create") to the state it is prefilled with. */
@@ -88,15 +88,15 @@ export function CreatePrefillRegistryProvider({
   );
 
   return (
-    <CreatePrefillRegistryContext.Provider value={value}>
+    <CreatePrefillRegistryContext value={value}>
       {children}
-    </CreatePrefillRegistryContext.Provider>
+    </CreatePrefillRegistryContext>
   );
 }
 
 /** Prefill the current page offers, keyed by create page path. */
 export function useRegisteredCreatePrefills(): CreatePrefillEntries {
-  return useContext(CreatePrefillRegistryContext)?.prefills ?? {};
+  return use(CreatePrefillRegistryContext)?.prefills ?? {};
 }
 
 /**
@@ -105,7 +105,7 @@ export function useRegisteredCreatePrefills(): CreatePrefillEntries {
  * when `entries` is null.
  */
 export function useRegisterCreatePrefill(entries: CreatePrefillEntries | null) {
-  const registry = useContext(CreatePrefillRegistryContext);
+  const registry = use(CreatePrefillRegistryContext);
   const id = useId();
   // Callers build the object inline, so compare by content.
   const key = entries ? JSON.stringify(entries) : null;

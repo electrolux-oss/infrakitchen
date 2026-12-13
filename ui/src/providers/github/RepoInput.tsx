@@ -1,4 +1,4 @@
-import { useState, forwardRef } from "react";
+import { useState, Ref } from "react";
 
 import { InfraKitchenApi } from "../../api/InfraKitchenApi";
 import { notify, notifyError } from "../../common/hooks/useNotification";
@@ -28,7 +28,10 @@ const parseGithubUrl = (url: string): { org: string; repo: string } | null => {
   return { org, repo };
 };
 
-const GithubRepoInput = forwardRef<any, GithubRepoInputProps>((props, _ref) => {
+const GithubRepoInput = ({
+  ref: _ref,
+  ...props
+}: GithubRepoInputProps & { ref?: Ref<any> }) => {
   const {
     ikApi,
     onChange,
@@ -142,7 +145,7 @@ const GithubRepoInput = forwardRef<any, GithubRepoInputProps>((props, _ref) => {
       </Button>
     </div>
   );
-});
+};
 
 GithubRepoInput.displayName = "GithubRepoInput";
 export default GithubRepoInput;

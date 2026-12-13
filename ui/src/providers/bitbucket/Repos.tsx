@@ -1,8 +1,7 @@
-import { useEffect, forwardRef, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, Ref } from "react";
 
 import { InfraKitchenApi } from "../../api/InfraKitchenApi";
 import { notifyError } from "../../common/hooks/useNotification";
-import { IkEntity } from "../../types";
 import { Autocomplete } from "../../ui";
 
 import { BITBUCKET_REPOS_QUERY } from "./graphql";
@@ -16,13 +15,16 @@ interface BitbucketReposProps {
   label: string;
   error?: boolean;
   helpertext?: string;
-  buffer: Record<string, IkEntity>;
+  buffer: Record<string, any>;
   queryParams?: Record<string, string>;
   setBuffer: (selectedEntity: any) => void;
   [key: string]: any; // Allow additional props
 }
 
-const BitbucketRepos = forwardRef<any, BitbucketReposProps>((props, _ref) => {
+const BitbucketRepos = ({
+  ref: _ref,
+  ...props
+}: BitbucketReposProps & { ref?: Ref<any> }) => {
   const {
     ikApi,
     onChange,
@@ -102,7 +104,7 @@ const BitbucketRepos = forwardRef<any, BitbucketReposProps>((props, _ref) => {
       helperText={fetchError ? fetchError.message : helpertext || ""}
     />
   );
-});
+};
 
 BitbucketRepos.displayName = "BitbucketRepos";
 export default BitbucketRepos;

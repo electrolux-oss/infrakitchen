@@ -289,8 +289,8 @@ export const TemplateSidebar = ({ template }: TemplateSidebarProps) => {
           display={
             template.parents && template.parents.length > 0 ? (
               <div className="flex flex-wrap gap-1">
-                {template.parents.map((parent, idx) => (
-                  <EntityReference key={parent.id || idx} {...parent} />
+                {template.parents.map((parent) => (
+                  <EntityReference key={parent.id} {...parent} />
                 ))}
               </div>
             ) : null
@@ -320,8 +320,8 @@ export const TemplateSidebar = ({ template }: TemplateSidebarProps) => {
           display={
             template.children && template.children.length > 0 ? (
               <div className="flex flex-wrap gap-1">
-                {template.children.map((child, idx) => (
-                  <EntityReference key={child.id || idx} {...child} />
+                {template.children.map((child) => (
+                  <EntityReference key={child.id} {...child} />
                 ))}
               </div>
             ) : null

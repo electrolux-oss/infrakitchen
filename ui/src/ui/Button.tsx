@@ -1,4 +1,4 @@
-import { ButtonHTMLAttributes, forwardRef, ReactNode } from "react";
+import { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
 import { cn } from "../utils/cn";
 
@@ -88,70 +88,66 @@ function buttonClasses({
 /**
  * daisyUI `btn`; defaults to small and outlined.
  */
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  function Button(
-    {
-      variant,
-      color,
-      size = "small",
-      startIcon,
-      endIcon,
-      fullWidth,
-      className,
-      type = "button",
-      loading = false,
-      disabled,
-      children,
-      ...rest
-    },
-    ref,
-  ) {
-    const iconSize =
-      size === "small" ? "[&_svg]:text-[18px]" : "[&_svg]:text-[20px]";
-    return (
-      <button
-        ref={ref}
-        type={type}
-        className={cn(
-          buttonClasses({ variant, color, size, fullWidth }),
-          loading && "relative [&>:not(.d-loading)]:invisible",
-          className,
-        )}
-        disabled={disabled || loading}
-        aria-busy={loading || undefined}
-        {...rest}
-      >
-        {loading && (
-          <Spinner
-            size={16}
-            color="inherit"
-            className="absolute inset-0 m-auto"
-          />
-        )}
-        {startIcon && (
-          <span
-            className={cn(
-              "mr-2 inline-flex",
-              size === "small" ? "-ml-0.5" : "-ml-1",
-              iconSize,
-            )}
-          >
-            {startIcon}
-          </span>
-        )}
-        {loading ? <span className="invisible">{children}</span> : children}
-        {endIcon && (
-          <span
-            className={cn(
-              "ml-2 inline-flex",
-              size === "small" ? "-mr-0.5" : "-mr-1",
-              iconSize,
-            )}
-          >
-            {endIcon}
-          </span>
-        )}
-      </button>
-    );
-  },
-);
+export const Button = function Button({
+  ref,
+  variant,
+  color,
+  size = "small",
+  startIcon,
+  endIcon,
+  fullWidth,
+  className,
+  type = "button",
+  loading = false,
+  disabled,
+  children,
+  ...rest
+}: ButtonProps & { ref?: Ref<HTMLButtonElement> }) {
+  const iconSize =
+    size === "small" ? "[&_svg]:text-[18px]" : "[&_svg]:text-[20px]";
+  return (
+    <button
+      ref={ref}
+      type={type}
+      className={cn(
+        buttonClasses({ variant, color, size, fullWidth }),
+        loading && "relative [&>:not(.d-loading)]:invisible",
+        className,
+      )}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {loading && (
+        <Spinner
+          size={16}
+          color="inherit"
+          className="absolute inset-0 m-auto"
+        />
+      )}
+      {startIcon && (
+        <span
+          className={cn(
+            "mr-2 inline-flex",
+            size === "small" ? "-ml-0.5" : "-ml-1",
+            iconSize,
+          )}
+        >
+          {startIcon}
+        </span>
+      )}
+      {loading ? <span className="invisible">{children}</span> : children}
+      {endIcon && (
+        <span
+          className={cn(
+            "ml-2 inline-flex",
+            size === "small" ? "-mr-0.5" : "-mr-1",
+            iconSize,
+          )}
+        >
+          {endIcon}
+        </span>
+      )}
+    </button>
+  );
+};

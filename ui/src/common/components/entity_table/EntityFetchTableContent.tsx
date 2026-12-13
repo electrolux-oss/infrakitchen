@@ -4,11 +4,11 @@ import {
   MutableRefObject,
   ReactNode,
   SetStateAction,
-  forwardRef,
   useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
+  Ref,
 } from "react";
 
 import { useConfig } from "../..";
@@ -71,10 +71,10 @@ interface EntityFetchTableContentProps {
   handleFitColumnsChange: (fitColumns: boolean) => void;
 }
 
-export const EntityFetchTableContent = forwardRef<
-  EntityFetchTableRef,
-  EntityFetchTableContentProps
->((props, ref) => {
+export const EntityFetchTableContent = ({
+  ref,
+  ...props
+}: EntityFetchTableContentProps & { ref?: Ref<EntityFetchTableRef> }) => {
   const {
     title,
     subtitle,
@@ -322,6 +322,6 @@ export const EntityFetchTableContent = forwardRef<
       />
     </div>
   );
-});
+};
 
 EntityFetchTableContent.displayName = "EntityFetchTableContent";

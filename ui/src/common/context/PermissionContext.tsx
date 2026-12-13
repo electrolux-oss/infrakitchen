@@ -1,10 +1,10 @@
 import {
   createContext,
-  useContext,
   useState,
   ReactNode,
   useEffect,
   useCallback,
+  use,
 } from "react";
 
 import { notifyError } from "../hooks/useNotification";
@@ -26,15 +26,15 @@ export const PermissionContext = createContext<
 export const PermissionProvider = ({ children }: { children: ReactNode }) => {
   const { ikApi, bootstrapPermissions, bootstrapLoading, bootstrapError } =
     useConfig();
-  const [permissions, setPermission] = useState<Record<string, string>>(
+  const [permissions, setPermissions] = useState<Record<string, string>>(
     bootstrapPermissions || {},
   );
-  const [refresh, refreshPermission] = useState<number>(0);
+  const [refresh, setRefresh] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(!!bootstrapLoading);
   const [error, setError] = useState<string | null>(bootstrapError || null);
 
   useEffect(() => {
-    setPermission(bootstrapPermissions || {});
+    setPermissions(bootstrapPermissions || {});
     setLoading(!!bootstrapLoading);
     setError(bootstrapError || null);
   }, [bootstrapPermissions, bootstrapLoading, bootstrapError]);
@@ -50,7 +50,7 @@ export const PermissionProvider = ({ children }: { children: ReactNode }) => {
         const response = await ikApi.graphqlRequest<{
           userApiPolicies: Record<string, string>;
         }>("{ userApiPolicies }");
-        setPermission(response.userApiPolicies);
+        setPermissions(response.userApiPolicies);
         setError(null);
       } catch (e: any) {
         notifyError(e);
@@ -97,18 +97,14 @@ export const PermissionProvider = ({ children }: { children: ReactNode }) => {
     permissions: permissions || {},
     loading,
     error,
-    refreshPermission: () => refreshPermission((prev) => prev + 1),
+    refreshPermission: () => setRefresh((prev) => prev + 1),
     checkActionPermission,
   };
-  return (
-    <PermissionContext.Provider value={contextValue}>
-      {children}
-    </PermissionContext.Provider>
-  );
+  return <PermissionContext value={contextValue}>{children}</PermissionContext>;
 };
 
 export const usePermissionProvider = () => {
-  const context = useContext(PermissionContext);
+  const context = use(PermissionContext);
   if (!context) {
     throw new Error(
       "usePermissionProvider must be used within a PermissionProvider",

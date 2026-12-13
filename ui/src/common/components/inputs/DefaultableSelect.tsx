@@ -1,11 +1,4 @@
-import {
-  forwardRef,
-  ReactElement,
-  ReactNode,
-  Ref,
-  useEffect,
-  useState,
-} from "react";
+import { ReactNode, Ref, useEffect, useState } from "react";
 
 import { MenuItem, TextField, type TextFieldProps } from "../../../ui";
 import { notifyError } from "../../hooks/useNotification";
@@ -33,21 +26,19 @@ export type DefaultableSelectProps<T extends Option> = Omit<
  * Select of an entity that has a global default, like IaC tools or worker templates.
  * An empty value means the global default is used.
  */
-const DefaultableSelectInner = <T extends Option>(
-  {
-    value,
-    onChange,
-    loadOptions,
-    isSelectable,
-    isDefault,
-    defaultLabel,
-    renderOption,
-    menuItemClassName,
-    selectProps,
-    ...props
-  }: DefaultableSelectProps<T>,
-  ref: Ref<HTMLElement>,
-) => {
+export const DefaultableSelect = <T extends Option>({
+  ref,
+  value,
+  onChange,
+  loadOptions,
+  isSelectable,
+  isDefault,
+  defaultLabel,
+  renderOption,
+  menuItemClassName,
+  selectProps,
+  ...props
+}: DefaultableSelectProps<T> & { ref?: Ref<HTMLElement> }) => {
   const [options, setOptions] = useState<T[]>([]);
   const [defaultOption, setDefaultOption] = useState<T | null>(null);
 
@@ -92,9 +83,3 @@ const DefaultableSelectInner = <T extends Option>(
     </TextField>
   );
 };
-
-export const DefaultableSelect = forwardRef(DefaultableSelectInner) as <
-  T extends Option,
->(
-  props: DefaultableSelectProps<T> & { ref?: Ref<HTMLElement> },
-) => ReactElement;

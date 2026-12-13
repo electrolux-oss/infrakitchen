@@ -592,6 +592,7 @@ export const SummaryView = (props: {
               <AlertTitle>Fatal error</AlertTitle>
               <div className="font-mono text-(length:--text-caption) [word-break:break-word] whitespace-pre-wrap">
                 {fatalErrorLines.map((line, index) => (
+                  // eslint-disable-next-line @eslint-react/no-array-index-key -- static log lines
                   <div key={`fatal-${index}`}>
                     <Ansi>{line || " "}</Ansi>
                   </div>
@@ -651,6 +652,7 @@ export const SummaryView = (props: {
                         Error
                       </span>
                       {change.errorLines.map((line, i) => (
+                        // eslint-disable-next-line @eslint-react/no-array-index-key -- static log lines
                         <LogLine key={`${change.id}-err-${i}`} line={line} />
                       ))}
                     </div>
