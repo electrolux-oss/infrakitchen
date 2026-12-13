@@ -790,7 +790,7 @@ class TestValidateConfiguration:
             integration_provider="bitbucket",
             configuration={
                 "bitbucket_user": "test_user_dev@example.com",
-                "bitbucket_key": f"EncryptedSecretStr:${ENCRYPTED_SECRET}",
+                "bitbucket_key": f"EncryptedSecretStr:{ENCRYPTED_SECRET}",
                 "integration_provider": "bitbucket",
             },
             labels=["bitbucket"],
@@ -839,7 +839,7 @@ class TestValidateConfiguration:
             integration_provider="bitbucket",
             configuration={
                 "bitbucket_user": "test_user_dev@example.com",
-                "bitbucket_key": f"EncryptedSecretStr:${ENCRYPTED_SECRET}",
+                "bitbucket_key": f"EncryptedSecretStr:{ENCRYPTED_SECRET}",
                 "integration_provider": "bitbucket",
             },
             labels=["bitbucket"],
@@ -883,7 +883,7 @@ class TestValidateConfiguration:
             configuration={
                 "gcp_auth_method": "service_account_key",
                 "gcp_project_id": "demo-project",
-                "gcp_service_account_key": f"EncryptedSecretStr:${ENCRYPTED_SECRET}",
+                "gcp_service_account_key": f"EncryptedSecretStr:{ENCRYPTED_SECRET}",
                 "integration_provider": "gcp",
             },
             labels=["gcp"],

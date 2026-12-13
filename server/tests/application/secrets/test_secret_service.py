@@ -542,9 +542,9 @@ class TestValidateConfiguration:
             secret_type="tofu",
             secret_provider="custom",
             configuration={
-                # "bitbucket_key": f"EncryptedSecretStr:${ENCRYPTED_SECRET}",
+                # "bitbucket_key": f"EncryptedSecretStr:{ENCRYPTED_SECRET}",
                 "secret_provider": "custom",
-                "secrets": [{"name": "api_key", "value": f"EncryptedSecretStr:${ENCRYPTED_SECRET}"}],
+                "secrets": [{"name": "api_key", "value": f"EncryptedSecretStr:{ENCRYPTED_SECRET}"}],
             },
             labels=["custom"],
             creator=mock_user_dto,
@@ -593,7 +593,7 @@ class TestValidateConfiguration:
             secret_type="tofu",
             secret_provider="custom",
             configuration={
-                "secrets": [{"name": "api_key", "value": f"EncryptedSecretStr:${ENCRYPTED_SECRET}"}],
+                "secrets": [{"name": "api_key", "value": f"EncryptedSecretStr:{ENCRYPTED_SECRET}"}],
                 "secret_provider": "custom",
             },
             labels=["custom"],
