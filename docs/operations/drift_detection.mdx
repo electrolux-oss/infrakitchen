@@ -1,0 +1,42 @@
+---
+title: Drift Detection
+---
+
+## Overview
+
+Drift is a difference between a resource's configuration in InfraKitchen and the infrastructure that actually exists, for example after someone changed it by hand in the cloud console.
+
+InfraKitchen detects drift by running a plan for a resource and reading what the next apply would change. Attributes listed in `lifecycle.ignore_changes` and values the provider changes by itself are not reported as drift.
+
+## Enabling Drift Detection
+
+Drift detection is **off by default**.
+
+- **Globally:** open **Administration** → **Drift Detection**, turn on **Enable drift detection for all resources** and set the check interval in hours (default 24).
+- **Per project:** in the project settings, set **Drift Detection** to on or off for that project, regardless of the global setting. The check interval is always the global one.
+
+Changes to the global settings are written to the Audit log.
+
+## How Checks Run
+
+- A scheduled job looks for resources that are due every 15 minutes. A resource is due one interval after its last successful check or apply.
+- Checks run on workers. The number of checks running at the same time is limited, so background checks never take every worker, and a check that hangs is stopped after a timeout.
+- After repeated failures, the scheduler checks a resource less often.
+- You can also check a single resource on demand from the resource's menu: **Check drift**.
+
+## Drift Status
+
+| Status | Meaning |
+| --- | --- |
+| **In sync** | The last check found nothing to change |
+| **Drifted** | The last check found changes that would be applied |
+| **Error** | No check has succeeded yet, and the last one failed |
+| **Unknown** | A failed apply made the previous result outdated. The resource is checked first once it is `done` again |
+
+A successful apply resets the resource to in sync. A failed check keeps the previous result, because it cannot tell whether the resource drifted.
+
+## Viewing Drift
+
+- The resource's **Drift** tab lists the changed objects and attributes, when the drift was first detected, and the last check error if there was one. Sensitive values are masked, and attributes that often hold secrets, such as passwords, tokens and user data, are redacted.
+- The dashboard shows a drift summary per project.
+- Subscribed users are notified when new drift is found. The same drift is not notified twice.
