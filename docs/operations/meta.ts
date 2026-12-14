@@ -14,5 +14,6 @@ export default defineMeta({
     "iac_tools",
     "batch_operations",
     "scheduled_applies",
+    "drift_detection",
   ],
 });

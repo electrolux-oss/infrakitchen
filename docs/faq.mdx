@@ -52,6 +52,10 @@ Yes, but with some manual steps:
 It's easier to start fresh with new infrastructure. Only import existing resources if absolutely necessary.
 :::
 
+### Does InfraKitchen support drift detection?
+
+Yes. InfraKitchen can check resources on a schedule and report changes made outside of it. It is off by default; see [Drift Detection](../operations/drift_detection) for setup.
+
 ### How does variable inheritance work?
 
 Child resources can automatically reference parent resource outputs:
@@ -86,10 +90,6 @@ InfraKitchen uses multiple security layers:
 - **In Memory**: Credentials only decrypted when needed
 - **Access Control**: RBAC limits who can view/use integrations
 - **Audit**: All credential access is logged
-
-### Does InfraKitchen support drift detection?
-
-Drift detection is on the roadmap.
 
 ## Usage Questions
 
@@ -410,7 +410,6 @@ Absolutely!
 
 ### What are current limitations?
 
-- **Drift Detection**: Not implemented yet
 - **Multi-Region**: Each region needs separate resources
 - **Custom Providers**: OpenTofu/Terraform only
 - **Real-time Collaboration**: Single user edits at a time
