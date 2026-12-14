@@ -22,6 +22,9 @@ from ...integrations.schema import AWSIntegrationConfig
 
 log = logging.getLogger("aws_provider")
 
+# Credential providers of IRSA (web identity token) and EKS Pod Identity (container credentials).
+POD_IDENTITY_CREDENTIAL_METHODS = ("assume-role-with-web-identity", "container-role")
+
 
 class AwsAuthentication:
     logger: logging.Logger | EntityLogger = log
@@ -49,19 +52,57 @@ class AwsAuthentication:
         if not config:
             raise ValueError("Configuration is required for AwsRoleAuthentication")
         configuration = AWSIntegrationConfig.model_validate(config)
+        self.aws_auth_method: str = configuration.aws_auth_method
         self.aws_assumed_role_name: str | None = configuration.aws_assumed_role_name
         self.aws_account: str | None = configuration.aws_account
         self.aws_access_key_id: str | None = configuration.aws_access_key_id
-        self.aws_secret_access_key: EncryptedSecretStr = configuration.aws_secret_access_key
+        self.aws_secret_access_key: EncryptedSecretStr | None = configuration.aws_secret_access_key
         self.aws_session_duration: int = configuration.aws_session_duration or 3600
         self.aws_default_region: str = configuration.aws_default_region or "us-east-1"
         self.aws_partition: str = (configuration.aws_partition or "").strip() or "aws"
         self.environment_variables: dict[str, str | Any] = kwargs.get("environment_variables", {})
-        if not (self.aws_access_key_id and self.aws_secret_access_key and self.aws_account):
+        if not self.aws_account:
+            raise CloudWrongCredentials("Some AWS configs are missed")
+        if self.aws_auth_method == "access_key" and not (self.aws_access_key_id and self.aws_secret_access_key):
             raise CloudWrongCredentials("Some AWS configs are missed")
 
+    async def _get_pod_credentials(self):
+        """Resolve credentials of the Kubernetes service account (IRSA / EKS Pod Identity).
+
+        Only those two providers are kept: the rest of the default chain would fall back to
+        AWS keys in the pod environment, config files or the node's instance role."""
+        session = get_session()
+        resolver = session.get_component("credential_provider")
+        resolver.providers = [p for p in resolver.providers if p.METHOD in POD_IDENTITY_CREDENTIAL_METHODS]
+        credentials = await session.get_credentials()
+        if credentials is None:
+            raise CloudWrongCredentials(
+                "No AWS credentials found in the pod environment. "
+                "Is the service account linked to an IAM role (IRSA / EKS Pod Identity)?"
+            )
+        return session, credentials
+
     async def get_account_session(self):
-        if self.aws_assumed_role_name is None or self.aws_assumed_role_name.strip() == "":
+        use_pod_identity = self.aws_auth_method == "service_account"
+        no_role = self.aws_assumed_role_name is None or self.aws_assumed_role_name.strip() == ""
+
+        if no_role and use_pod_identity:
+            self.logger.info("No role to assume, using the pod service account credentials directly.")
+            _, pod_credentials = await self._get_pod_credentials()
+            frozen = await pod_credentials.get_frozen_credentials()
+            self.environment_variables.update(
+                {
+                    "AWS_ACCESS_KEY_ID": frozen.access_key,
+                    "AWS_SECRET_ACCESS_KEY": frozen.secret_key,
+                    "AWS_SESSION_TOKEN": frozen.token,
+                    "AWS_ACCOUNT": self.aws_account,
+                    "AWS_REGION": self.aws_default_region,
+                }
+            )
+            return
+
+        if no_role:
+            assert self.aws_secret_access_key is not None
             self.logger.info("No role to assume, using provided AWS credentials directly.")
             self.environment_variables.update(
                 {
@@ -74,13 +115,18 @@ class AwsAuthentication:
             return
 
         try:
-            async with get_session().create_client(
-                "sts",
-                aws_access_key_id=self.aws_access_key_id,
-                aws_secret_access_key=self.aws_secret_access_key.get_decrypted_value()
-                if self.aws_secret_access_key
-                else None,
-            ) as aio_sts_client:
+            if use_pod_identity:
+                session, _ = await self._get_pod_credentials()
+                sts_client_cm = session.create_client("sts", region_name=self.aws_default_region)
+            else:
+                sts_client_cm = get_session().create_client(
+                    "sts",
+                    aws_access_key_id=self.aws_access_key_id,
+                    aws_secret_access_key=self.aws_secret_access_key.get_decrypted_value()
+                    if self.aws_secret_access_key
+                    else None,
+                )
+            async with sts_client_cm as aio_sts_client:
                 role_arn = f"arn:{self.aws_partition}:iam::{self.aws_account}:role/{self.aws_assumed_role_name}"
                 self.logger.debug(f"Assuming AWS role {role_arn}")
                 assumed_role_object: dict[str, Any] = await aio_sts_client.assume_role(
@@ -156,7 +202,7 @@ class AwsProvider(IntegrationProvider, AwsAuthentication):
         assumed_role_session.set_credentials(
             access_key=self.environment_variables["AWS_ACCESS_KEY_ID"],
             secret_key=self.environment_variables["AWS_SECRET_ACCESS_KEY"],
-            token=self.environment_variables["AWS_SESSION_TOKEN"],
+            token=self.environment_variables.get("AWS_SESSION_TOKEN"),
         )
 
         if not await assumed_role_session.get_credentials():
@@ -231,7 +277,16 @@ class AwsProvider(IntegrationProvider, AwsAuthentication):
     async def is_valid(self) -> bool:
         try:
             sts_client = AwsSts(self.environment_variables)
-            return await sts_client.get_caller_identity() is not None
+            identity = await sts_client.get_caller_identity()
+            if identity is None:
+                return False
+            # Without a role to assume, nothing ties the pod role to the configured account.
+            account = identity.get("Account")
+            if self.aws_auth_method == "service_account" and account and account != self.aws_account:
+                raise CloudWrongCredentials(
+                    f"The pod service account role belongs to AWS account {account}, not {self.aws_account}"
+                )
+            return True
         except AccessDenied as e:
             raise CloudWrongCredentials(
                 "Failed to validate AWS connection", metadata=[{"cloud_message": str(e)}]

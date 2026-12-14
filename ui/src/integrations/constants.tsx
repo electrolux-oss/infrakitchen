@@ -279,6 +279,12 @@ export const providers: Provider[] = [
         <strong>Access Key ID</strong>, <strong>Secret Access Key</strong>, and{" "}
         <strong>Role Name</strong> (optional) in the configuration below
       </>,
+      <>
+        <i>Alternative (super admins only) - when InfraKitchen runs in EKS:</i>{" "}
+        choose <strong>Kubernetes Service Account</strong> to use the IAM role
+        linked to the InfraKitchen pods (IRSA / EKS Pod Identity) instead of
+        access keys. The optional role name is then assumed from that pod role.
+      </>,
     ],
     tokenLink: "",
   },

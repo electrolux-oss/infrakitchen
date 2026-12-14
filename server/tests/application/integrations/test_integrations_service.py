@@ -20,7 +20,7 @@ from core import EncryptedSecretStr
 from core.base_models import PatchBodyModel
 from core.constants import ModelStatus
 from core.constants.model import ModelActions
-from core.errors import CloudWrongCredentials, DependencyError, EntityNotFound, EntityWrongState
+from core.errors import AccessDenied, CloudWrongCredentials, DependencyError, EntityNotFound, EntityWrongState
 from core.users.model import User
 
 INTEGRATION_ID = "b7e2c1a2-4f3a-4e2d-9c1b-8e2f7a6d5c3b"
@@ -1074,3 +1074,72 @@ class TestGcpOidcSigningMaterial:
 
         assert update.configuration.gcp_oidc_signing_public_jwk == '{"kid":"stable-kid"}'
         assert update.configuration.gcp_oidc_signing_private_key is not None
+
+
+class TestAwsServiceAccountAuth:
+    SA_CONFIG = {"aws_auth_method": "service_account", "aws_account": "123456789012", "integration_provider": "aws"}
+
+    def test_service_account_config_does_not_need_keys(self):
+        config = AWSIntegrationConfig.model_validate(self.SA_CONFIG)
+        assert config.aws_access_key_id is None
+        assert config.get_secrets() == []
+
+    def test_access_key_config_requires_keys(self):
+        with pytest.raises(ValidationError):
+            _ = AWSIntegrationConfig.model_validate({"aws_account": "123456789012"})
+
+    def test_session_duration_over_an_hour_rejected_when_assuming_role(self):
+        with pytest.raises(ValidationError, match="3600"):
+            _ = AWSIntegrationConfig.model_validate(
+                {**self.SA_CONFIG, "aws_assumed_role_name": "deployer", "aws_session_duration": 7200}
+            )
+
+    @pytest.mark.asyncio
+    async def test_access_key_config_skips_admin_check(self, mock_integration_service, mock_user_dto, monkeypatch):
+        is_admin = AsyncMock(return_value=False)
+        monkeypatch.setattr("application.integrations.service.user_is_super_admin", is_admin)
+        config = AWSIntegrationConfig.model_validate(
+            {"aws_account": "123456789012", "aws_access_key_id": "key", "aws_secret_access_key": "secret"}
+        )
+        await mock_integration_service.ensure_aws_service_account_allowed(config, mock_user_dto)
+        is_admin.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_create_denied_for_non_super_admin(
+        self, mock_integration_service, mock_integration_crud, mock_user_dto, monkeypatch
+    ):
+        monkeypatch.setattr("application.integrations.service.user_is_super_admin", AsyncMock(return_value=False))
+        integration_create = IntegrationCreate.model_validate(
+            {
+                "name": "pod",
+                "integration_type": "cloud",
+                "integration_provider": "aws",
+                "configuration": self.SA_CONFIG,
+            }
+        )
+        with pytest.raises(AccessDenied):
+            await mock_integration_service.create_integration(integration_create, requester=mock_user_dto)
+        mock_integration_crud.create.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_update_denied_when_switching_away_from_service_account(
+        self, mock_integration_service, mock_integration_crud, mock_user_dto, mocked_integration, monkeypatch
+    ):
+        monkeypatch.setattr("application.integrations.service.user_is_super_admin", AsyncMock(return_value=False))
+        mocked_integration.configuration = AWSIntegrationConfig.model_validate(self.SA_CONFIG).model_dump()
+        mock_integration_crud.get_by_id = AsyncMock(return_value=mocked_integration)
+        integration_update = IntegrationUpdate.model_validate(
+            {
+                "configuration": {
+                    "aws_account": "123456789012",
+                    "aws_access_key_id": "key",
+                    "aws_secret_access_key": "secret",
+                    "integration_provider": "aws",
+                }
+            }
+        )
+        with pytest.raises(AccessDenied):
+            await mock_integration_service.update_integration(
+                str(mocked_integration.id), integration_update, requester=mock_user_dto
+            )
+        mock_integration_crud.update.assert_not_called()

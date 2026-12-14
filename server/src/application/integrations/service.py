@@ -20,11 +20,11 @@ from core.constants import ModelStatus
 from core.database import FieldSpec
 from core.constants.model import ModelActions
 from core.database import to_dict
-from core.errors import CloudWrongCredentials, DependencyError, EntityNotFound, EntityWrongState
+from core.errors import AccessDenied, CloudWrongCredentials, DependencyError, EntityNotFound, EntityWrongState
 from core.permissions.schema import EntityPolicyCreate
 from core.permissions.service import PermissionService
 from core.revisions.handler import RevisionHandler
-from core.users.functions import require_entity_write_access, user_has_access_to_entity
+from core.users.functions import require_entity_write_access, user_has_access_to_entity, user_is_super_admin
 from core.users.model import UserDTO
 from core.utils.event_sender import EventSender
 from core.utils.model_tools import has_field_changes, model_db_dump
@@ -120,6 +120,7 @@ class IntegrationService:
         ]
         notification_providers = ["slack"]
         container_registry_providers = ["aws_ecr"]
+        await self.ensure_aws_service_account_allowed(getattr(integration, "configuration", None), requester)
         if integration.integration_type == "cloud":
             if integration.integration_provider not in cloud_providers:
                 raise ValueError(f"Invalid integration provider, must be one of {', '.join(cloud_providers)}")
@@ -180,6 +181,12 @@ class IntegrationService:
 
         if not existing_integration:
             raise EntityNotFound("Integration not found")
+
+        await self.ensure_aws_service_account_allowed(integration.configuration, requester)
+        # Switching an integration away from the pod service account is an edit of it too.
+        await self.ensure_aws_service_account_allowed(
+            IntegrationDTO.model_validate(existing_integration).configuration, requester
+        )
 
         self.revision_handler.original_entity_instance_dump = to_dict(existing_integration)
 
@@ -339,6 +346,17 @@ class IntegrationService:
         if not isinstance(aws_configuration, AWSIntegrationConfig):
             raise ValueError(f"Integration {config.aws_integration_id} is not an AWS integration")
         return aws_configuration
+
+    @staticmethod
+    async def ensure_aws_service_account_allowed(configuration: Any, requester: UserDTO) -> None:
+        """AWS integrations using the pod service account act with InfraKitchen's own IAM role,
+        so only super admins may create, change or test them."""
+        if not isinstance(configuration, AWSIntegrationConfig):
+            return
+        if configuration.aws_auth_method != "service_account":
+            return
+        if not await user_is_super_admin(requester):
+            raise AccessDenied("Only super admins can use the pod service account for AWS integrations")
 
     async def validate(
         self,
