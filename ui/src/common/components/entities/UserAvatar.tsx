@@ -37,8 +37,11 @@ export const UserAvatar = ({
   className?: string;
 }) => {
   // Opens the user like an entity link does (the preview panel inside the
-  // dashboard); the panel's "Open full page" leads on to the user's page.
-  const { fullPath, onClick } = useEntityLinkNavigation("user", id);
+  // dashboard); a double click opens the user's page.
+  const { fullPath, onClick, onDoubleClick } = useEntityLinkNavigation(
+    "user",
+    id,
+  );
 
   if (!identifier) return null;
 
@@ -66,6 +69,7 @@ export const UserAvatar = ({
     <Link
       href={fullPath}
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
       style={{ textDecoration: "none", lineHeight: 0 }}
     >
       {avatar}

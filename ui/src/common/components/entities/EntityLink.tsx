@@ -21,7 +21,8 @@ export const ENTITY_LINK_GROUP = "group/entity-link";
  * the preview panel) a plain click opens the entity in the right-hand panel;
  * elsewhere, for entity types without a preview, or inside a dialog or
  * popover (the panel would open beneath it), it navigates to the detail page.
- * `openFullPage` always navigates, for the trailing icon.
+ * `openFullPage` always navigates, for the trailing icon; `onDoubleClick`
+ * does the same for the link itself, so a double click opens the full page.
  */
 export function useEntityLinkNavigation(entityName?: string, id?: string) {
   const { linkPrefix } = useConfig();
@@ -61,7 +62,17 @@ export function useEntityLinkNavigation(entityName?: string, id?: string) {
     [navigate, fullPath],
   );
 
-  return { fullPath, canPeek, onClick, openFullPage };
+  const onDoubleClick = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      e.stopPropagation();
+      if (!isPlainClick(e)) return;
+      e.preventDefault();
+      navigate(fullPath);
+    },
+    [navigate, fullPath],
+  );
+
+  return { fullPath, canPeek, onClick, onDoubleClick, openFullPage };
 }
 
 interface OpenFullPageIconProps {
@@ -73,8 +84,7 @@ interface OpenFullPageIconProps {
 
 /**
  * Icon link to an entity's full page, placed after an entity link that opens
- * the preview panel. Shown while the surrounding `ENTITY_LINK_GROUP` is
- * hovered or focused, and always on touch screens.
+ * the preview panel. Always visible.
  */
 export const OpenFullPageIcon: FC<OpenFullPageIconProps> = ({
   href,
@@ -89,9 +99,8 @@ export const OpenFullPageIcon: FC<OpenFullPageIconProps> = ({
       underline="none"
       color="inherit"
       className={cn(
-        "inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted transition-opacity",
+        "inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted",
         "hover:bg-hover hover:text-primary focus-visible:outline-2 focus-visible:outline-primary",
-        "opacity-0 group-focus-within/entity-link:opacity-100 group-hover/entity-link:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
       )}
     >
       <HeroArrowTopRightOnSquareIcon className="text-[14px]" />
@@ -111,8 +120,8 @@ interface EntityLinkProps {
 
 /**
  * Renders a link to an entity. Inside the dashboard, a plain click opens the
- * entity in the right-hand preview panel, and an icon after it (shown on
- * hover or focus) opens the full detail page. Modified clicks on either keep
+ * entity in the right-hand preview panel; a double click, or the icon after
+ * it, opens the full detail page. Modified clicks on either keep
  * the browser's default on the detail page URL.
  * Used internally by Entity and CodeRepository — render those instead.
  */
@@ -125,10 +134,8 @@ export const EntityLink: FC<EntityLinkProps> = ({
   noWrap = false,
 }) => {
   const displayText = name || identifier;
-  const { fullPath, canPeek, onClick, openFullPage } = useEntityLinkNavigation(
-    entityName,
-    id,
-  );
+  const { fullPath, canPeek, onClick, onDoubleClick, openFullPage } =
+    useEntityLinkNavigation(entityName, id);
 
   return (
     <div
@@ -142,6 +149,7 @@ export const EntityLink: FC<EntityLinkProps> = ({
         className={cn(noWrap && "min-w-0 flex-1", className)}
         href={fullPath}
         onClick={onClick}
+        onDoubleClick={onDoubleClick}
         title={noWrap ? displayText : undefined}
         style={{
           cursor: "pointer",

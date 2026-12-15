@@ -89,6 +89,8 @@ export interface DataTableProps<R = any> {
 
   /** Clicks on links, buttons and inputs inside a row are ignored. */
   onRowClick?: (row: R, event: MouseEvent<HTMLTableRowElement>) => void;
+  /** Same as `onRowClick`, for double clicks. */
+  onRowDoubleClick?: (row: R, event: MouseEvent<HTMLTableRowElement>) => void;
   /** Highlights the row whose details are shown elsewhere (e.g. a preview
    * panel). */
   isRowActive?: (row: R) => boolean;
@@ -202,6 +204,7 @@ export function DataTable<R extends RowData = any>({
   onRowSelectionModelChange,
   quickFilterValues,
   onRowClick,
+  onRowDoubleClick,
   isRowActive,
   density = "standard",
   hideHeader = false,
@@ -542,6 +545,14 @@ export function DataTable<R extends RowData = any>({
     onRowClick?.(row, event);
   };
 
+  const handleRowDoubleClick = (
+    row: R,
+    event: MouseEvent<HTMLTableRowElement>,
+  ) => {
+    if ((event.target as Element).closest("a, button, input, label")) return;
+    onRowDoubleClick?.(row, event);
+  };
+
   const isPhone = useMediaQuery("(max-width: 599.95px)");
   const showCards = mobileCards && isPhone && !checkboxSelection;
 
@@ -679,6 +690,15 @@ export function DataTable<R extends RowData = any>({
                   handleRowClick(row, event as MouseEvent<HTMLTableRowElement>)
               : undefined
           }
+          onRowDoubleClick={
+            onRowDoubleClick
+              ? (row, event) =>
+                  handleRowDoubleClick(
+                    row,
+                    event as MouseEvent<HTMLTableRowElement>,
+                  )
+              : undefined
+          }
         />
         <div className="flex-1" />
         {!hideFooter && totalRows > 0 && (
@@ -783,6 +803,11 @@ export function DataTable<R extends RowData = any>({
                     onRowClick
                       ? (event) =>
                           event.button === 1 && handleRowClick(row, event)
+                      : undefined
+                  }
+                  onDoubleClick={
+                    onRowDoubleClick
+                      ? (event) => handleRowDoubleClick(row, event)
                       : undefined
                   }
                   className={cn(

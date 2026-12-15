@@ -19,6 +19,7 @@ export interface DataCardListProps<R = any> {
   skeletonCount: number;
   emptyLabel: ReactNode;
   onRowClick?: (row: R, event: MouseEvent<HTMLElement>) => void;
+  onRowDoubleClick?: (row: R, event: MouseEvent<HTMLElement>) => void;
   /** Lays the cards out as separate tiles in a responsive grid. */
   grid?: boolean;
   /** Highlights the card whose details are shown elsewhere (e.g. a preview
@@ -81,6 +82,7 @@ export function DataCardList<R = any>({
   skeletonCount,
   emptyLabel,
   onRowClick,
+  onRowDoubleClick,
   grid: isGrid = false,
   isRowActive,
 }: DataCardListProps<R>) {
@@ -176,6 +178,11 @@ export function DataCardList<R = any>({
               onAuxClick={
                 onRowClick
                   ? (event) => event.button === 1 && onRowClick(row, event)
+                  : undefined
+              }
+              onDoubleClick={
+                onRowDoubleClick
+                  ? (event) => onRowDoubleClick(row, event)
                   : undefined
               }
               className={cn(
