@@ -60,10 +60,8 @@ export const EntityReference: FC<
   provider,
   disableLink = false,
 }) => {
-  const { fullPath, canPeek, onClick, openFullPage } = useEntityLinkNavigation(
-    entityName,
-    id,
-  );
+  const { fullPath, canPeek, onClick, onDoubleClick, openFullPage } =
+    useEntityLinkNavigation(entityName, id);
   const label = display_name || name || identifier;
 
   const resolvedIcon =
@@ -89,6 +87,7 @@ export const EntityReference: FC<
       component="a"
       href={fullPath}
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
       icon={resolvedIcon}
       tone={tone}
       label={label}
@@ -96,7 +95,8 @@ export const EntityReference: FC<
   );
   if (!canPeek) return pill;
 
-  // The pill opens the preview panel; the icon after it opens the full page.
+  // The pill opens the preview panel; a double click or the icon after it
+  // opens the full page.
   return (
     <span
       className={cn(

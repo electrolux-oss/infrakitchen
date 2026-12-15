@@ -140,6 +140,20 @@ export const EntityTable = ({
     [getRowHref, linkPrefix, navigate, onRowClick],
   );
 
+  // When a plain click opens the preview panel (`getRowHref` is set), a
+  // double click opens the detail page instead.
+  const openRowFullPage = useCallback(
+    (row: any, event: MouseEvent) => {
+      if ((event.target as Element).closest("a, button")) return;
+      if (!isPlainClick(event)) return;
+      const href = getRowHref?.(row);
+      if (href) void navigate(href);
+    },
+    [getRowHref, navigate],
+  );
+  const onRowDoubleClick =
+    rowClickable && getRowHref ? openRowFullPage : undefined;
+
   // Below `sm` the table is swapped for a stacked card list: a multi-column
   // table can't fit a phone, and neither can a grid (the view toggle is
   // hidden there too).
@@ -328,6 +342,7 @@ export const EntityTable = ({
               skeletonCount={pageSize}
               emptyLabel={EMPTY_LABEL}
               onRowClick={rowClickable ? navigateToRow : undefined}
+              onRowDoubleClick={onRowDoubleClick}
               grid={isGrid}
               isRowActive={isRowActive}
             />
@@ -400,6 +415,7 @@ export const EntityTable = ({
             pageSizeOptions={PAGE_SIZE_OPTIONS}
             columnVisibilityModel={effectiveColumnVisibilityModel}
             onRowClick={rowClickable ? navigateToRow : undefined}
+            onRowDoubleClick={onRowDoubleClick}
             isRowActive={isRowActive}
           />
         )}
