@@ -3,7 +3,10 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useConfig, usePermissionProvider } from "../../common";
-import { CascadeActionDialog } from "../../common/components/dialogs/CascadeActionDialog";
+import {
+  CascadeActionDialog,
+  SelectedResource,
+} from "../../common/components/dialogs/CascadeActionDialog";
 import { useEntityProvider } from "../../common/context/EntityContext";
 import { useEntityAction } from "../../common/hooks/useEntityAction";
 import { notify, notifyError } from "../../common/hooks/useNotification";
@@ -111,10 +114,10 @@ export const ResourceMoreMenu = () => {
   };
 
   // Nothing is saved here: the create page opens with the templates filled in
-  const createBlueprint = (templateIds: string[]) => {
+  const createBlueprint = (resources: SelectedResource[]) => {
     setMode(null);
     navigate(`${linkPrefix}blueprints/create`, {
-      state: { templateIds, name: `${entityName} blueprint` },
+      state: { resources, name: `${entityName} blueprint` },
     });
   };
 
@@ -188,9 +191,9 @@ export const ResourceMoreMenu = () => {
           entityId={entity.id}
           entityName={entityName}
           loading={loading}
-          onConfirm={(excludeIds, templateIds) =>
+          onConfirm={(excludeIds, resources) =>
             mode === "blueprint"
-              ? createBlueprint(templateIds)
+              ? createBlueprint(resources)
               : void start(mode, excludeIds)
           }
         />

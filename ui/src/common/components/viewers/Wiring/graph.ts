@@ -240,6 +240,8 @@ export function describeGraph(input: GraphInput): {
       kind: "template",
       entityId: t.id,
       title: t.name,
+      // A node the user named shows which template it is
+      note: t.label && t.templateName ? t.templateName : undefined,
       abstract: t.abstract,
       inputs: [
         ...ports.inputs.map((name) => inputPort(name, ports.inputMeta[name])),

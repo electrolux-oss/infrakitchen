@@ -460,6 +460,12 @@ class ResourceService:
 
             await convert_field_by_naming_convention_pattern(resource, fields=["name", "storage_path"], parents=parents)
 
+        # The unique index on (name, template_id) is the guard; this check only names the conflict
+        if await self.crud.count(filter={"name": resource.name, "template_id": resource.template_id}):
+            raise EntityExistsError(
+                f"Resource name '{resource.name}' is already used by another resource of template '{template.name}'"
+            )
+
         if resource.tool_id is not None:
             _ = await self.tool_service.validate_ready(resource.tool_id)
 

@@ -26,8 +26,10 @@ interface BlueprintFormFieldsProps {
     constantId: string,
     defaultValue: string,
   ) => void;
-  onTemplateAdd: (template: GqlTemplateShort) => void;
-  onTemplateRemove: (templateId: string) => void;
+  /** Returns the node id of the added copy. */
+  onTemplateAdd: (template: GqlTemplateShort) => string;
+  onTemplateRemove: (nodeId: string) => void;
+  onTemplateRename: (nodeId: string, name: string) => void;
   onWiringChange: (wiring: WiringRule[]) => void;
 }
 
@@ -48,6 +50,7 @@ export const BlueprintFormFields = ({
   onConstantDefaultValueUpdate,
   onTemplateAdd,
   onTemplateRemove,
+  onTemplateRename,
   onWiringChange,
 }: BlueprintFormFieldsProps) => {
   const details = (
@@ -114,6 +117,7 @@ export const BlueprintFormFields = ({
       templatePorts={templatePorts}
       onTemplateAdd={onTemplateAdd}
       onTemplateRemove={onTemplateRemove}
+      onTemplateRename={onTemplateRename}
       externalTemplates={externalTemplates}
       onExternalTemplateAdd={onExternalTemplateAdd}
       onExternalTemplateRemove={onExternalTemplateRemove}

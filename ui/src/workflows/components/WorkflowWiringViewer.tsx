@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 
+import { toNodeWiring } from "../../blueprints/nodes";
 import {
   GenericStep,
   WiringRule,
 } from "../../common/components/viewers/Wiring/types";
 import { WiringDiagram } from "../../common/components/viewers/Wiring/WiringDiagram";
-import { GqlTemplateShort } from "../../templates/graphql";
 import { GqlWorkflowStep } from "../graphql";
 
 export interface WorkflowWiringViewerProps {
@@ -22,7 +22,8 @@ export interface WorkflowWiringViewerProps {
 function toGenericStep(step: GqlWorkflowStep): GenericStep {
   return {
     id: step.id,
-    template_id: step.template?.id,
+    // Steps of copies of a template are told apart by their blueprint node
+    template_id: step.nodeId ?? step.template?.id,
     template: step.template,
     resource_id: step.resource?.id,
     resource: step.resource,
@@ -42,11 +43,20 @@ export const WorkflowWiringViewer = ({
 }: WorkflowWiringViewerProps) => {
   const genericSteps = useMemo(() => steps.map(toGenericStep), [steps]);
 
+  // Named as the blueprint named the node when the workflow was created
   const templates = useMemo(
     () =>
-      steps
-        .map((s) => s.template)
-        .filter((t): t is GqlTemplateShort => t !== null),
+      steps.flatMap((s) =>
+        s.template
+          ? [
+              {
+                ...s.template,
+                id: s.nodeId ?? s.template.id,
+                name: s.nodeLabel ?? s.template.name,
+              },
+            ]
+          : [],
+      ),
     [steps],
   );
 
@@ -78,7 +88,7 @@ export const WorkflowWiringViewer = ({
     <WiringDiagram
       templates={templates}
       externalTemplates={externalTemplates}
-      wiring={wiring}
+      wiring={toNodeWiring(wiring)}
       steps={genericSteps}
       height={height}
       allowFullscreen

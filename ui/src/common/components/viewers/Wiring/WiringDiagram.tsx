@@ -220,6 +220,7 @@ const WiringDiagramInner = ({
       // A read-only canvas never edits, removes or reports changes
       onWiringEdit: () => undefined,
       onNodeRemove: () => undefined,
+      onNodeRename: () => undefined,
       onConstantChange: () => undefined,
       onNodeMoved: () => undefined,
       // Panning repaints the grid directly instead of re-rendering

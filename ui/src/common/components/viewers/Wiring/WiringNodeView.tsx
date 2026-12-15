@@ -27,6 +27,7 @@ export type WiringFlowNode = Node<WiringNodeData, "wiring">;
 export interface WiringNodeActions {
   readOnly: boolean;
   removeNode: (nodeId: string) => void;
+  renameNode: (nodeId: string, name: string) => void;
   toggleExpanded: (nodeId: string) => void;
   changeConstant: (
     constantId: string,
@@ -37,6 +38,7 @@ export interface WiringNodeActions {
 export const WiringNodeActionsContext = createContext<WiringNodeActions>({
   readOnly: true,
   removeNode: () => undefined,
+  renameNode: () => undefined,
   toggleExpanded: () => undefined,
   changeConstant: () => undefined,
 });
@@ -88,6 +90,11 @@ export function WiringNodeView({
         expanded={expanded}
         onToggleExpanded={() => actions.toggleExpanded(id)}
         onRemove={() => actions.removeNode(id)}
+        onRename={
+          spec.kind === "template"
+            ? (name) => actions.renameNode(id, name)
+            : undefined
+        }
         onConstantChange={(patch) =>
           actions.changeConstant(spec.entityId, patch)
         }

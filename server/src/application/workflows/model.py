@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, Any
 import uuid
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import UUID, Column, DateTime, ForeignKey, JSON, Table, func, Integer, Text
+from sqlalchemy import UUID, Column, DateTime, ForeignKey, JSON, String, Table, func, Integer, Text
 
 from application.integrations.model import Integration
 from application.secrets.model import Secret
@@ -77,6 +77,12 @@ class WorkflowStep(Base):
 
     template_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("templates.id"))
     template: Mapped[Template] = relationship("Template", lazy="joined")
+    # Blueprint node the step was created for; None for steps not created from a blueprint node
+    node_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    # Name of the node when the workflow was created, e.g. "Redis (2)", as the blueprint showed it
+    node_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Resource name pattern overriding the template naming convention
+    resource_name: Mapped[str | None] = mapped_column(String, nullable=True)
     resource_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("resources.id", ondelete="SET NULL"), nullable=True
     )

@@ -62,6 +62,7 @@ import {
   GqlBlueprintUse,
   BlueprintWorkflowCreateMutationInput,
 } from "../graphql";
+import { templateIdOf, toNodeTemplates, toNodeWiring } from "../nodes";
 
 interface BlueprintUseFormValues {
   integrationIds: string[];
@@ -74,6 +75,8 @@ interface BlueprintUseFormValues {
   configValues: Record<string, Record<string, string>>;
   parentSelections: Record<string, Record<string, string[]>>;
   constantValues: Record<string, string>;
+  /** Resource name pattern per node the user edited; the others use the naming convention */
+  resourceNames: Record<string, string>;
 }
 
 interface WiredInfo {
@@ -110,6 +113,17 @@ function computeWiredVariables(
   }
   return result;
 }
+
+const namingConventionOf = (template: {
+  configuration?: Record<string, any> | null;
+}): string => template.configuration?.naming_convention ?? "";
+
+/** The resource name pattern of a node: as the user edited it, else the naming convention. */
+const resourceNameOf = (
+  template: { id: string; configuration?: Record<string, any> | null },
+  resourceNames: Record<string, string>,
+): string =>
+  (resourceNames[template.id] ?? namingConventionOf(template)).trim();
 
 function isEmptyValue(value: unknown): boolean {
   return (
@@ -202,6 +216,7 @@ export const BlueprintUsePage = () => {
         configValues: {},
         parentSelections: {},
         constantValues: {},
+        resourceNames: {},
       },
       mode: "onChange",
     });
@@ -215,6 +230,7 @@ export const BlueprintUsePage = () => {
   const constantValues = useWatch({ control, name: "constantValues" });
   const variableValues = useWatch({ control, name: "variableValues" });
   const configValues = useWatch({ control, name: "configValues" });
+  const resourceNames = useWatch({ control, name: "resourceNames" });
 
   useEffect(() => {
     if (!blueprint_id) return;
@@ -230,7 +246,17 @@ export const BlueprintUsePage = () => {
           setError("Blueprint not found");
           return;
         }
-        setBlueprint(result.blueprint);
+        // Keyed by node id from here on, so copies of a template stay apart
+        const bp = result.blueprint;
+        setBlueprint({
+          ...bp,
+          templates: toNodeTemplates(bp.nodes, bp.templates),
+          wiring: toNodeWiring(bp.wiring),
+          configuration: {
+            ...bp.configuration,
+            constant_wires: toNodeWiring(bp.configuration?.constant_wires),
+          },
+        });
       })
       .catch((e: any) => setError(e.message || "Failed to load blueprint"))
       .finally(() => setLoading(false));
@@ -298,7 +324,7 @@ export const BlueprintUsePage = () => {
   }, [selectedScv, parentSelections, ikApi, setValue, getValues]);
 
   const blueprintTemplateIds = useMemo(
-    () => new Set(blueprint?.templates?.map((t) => t.id) || []),
+    () => new Set(blueprint?.templates?.map(templateIdOf) || []),
     [blueprint],
   );
 
@@ -460,25 +486,23 @@ export const BlueprintUsePage = () => {
 
     const load = async () => {
       try {
-        const templateIds = blueprint.templates?.map((t) => t.id) || [];
+        const nodes = blueprint.templates || [];
         const scvResult = await ikApi.graphqlRequest<{
           sourceCodeVersions: IkEntity[];
         }>(BLUEPRINT_USE_SOURCE_CODE_VERSIONS_QUERY, {
-          filter: { template_id: templateIds },
+          filter: { template_id: [...new Set(nodes.map(templateIdOf))] },
           sort: ["updated_at", "DESC"],
           range: [0, 500],
         });
 
+        // Per node id: copies of a template may use different versions
+        const templateIds = nodes.map((t) => t.id);
         const scvsMap: Record<string, IkEntity[]> = {};
         const scvSelections: Record<string, string> = {};
-        for (const tid of templateIds) {
-          scvsMap[tid] = [];
-        }
-        for (const scv of scvResult.sourceCodeVersions || []) {
-          const tid = scv.template?.id;
-          if (tid && scvsMap[tid]) {
-            scvsMap[tid].push(scv);
-          }
+        for (const t of nodes) {
+          scvsMap[t.id] = (scvResult.sourceCodeVersions || []).filter(
+            (scv) => scv.template?.id === templateIdOf(t),
+          );
         }
         for (const tid of templateIds) {
           if (scvsMap[tid].length > 0) {
@@ -688,6 +712,14 @@ export const BlueprintUsePage = () => {
           if (allIds.length > 0) parent_overrides[templateId] = allIds;
         }
 
+        const name_overrides: Record<string, string> = {};
+        for (const t of blueprint.templates) {
+          const name = resourceNameOf(t, data.resourceNames);
+          if (name && name !== namingConventionOf(t)) {
+            name_overrides[t.id] = name;
+          }
+        }
+
         const response = await ikApi.graphqlRequest<{
           createBlueprintWorkflow: GqlWorkflow;
         }>(CREATE_BLUEPRINT_WORKFLOW_MUTATION, {
@@ -701,6 +733,7 @@ export const BlueprintUsePage = () => {
             secretIds: data.secretIds,
             sourceCodeVersionOverrides: data.selectedScv,
             parentOverrides: parent_overrides,
+            nameOverrides: name_overrides,
           } satisfies BlueprintWorkflowCreateMutationInput,
         });
 
@@ -750,10 +783,14 @@ export const BlueprintUsePage = () => {
   const hasAllScvs = blueprint.templates?.every(
     (t) => t.abstract || selectedScv[t.id],
   );
+  const hasAllNames = blueprint.templates?.every((t) =>
+    resourceNameOf(t, resourceNames),
+  );
   const canSubmit =
     !submitting &&
     allParentsResolved &&
     hasAllScvs &&
+    hasAllNames &&
     !!storageId &&
     (!integrationRequired || integrationIds.length > 0) &&
     allConstantsFilled &&
@@ -781,6 +818,16 @@ export const BlueprintUsePage = () => {
         {templateNames(
           (blueprint.templates || [])
             .filter((t) => !t.abstract && !selectedScv[t.id])
+            .map((t) => t.id),
+        )}
+      </>
+    ),
+    !hasAllNames && (
+      <>
+        Enter a resource name for{" "}
+        {templateNames(
+          (blueprint.templates || [])
+            .filter((t) => !resourceNameOf(t, resourceNames))
             .map((t) => t.id),
         )}
       </>
@@ -1117,6 +1164,25 @@ export const BlueprintUsePage = () => {
                   }
                 />
               )}
+              <TextField
+                label="Resource Name"
+                value={resourceNames[t.id] ?? namingConventionOf(t)}
+                onChange={(e) =>
+                  setValue("resourceNames", {
+                    ...getValues("resourceNames"),
+                    [t.id]: e.target.value,
+                  })
+                }
+                required
+                error={!resourceNameOf(t, resourceNames)}
+                helperText={
+                  !resourceNameOf(t, resourceNames) && namingConventionOf(t)
+                    ? `Enter a name, e.g. the naming convention ${namingConventionOf(t)}`
+                    : "Variables in braces, e.g. {name}, are filled in when the resource is created. Copies of a template must end up with different names."
+                }
+                fullWidth
+                margin="normal"
+              />
               {/* Required dependency config */}
               {requiredConfigsOf(t).length > 0 && (
                 <div className="mt-2 mb-2">

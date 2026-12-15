@@ -3,7 +3,21 @@ from typing import Any
 import uuid
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import UUID, Boolean, Column, DateTime, ForeignKey, JSON, Table, and_, func, Integer, String, Text
+from sqlalchemy import (
+    UUID,
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    JSON,
+    Table,
+    and_,
+    func,
+    Integer,
+    String,
+    Text,
+)
 
 from core.base_models import Base, BaseRevision
 from core.constants.model import ModelStatus
@@ -16,24 +30,25 @@ if TYPE_CHECKING:
     from application.workflows.model import Workflow
 
 
-blueprint_templates = Table(
-    "blueprint_templates",
-    Base.metadata,
-    Column("blueprint_id", ForeignKey("blueprints.id", ondelete="CASCADE"), primary_key=True),
-    Column("template_id", ForeignKey("templates.id", ondelete="CASCADE"), primary_key=True),
-    Column("position", Integer, nullable=False, default=0),
-    Column("is_external", Boolean, nullable=False, server_default="false"),
-)
+class BlueprintNode(Base):
+    """
+    A template in a blueprint. Internal nodes are created by the blueprint, a template may have
+    several of them (copies); external nodes are parent templates the blueprint takes as inputs.
+    """
 
+    __tablename__: str = "blueprint_templates"
+    __table_args__ = (Index("ix_blueprint_templates_blueprint_id_node_id", "blueprint_id", "node_id", unique=True),)
 
-def _template_secondaryjoin(external: bool) -> Any:
-    # The is_external predicate must live in secondaryjoin: SQLAlchemy 2.1 selectinload
-    # drops extra primaryjoin predicates on many-to-many relationships.
-    templates = Base.metadata.tables["templates"]
-    return and_(
-        templates.c.id == blueprint_templates.c.template_id,
-        blueprint_templates.c.is_external.is_(external),
-    )
+    blueprint_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("blueprints.id", ondelete="CASCADE"))
+    # Identifies the node in the wiring, default variables and overrides of the blueprint: the template id
+    # for the first copy of a template and for external templates, a new id for further copies
+    node_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    template_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("templates.id", ondelete="CASCADE"))
+    template: Mapped["Template"] = relationship("Template", lazy="raise")
+    # Name of the node set by the user, e.g. "Sessions cache"; unset shows "Redis", "Redis (2)", ...
+    label: Mapped[str | None] = mapped_column(String, nullable=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_external: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
 
 blueprint_workflows = Table(
@@ -56,28 +71,32 @@ class Blueprint(BaseRevision):
     name: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    # Ordered list of templates that make up this blueprint
-    templates: Mapped[list["Template"]] = relationship(
-        "Template",
-        secondary=blueprint_templates,
-        primaryjoin=lambda: Blueprint.id == blueprint_templates.c.blueprint_id,
-        secondaryjoin=lambda: _template_secondaryjoin(external=False),
-        order_by=blueprint_templates.c.position,
+    # Ordered templates the blueprint creates, one node per copy
+    nodes: Mapped[list[BlueprintNode]] = relationship(
+        BlueprintNode,
+        primaryjoin=lambda: and_(Blueprint.id == BlueprintNode.blueprint_id, BlueprintNode.is_external.is_(False)),
+        order_by=lambda: BlueprintNode.position,
         lazy="selectin",
         viewonly=True,
-        overlaps="external_templates",
     )
 
-    # External (input) templates - parent templates not included in the blueprint
-    external_templates: Mapped[list["Template"]] = relationship(
-        "Template",
-        secondary=blueprint_templates,
-        primaryjoin=lambda: Blueprint.id == blueprint_templates.c.blueprint_id,
-        secondaryjoin=lambda: _template_secondaryjoin(external=True),
+    # Parent templates the blueprint takes as inputs instead of creating them
+    external_nodes: Mapped[list[BlueprintNode]] = relationship(
+        BlueprintNode,
+        primaryjoin=lambda: and_(Blueprint.id == BlueprintNode.blueprint_id, BlueprintNode.is_external.is_(True)),
+        order_by=lambda: BlueprintNode.position,
         lazy="selectin",
         viewonly=True,
-        overlaps="templates",
     )
+
+    @property
+    def templates(self) -> list["Template"]:
+        """Templates of the nodes in order, each once."""
+        return list({node.template_id: node.template for node in self.nodes}.values())
+
+    @property
+    def external_templates(self) -> list["Template"]:
+        return [node.template for node in self.external_nodes]
 
     # Workflows created from this blueprint
     workflows: Mapped[list["Workflow"]] = relationship(
@@ -86,21 +105,23 @@ class Blueprint(BaseRevision):
         lazy="raise",
     )
 
-    # Wiring config: maps template outputs → template inputs
+    # Wiring config: maps node outputs → node inputs, see WiringRule
     # Structure:
     # [
     #   {
     #     "source_template_id": "<uuid>",
+    #     "source_node_id": "<uuid>",  # optional, defaults to source_template_id
     #     "source_output": "vpc_id",
     #     "target_template_id": "<uuid>",
+    #     "target_node_id": "<uuid>",  # optional, defaults to target_template_id
     #     "target_variable": "vpc_id"
     #   },
     #   ...
     # ]
     wiring: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
 
-    # Default variable overrides per template
-    # Structure: { "<template_id>": { "var_name": "value", ... }, ... }
+    # Default variable overrides per node
+    # Structure: { "<node_id>": { "var_name": "value", ... }, ... }
     default_variables: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
     # General configuration (integration defaults, workspace, etc.)

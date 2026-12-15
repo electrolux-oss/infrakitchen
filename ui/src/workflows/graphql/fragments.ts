@@ -16,6 +16,9 @@ export const WORKFLOW_STEP_SHORT_FIELDS = `
 
 export const WORKFLOW_STEP_FIELDS = `
   id
+  nodeId
+  nodeLabel
+  resourceName
   ${buildNestedSelection("template", TEMPLATE_SHORT_FIELDS)}
   ${buildNestedSelection("resource", RESOURCE_SHORT_FIELDS)}
   ${buildNestedSelection("sourceCodeVersion", SCV_SHORT_FIELDS)}

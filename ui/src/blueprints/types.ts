@@ -23,7 +23,6 @@ export interface ExternalTemplate {
 export interface BlueprintCreateRequest {
   name: string;
   description: string;
-  templateIds: string[];
   externalTemplateIds: string[];
   wiring: WiringRule[];
   defaultVariables: Record<string, Record<string, any>>;
@@ -34,7 +33,6 @@ export interface BlueprintCreateRequest {
 export interface BlueprintUpdateRequest {
   name?: string;
   description?: string;
-  templateIds?: string[];
   externalTemplateIds?: string[];
   wiring?: WiringRule[];
   defaultVariables?: Record<string, Record<string, any>>;
