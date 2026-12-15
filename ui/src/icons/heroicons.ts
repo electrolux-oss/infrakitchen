@@ -47,6 +47,7 @@ import heroCogData from "@iconify-icons/heroicons/cog";
 import heroCog6ToothData from "@iconify-icons/heroicons/cog-6-tooth";
 import heroCommandLineData from "@iconify-icons/heroicons/command-line";
 import heroCpuChipData from "@iconify-icons/heroicons/cpu-chip";
+import heroCubeTransparentData from "@iconify-icons/heroicons/cube-transparent";
 import heroDocumentChartBarData from "@iconify-icons/heroicons/document-chart-bar";
 import heroDocumentDuplicateData from "@iconify-icons/heroicons/document-duplicate";
 import heroDocumentTextData from "@iconify-icons/heroicons/document-text";
@@ -195,6 +196,11 @@ export const HeroLockOpenIcon = /* @__PURE__ */ createIcon(
 export const HeroLinkIcon = /* @__PURE__ */ createIcon(
   heroLinkData,
   "HeroLink",
+);
+
+export const HeroCubeTransparentIcon = /* @__PURE__ */ createIcon(
+  heroCubeTransparentData,
+  "HeroCubeTransparent",
 );
 
 export const HeroArrowsPointingInIcon = /* @__PURE__ */ createIcon(

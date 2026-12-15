@@ -253,6 +253,12 @@ const allRoutes: LazyRouteDefinition[] = [
     permissionAction: "read",
   },
   {
+    path: "/landscape",
+    Component: lz(() => import("./landscape/pages/Landscape"), "LandscapePage"),
+    requiredPermission: "api:resource",
+    permissionAction: "read",
+  },
+  {
     path: "/resources/create",
     Component: lz(
       () => import("./resources/pages/ResourceCreate"),

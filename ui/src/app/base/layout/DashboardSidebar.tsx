@@ -37,6 +37,7 @@ import {
   HeroClipboardDocumentCheckIcon,
   HeroClipboardDocumentListIcon,
   HeroCircleStackIcon,
+  HeroCubeTransparentIcon,
   HeroCommandLineIcon,
   HeroBoltIcon,
 } from "@/index";
@@ -293,6 +294,14 @@ export default function DashboardSidebar({
               href="/blueprints"
               selected={!!matchPath("/blueprints/*", pathname)}
               permissionKey="blueprint"
+            />
+            <DashboardSidebarPageItem
+              id="landscape"
+              title="Landscape"
+              icon={<HeroCubeTransparentIcon />}
+              href="/landscape"
+              selected={!!matchPath("/landscape/*", pathname)}
+              permissionKey="resource"
             />
 
             <DashboardSidebarDividerItem />
