@@ -15,12 +15,12 @@ logger = logging.getLogger(__name__)
 # user-controlled .tf files. Validating them defensively avoids argument
 # injection against `git fetch`/`git show` (e.g. a ref like
 # "--upload-pack=evil").
-_GIT_REF_RE = re.compile(r"^[A-Za-z0-9_./\-]+$")
+_GIT_REF_RE = re.compile(r"^[A-Za-z0-9_./@\-]+$")
 _GIT_PATH_RE = re.compile(r"^[A-Za-z0-9_./\-]+$")
 
 
 def _validate_git_ref(ref: str) -> None:
-    if not ref or ref.startswith("-") or ".." in ref.split("/") or not _GIT_REF_RE.match(ref):
+    if not ref or ref == "@" or ref.startswith("-") or ".." in ref.split("/") or not _GIT_REF_RE.match(ref):
         raise ValueError(f"invalid git ref: {ref!r}")
 
 
