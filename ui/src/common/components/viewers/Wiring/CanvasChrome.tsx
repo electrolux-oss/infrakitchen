@@ -209,16 +209,21 @@ export function ZoomToolbar({
   zoom,
   onZoomIn,
   onZoomOut,
+  minZoom = MIN_ZOOM,
+  maxZoom = MAX_ZOOM,
 }: {
   zoom: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
+  /** The limits of the canvas being zoomed; the wiring canvas's by default. */
+  minZoom?: number;
+  maxZoom?: number;
 }) {
   return (
     <Toolbar className="bottom-3 left-3">
       <ToolButton
         label="Zoom out"
-        disabled={zoom <= MIN_ZOOM + 0.001}
+        disabled={zoom <= minZoom + 0.001}
         onClick={onZoomOut}
       >
         <HeroMinusCircleIcon className="text-[16px]" />
@@ -228,7 +233,7 @@ export function ZoomToolbar({
       </span>
       <ToolButton
         label="Zoom in"
-        disabled={zoom >= MAX_ZOOM - 0.001}
+        disabled={zoom >= maxZoom - 0.001}
         onClick={onZoomIn}
       >
         <HeroPlusCircleIcon className="text-[16px]" />
