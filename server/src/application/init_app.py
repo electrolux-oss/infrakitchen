@@ -92,7 +92,7 @@ async def load_api_policies(permission_service: PermissionService, role_name: st
     policies_to_add = entities_policies.difference(existing_policies)
 
     for policy in policies_to_add:
-        logger.debug("Adding policy:", policy)
+        logger.debug("Adding policy: %s", policy)
         p = ApiPolicyCreate(
             role=role_name,
             api=policy[1].replace("api:", ""),
