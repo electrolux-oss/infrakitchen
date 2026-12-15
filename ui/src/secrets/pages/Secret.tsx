@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { PermissionWrapper, useConfig } from "../../common";
+import { EntityPermissionWrapper, useConfig } from "../../common";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
 import { useEntityPageId } from "../../common/components/entity_preview/EntityPreviewContext";
@@ -57,7 +57,7 @@ export const SecretPage = () => {
         titleIcon={<HeroKeyIcon />}
         actions={
           <>
-            <PermissionWrapper
+            <EntityPermissionWrapper
               requiredPermission="api:secret"
               permissionAction="write"
             >
@@ -69,7 +69,7 @@ export const SecretPage = () => {
               >
                 Validate
               </Button>
-            </PermissionWrapper>
+            </EntityPermissionWrapper>
             <EntityRefreshButton />
           </>
         }

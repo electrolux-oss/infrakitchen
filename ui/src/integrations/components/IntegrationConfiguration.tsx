@@ -8,7 +8,7 @@ import {
   getProviderValue,
 } from "../../common/components/fields/CommonField";
 import { useConfig } from "../../common/context/ConfigContext";
-import { usePermissionProvider } from "../../common/context/PermissionContext";
+import { useEntityProvider } from "../../common/context/EntityContext";
 import { GqlIntegration, LINKED_INTEGRATION_QUERY } from "../graphql";
 
 import { IntegrationConfigurationEditor } from "./IntegrationConfigurationEditor";
@@ -55,8 +55,9 @@ const LinkedIntegration = ({ id }: { id: string }) => {
 export const IntegrationConfiguration = ({
   integration,
 }: TemplateConfigurationProps) => {
-  const { checkActionPermission } = usePermissionProvider();
-  const canEdit = checkActionPermission("api:integration", "write");
+  // "edit" comes from the backend: admin on this integration or on api:integration.
+  const { actions } = useEntityProvider();
+  const canEdit = actions.includes("edit");
 
   const isGcpOidc =
     integration.integrationProvider === "gcp" &&

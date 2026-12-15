@@ -583,12 +583,52 @@ class TestIntegrationValidationMutations:
         )
 
     @pytest.mark.asyncio
+    @patch(
+        "graphql_api.modules.integration.mutations.user_has_access_to_api", new_callable=AsyncMock, return_value=True
+    )
+    @patch(
+        "graphql_api.modules.integration.mutations.user_has_access_to_entity",
+        new_callable=AsyncMock,
+        return_value=False,
+    )
+    @patch("graphql_api.modules.integration.mutations.get_integration_service")
+    async def test_validate_integration_allows_api_write_without_entity_policy(
+        self,
+        mock_get_service,
+        mock_has_access,
+        mock_has_api_access,
+        mock_integration_service,
+        mocked_integration_response,
+        mocked_user,
+    ):
+        integration_id = uuid4()
+        mock_integration_service.get_by_id = AsyncMock(return_value=mocked_integration_response)
+        mock_integration_service.validate = AsyncMock(
+            return_value=IntegrationValidationResponse(is_valid=True, message="ok")
+        )
+        mock_get_service.return_value = mock_integration_service
+
+        result = await schema.execute(
+            VALIDATE_INTEGRATION_MUTATION,
+            variable_values={"id": str(integration_id)},
+            context_value=make_context(mocked_user),
+        )
+
+        assert result.errors is None
+        mock_has_api_access.assert_awaited_once_with(mocked_user, "integration", action="write")
+        mock_integration_service.validate.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    @patch(
+        "graphql_api.modules.integration.mutations.user_has_access_to_api", new_callable=AsyncMock, return_value=False
+    )
     @patch("graphql_api.modules.integration.mutations.user_has_access_to_entity", new_callable=AsyncMock)
     @patch("graphql_api.modules.integration.mutations.get_integration_service")
     async def test_validate_integration_denies_without_write_access(
         self,
         mock_get_service,
         mock_has_access,
+        mock_has_api_access,
         mock_integration_service,
         mocked_user,
     ):

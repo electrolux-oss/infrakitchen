@@ -450,44 +450,26 @@ class TestDelete:
 class TestGetSecretActions:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        "status,user_permissions,expected_actions",
+        "status,entity_permissions,api_permissions,expected_actions",
         [
-            (
-                ModelStatus.ENABLED,
-                {"api:secret": "write"},
-                [],
-            ),
-            (
-                ModelStatus.ENABLED,
-                {"api:secret": "admin"},
-                [ModelActions.EDIT, ModelActions.DISABLE],
-            ),
-            (
-                ModelStatus.DISABLED,
-                {"api:secret": "write"},
-                [],
-            ),
-            (
-                ModelStatus.DISABLED,
-                {"api:secret": "admin"},
-                [ModelActions.DELETE, ModelActions.ENABLE],
-            ),
-            (
-                ModelStatus.ENABLED,
-                {"api:secret": "read"},
-                [],
-            ),
-            (
-                ModelStatus.ENABLED,
-                {},
-                [],
-            ),
+            # admin policy on the secret itself
+            (ModelStatus.ENABLED, ["read", "write", "admin"], None, [ModelActions.EDIT, ModelActions.DISABLE]),
+            (ModelStatus.DISABLED, ["read", "write", "admin"], None, [ModelActions.ENABLE, ModelActions.DELETE]),
+            # api:secret admin covers every secret
+            (ModelStatus.ENABLED, [], {"api:secret": "admin"}, [ModelActions.EDIT, ModelActions.DISABLE]),
+            (ModelStatus.DISABLED, ["read"], {"api:secret": "admin"}, [ModelActions.ENABLE, ModelActions.DELETE]),
+            # write or read is not enough, from either source
+            (ModelStatus.ENABLED, ["read", "write"], {"api:secret": "write"}, []),
+            (ModelStatus.DISABLED, ["read", "write"], None, []),
+            (ModelStatus.ENABLED, ["read"], {"api:secret": "read"}, []),
+            (ModelStatus.ENABLED, [], None, []),
         ],
     )
-    async def test_get_workspace_actions(
+    async def test_get_secret_actions(
         self,
         status,
-        user_permissions,
+        entity_permissions,
+        api_permissions,
         expected_actions,
         mock_secret_service,
         mock_secret_crud,
@@ -496,11 +478,8 @@ class TestGetSecretActions:
         mock_user_dto,
         mock_user_permissions,
     ):
-        mock_user_permissions(
-            user_permissions,
-            monkeypatch,
-            "application.secrets.functions.user_api_permission",
-        )
+        mock_user_permissions(entity_permissions, monkeypatch, "application.secrets.functions.user_entity_permissions")
+        mock_user_permissions(api_permissions, monkeypatch, "application.secrets.functions.user_api_permission")
 
         mocked_secret.status = status
         mock_secret_crud.get_by_id.return_value = mocked_secret

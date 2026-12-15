@@ -699,44 +699,26 @@ class TestDelete:
 class TestGetIntegrationActions:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        "status,user_permissions,expected_actions",
+        "status,entity_permissions,api_permissions,expected_actions",
         [
-            (
-                ModelStatus.ENABLED,
-                ["read", "write"],
-                [],
-            ),
-            (
-                ModelStatus.ENABLED,
-                ["read", "write", "admin"],
-                [ModelActions.EDIT, ModelActions.DISABLE],
-            ),
-            (
-                ModelStatus.DISABLED,
-                ["read", "write"],
-                [],
-            ),
-            (
-                ModelStatus.DISABLED,
-                ["read", "write", "admin"],
-                [ModelActions.ENABLE, ModelActions.DELETE],
-            ),
-            (
-                ModelStatus.ENABLED,
-                ["read"],
-                [],
-            ),
-            (
-                ModelStatus.ENABLED,
-                [],
-                [],
-            ),
+            # admin policy on the integration itself
+            (ModelStatus.ENABLED, ["read", "write", "admin"], None, [ModelActions.EDIT, ModelActions.DISABLE]),
+            (ModelStatus.DISABLED, ["read", "write", "admin"], None, [ModelActions.ENABLE, ModelActions.DELETE]),
+            # api:integration admin covers every integration
+            (ModelStatus.ENABLED, [], {"api:integration": "admin"}, [ModelActions.EDIT, ModelActions.DISABLE]),
+            (ModelStatus.DISABLED, ["read"], {"api:integration": "admin"}, [ModelActions.ENABLE, ModelActions.DELETE]),
+            # write or read is not enough, from either source
+            (ModelStatus.ENABLED, ["read", "write"], {"api:integration": "write"}, []),
+            (ModelStatus.DISABLED, ["read", "write"], None, []),
+            (ModelStatus.ENABLED, ["read"], {"api:integration": "read"}, []),
+            (ModelStatus.ENABLED, [], None, []),
         ],
     )
     async def test_get_integration_actions(
         self,
         status,
-        user_permissions,
+        entity_permissions,
+        api_permissions,
         expected_actions,
         mock_integration_service,
         mock_integration_crud,
@@ -746,10 +728,9 @@ class TestGetIntegrationActions:
         mock_user_permissions,
     ):
         mock_user_permissions(
-            user_permissions,
-            monkeypatch,
-            "application.integrations.functions.user_entity_permissions",
+            entity_permissions, monkeypatch, "application.integrations.functions.user_entity_permissions"
         )
+        mock_user_permissions(api_permissions, monkeypatch, "application.integrations.functions.user_api_permission")
 
         mocked_integration.status = status
         mock_integration_crud.get_by_id.return_value = mocked_integration

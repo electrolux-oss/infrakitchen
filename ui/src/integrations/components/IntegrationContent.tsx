@@ -21,7 +21,7 @@ import { IntegrationSourceCodeDependencies } from "./IntegrationSourceCodeDepend
 import { IntegrationWorkspaceDependencies } from "./IntegrationWorkspaceDependencies";
 
 export const IntegrationContent = () => {
-  const { entity } = useEntityProvider();
+  const { entity, userEntityPermissions } = useEntityProvider();
   const fixedFilters = useMemo(
     () => ({ integration_ids__any: [entity?.id] }),
     [entity?.id],
@@ -120,20 +120,23 @@ export const IntegrationContent = () => {
     {
       label: "Revisions",
       content: <Revision resourceId={entity.id} resourceRevision={0} />,
-      requiredPermission: `integration:${entity.id}`,
+      requiredPermission: "api:integration",
       permissionAction: "write" as const,
     },
     {
       label: "Settings",
       content: <DangerZoneCard />,
-      requiredPermission: `integration:${entity.id}`,
+      requiredPermission: "api:integration",
       permissionAction: "admin" as const,
     },
   ];
 
   return (
     <EntitySidebarLayout sidebar={<IntegrationSidebar integration={entity} />}>
-      <TabbedContent tabs={tabs} />
+      <TabbedContent
+        tabs={tabs}
+        userEntityPermissions={userEntityPermissions}
+      />
     </EntitySidebarLayout>
   );
 };
