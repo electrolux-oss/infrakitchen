@@ -106,7 +106,24 @@ class TestRemoteReads:
             await git_client.deepen_fetched("--upload-pack=evil", by=1)
         with pytest.raises(ValueError):
             await git_client.get_fetched_commits(since="--output=/etc/passwd")
+        with pytest.raises(ValueError):
+            await git_client.fetch_ref("@")
+        with pytest.raises(ValueError):
+            await git_client.fetch_ref("HEAD@{0}")
         assert run.await_count == 0
+
+    async def test_fetch_ref_allows_at_in_tags(self, git_client: GitClient):
+        sha = "c" * 40
+        run = _run_git(git_client, output=f"{sha}\n")
+
+        assert await git_client.fetch_ref("documentdb-iam@1.0.0") == sha
+        assert await git_client.fetch_ref("@scope/pkg@1.2.3") == sha
+        assert _args(run) == [
+            ["fetch", "--depth", "1", "origin", "documentdb-iam@1.0.0"],
+            ["rev-parse", "FETCH_HEAD"],
+            ["fetch", "--depth", "1", "origin", "@scope/pkg@1.2.3"],
+            ["rev-parse", "FETCH_HEAD"],
+        ]
 
     async def test_is_fetched_shallow(self, git_client: GitClient):
         _ = _run_git(git_client, output="true\n")
