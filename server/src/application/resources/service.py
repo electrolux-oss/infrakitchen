@@ -26,6 +26,7 @@ from application.resources.functions import (
     update_resource_variables_on_patch,
     validate_not_state_backend_integrations,
 )
+from application.resources.constants import RESOURCE_UPDATE_APPROVAL_BYPASS_FIELDS
 from application.resources.model import Resource, ResourceDTO
 from application.source_code_versions.service import SourceCodeVersionService
 from application.storages.service import StorageService
@@ -94,7 +95,7 @@ def _equals_applied(existing: Resource, key: str, value: Any) -> bool:
     if not hasattr(existing, key):
         return False
     current = getattr(existing, key)
-    if key.endswith("_ids") and isinstance(current, list):
+    if (key.endswith("_ids") or key == "parents") and isinstance(current, list):
         return sorted(str(getattr(item, "id", item)) for item in current) == sorted(str(item) for item in value or [])
     return value == current
 
@@ -214,6 +215,56 @@ class ResourceService:
         """Return ORM models directly, with optimized loading based on requested fields."""
         return await self.crud.get_all(filter=filter, range=range, sort=sort, fields=fields)
 
+    async def _validate_parents(
+        self,
+        template: TemplateResponse,
+        parent_ids: Sequence[str | UUID],
+        allowed_parent_states: list[Any],
+        resource_id: str | UUID | None = None,
+    ) -> list[Resource]:
+        ids = [str(parent_id) for parent_id in parent_ids]
+        if len(set(ids)) != len(ids):
+            raise ValueError("The same parent resource is selected more than once")
+
+        parent_resources = await self.crud.get_all(filter={"id": ids})
+        if len(parent_resources) != len(ids):
+            found = {str(parent.id) for parent in parent_resources}
+            raise EntityNotFound(f"Parent resource(s) not found: {', '.join(i for i in ids if i not in found)}")
+
+        if len(template.parents) != len(parent_resources):
+            raise ValueError("Invalid parent templates")
+
+        if resource_id is not None:
+            self_and_descendants = {str(row["id"]) for row in await self.crud.get_tree_to_children(resource_id)}
+            if self_and_descendants & set(ids):
+                raise ValueError("A resource cannot be its own parent or have one of its descendants as a parent")
+
+        # TODO: Check if parent template is required
+        for parent in parent_resources:
+            if parent.state not in allowed_parent_states:
+                raise EntityWrongState(
+                    f"Parent resource {parent.name} ({parent.template.name}) ID: {parent.id} has {parent.state} state."
+                )
+        return parent_resources
+
+    async def _on_parents_changed(self, resource: Resource, previous_parent_ids: set[str], requester: UserDTO) -> None:
+        added_parent_ids: list[str | UUID] = [p.id for p in resource.parents if str(p.id) not in previous_parent_ids]
+        if not added_parent_ids:
+            return
+        await add_resource_parent_policy(
+            resource_id=resource.id,
+            parent_ids=added_parent_ids,
+            permission_service=self.permission_service,
+            requester=requester,
+        )
+        await add_resource_parent_subscriptions(
+            resource_id=resource.id,
+            parent_ids=added_parent_ids,
+            subscription_service=self.subscription_service,
+            requester=requester,
+        )
+        await self.permission_service.casbin_enforcer.send_reload_event()
+
     async def get_actions(self, resource_id: str | UUID, requester: UserDTO, include_cascade: bool = True) -> list[str]:
         resource = await self.crud.get_by_id(
             resource_id,
@@ -273,14 +324,7 @@ class ResourceService:
         if resource.project_id is not None:
             _ = require_enabled_project(await self.project_service.crud.get_by_id(resource.project_id))
 
-        parent_resources = await self.crud.get_all(filter={"id": resource.parents})
-        if len(template.parents) != len(parent_resources):
-            raise ValueError("Invalid parent templates")
-
-        # TODO: Check if parent template is required
-        for parent in parent_resources:
-            if parent.state not in allowed_parent_states:
-                raise EntityWrongState(f"Parent resource {parent.template} ID: {parent.id} has {parent.state} state.")
+        parent_resources = await self._validate_parents(template, resource.parents, allowed_parent_states)
 
         if resource.secret_ids:
             # secrets inherited from a parent are exempt (read on the parent is enough)
@@ -576,7 +620,30 @@ class ResourceService:
             raise ValueError(f"Entity cannot be updated, has wrong state {existing_resource.state}")
 
         existing_resource_pydantic = ResourceResponse.model_validate(existing_resource)
+
+        current_parent_ids = {str(p.id) for p in existing_resource.parents or []}
+        parents_changed = resource.parents is not None and {str(p) for p in resource.parents} != current_parent_ids
+        new_parent_resources: list[Resource] = []
+        if parents_changed:
+            parent_template = await self.template_service.get_by_id(existing_resource.template_id)
+            if parent_template is None:
+                raise EntityNotFound("Template not found")
+            new_parent_resources = await self._validate_parents(
+                parent_template, resource.parents or [], [ModelState.PROVISIONED], resource_id=existing_resource.id
+            )
+        inheritable_parents = [*(existing_resource.parents or []), *new_parent_resources]
+        refreshed_variables: list[Any] | None = None
+
         if existing_resource_pydantic.abstract is False:
+            if parents_changed and any(p.integration_ids for p in new_parent_resources):
+                resulting_integration_ids = (
+                    resource.integration_ids
+                    if resource.integration_ids is not None
+                    else existing_resource_pydantic.integration_ids
+                )
+                if not resulting_integration_ids:
+                    raise ValueError("Parent has defined integration. Integration ID is required")
+
             if check_critical_fields_changed(existing_resource, resource):
                 requester_permissions = await merge_project_permissions(
                     requester,
@@ -599,10 +666,8 @@ class ResourceService:
                     if storage.state != ModelState.PROVISIONED:
                         raise EntityWrongState("Storage is not provisioned")
 
-            # validate configuration variables
             if resource.source_code_version_id:
-                source_code_version_id = resource.source_code_version_id
-                source_code_version = await self.service_source_code_version.get_by_id(source_code_version_id)
+                source_code_version = await self.service_source_code_version.get_by_id(resource.source_code_version_id)
                 if source_code_version is None:
                     raise ValueError("Invalid source_code version ID")
 
@@ -617,19 +682,45 @@ class ResourceService:
                         "Source code version is not in DONE state. You should sync it before using in resource"
                     )
 
+            # validate configuration variables
+            source_code_version_id = resource.source_code_version_id or (
+                existing_resource.source_code_version_id if parents_changed else None
+            )
+            if source_code_version_id:
                 # When source_code_version_id changes without explicit variables,
                 # carry over the existing resource's variables so they can be
                 # validated/merged against the new schema automatically.
-                if "variables" not in resource.model_fields_set:
-                    resource.variables = existing_resource_pydantic.variables
+                variables_patched = "variables" in resource.model_fields_set
+                if not variables_patched:
+                    resource.variables = [v.model_copy() for v in existing_resource_pydantic.variables]
 
-                resource_variables_schema = await self.get_variable_schema(
-                    source_code_version_id=source_code_version.id,
-                    resource_ids=[p.id for p in existing_resource_pydantic.parents],
-                    project_id=resource.project_id
-                    if "project_id" in resource.model_fields_set
-                    else existing_resource.project_id,
+                schema_project_id = (
+                    resource.project_id if "project_id" in resource.model_fields_set else existing_resource.project_id
                 )
+                previous_parent_ids = [p.id for p in existing_resource_pydantic.parents]
+                resource_variables_schema = await self.get_variable_schema(
+                    source_code_version_id=source_code_version_id,
+                    resource_ids=resource.parents
+                    if parents_changed and resource.parents is not None
+                    else previous_parent_ids,
+                    project_id=schema_project_id,
+                )
+
+                if parents_changed and not variables_patched:
+                    previous_schema = await self.get_variable_schema(
+                        source_code_version_id=source_code_version_id,
+                        resource_ids=previous_parent_ids,
+                        project_id=schema_project_id,
+                    )
+                    previous_values = {v.name: v.value for v in previous_schema}
+                    new_values = {v.name: v.value for v in resource_variables_schema}
+                    for variable in resource.variables or []:
+                        if (
+                            variable.name in new_values
+                            and variable.name in previous_values
+                            and variable.value == previous_values[variable.name]
+                        ):
+                            variable.value = new_values[variable.name]
 
                 await update_resource_variables_on_patch(
                     schema=resource_variables_schema,
@@ -637,6 +728,8 @@ class ResourceService:
                     patched_resource=resource,
                     allow_frozen_variable_changes=existing_resource.state == ModelState.PROVISION,
                 )
+                if parents_changed and not variables_patched:
+                    refreshed_variables = model_db_dump(resource, exclude_unset=True).get("variables")
 
             if resource.secret_ids:
                 # exempt secrets already on the resource and secrets inherited from parents
@@ -645,7 +738,7 @@ class ResourceService:
                     "secret",
                     resource.secret_ids,
                     {str(s.id) for s in existing_resource.secret_ids or []}
-                    | {str(s.id) for parent in existing_resource.parents or [] for s in parent.secret_ids or []},
+                    | {str(s.id) for parent in inheritable_parents for s in parent.secret_ids or []},
                 )
 
             # validate that integrations are allowed for the template and are enabled
@@ -657,7 +750,7 @@ class ResourceService:
                     "integration",
                     resource.integration_ids,
                     {str(i.id) for i in existing_resource_pydantic.integration_ids or []}
-                    | {str(i.id) for parent in existing_resource.parents or [] for i in parent.integration_ids or []},
+                    | {str(i.id) for parent in inheritable_parents for i in parent.integration_ids or []},
                 )
 
                 if template := await self.template_service.get_by_id(existing_resource_pydantic.template.id):
@@ -702,7 +795,7 @@ class ResourceService:
                     "workspace",
                     [resource.workspace_id],
                     {str(existing_resource.workspace_id)}
-                    | {str(parent.workspace_id) for parent in existing_resource.parents or [] if parent.workspace_id},
+                    | {str(parent.workspace_id) for parent in inheritable_parents if parent.workspace_id},
                 )
 
         # a disabled tool stays valid for entities already using it
@@ -736,7 +829,7 @@ class ResourceService:
         # Check if the project allows unapproved metadata edits and if the fields being updated are allowed
         project_configuration = getattr(getattr(existing_resource, "project", None), "configuration", {}) or {}
         allow_unapproved_metadata_edits = project_configuration.get("allow_unapproved_metadata_edits", []) or []
-        allowed_unapproved_fields = set(allow_unapproved_metadata_edits)
+        allowed_unapproved_fields = set(allow_unapproved_metadata_edits) & set(RESOURCE_UPDATE_APPROVAL_BYPASS_FIELDS)
         should_apply_metadata_update_directly = bool(allowed_unapproved_fields) and set(body).issubset(
             allowed_unapproved_fields
         )
@@ -747,11 +840,16 @@ class ResourceService:
             and body is not None
         ):
             # Applied without approval: still a change, so it gets a revision and an audit row
-            await self._update(existing_resource, body)
+            await self._update(
+                existing_resource,
+                {**body, "variables": refreshed_variables} if refreshed_variables is not None else body,
+            )
             await self._log_update(existing_resource, existing_resource_pydantic, requester.id)
             existing_resource = await self.crud.get_by_id(existing_resource.id)
             if not existing_resource:
                 raise EntityNotFound("Resource not found after update")
+            if parents_changed:
+                await self._on_parents_changed(existing_resource, current_parent_ids, requester)
             await self.publish_notification_event(existing_resource, ModelActions.UPDATE, requester)
 
         elif body is not None:
@@ -825,7 +923,7 @@ class ResourceService:
             if resource_temp_state is None:
                 return False
 
-            if resource_temp_state.value.get("source_code_version_id"):
+            if resource_temp_state.value.get("source_code_version_id") or parents_differ:
                 return True
 
             # running the code with another tofu/terraform tool requires a new execution
@@ -850,6 +948,14 @@ class ResourceService:
             resource_id=pydantic_resource.id
         )
         change_requester_id = await self._get_change_requester_id(pydantic_resource, resource_temp_state)
+
+        previous_parent_ids = {str(getattr(p, "id", p)) for p in pydantic_resource.parents}
+        # crud.update pops relation lists from the applied value, so read it first
+        parents_differ = (
+            resource_temp_state is not None
+            and "parents" in resource_temp_state.value
+            and {str(p) for p in resource_temp_state.value["parents"] or []} != previous_parent_ids
+        )
 
         if (
             pydantic_resource.status == ModelStatus.APPROVAL_PENDING
@@ -902,6 +1008,9 @@ class ResourceService:
                     {pydantic_resource.status} Temp state ID: {resource_temp_state.id if resource_temp_state else None}
                 """
             )
+
+        if parents_differ:
+            await self._on_parents_changed(existing_resource, previous_parent_ids, requester)
 
         await self._trigger_workspace_sync(existing_resource, ModelActions.APPROVE, requester=requester)
         return change_requester_id

@@ -48,7 +48,7 @@ import {
   CardContent,
 } from "../../ui";
 import { ENTITY_STATUS } from "../../utils";
-import { VERSION_LIFECYCLE_STATE } from "../../utils/constants";
+import { ENTITY_STATE, VERSION_LIFECYCLE_STATE } from "../../utils/constants";
 import {
   GqlValidationRulesByVariable,
   transformValidationRulesByVariable,
@@ -895,10 +895,15 @@ const ResourceCreatePageInner = () => {
                                   "project.name",
                                   "secretIds.id",
                                   "secretIds.name",
+                                  "state",
                                   "id",
                                 ]}
                                 setBuffer={setBuffer}
                                 showFields={["template.name", "name"]}
+                                optionFilter={(option: IkEntity) =>
+                                  String(option.state ?? "").toLowerCase() ===
+                                  ENTITY_STATE.PROVISIONED
+                                }
                                 entity_name="resources"
                                 bufferKey={String(parent.id)}
                                 error={!!errors.parents}
@@ -908,11 +913,11 @@ const ResourceCreatePageInner = () => {
                                     : `Select Parent for Resource ${watchedTemplate.name} (only resources based on ${parent.name} templates will be shown)`
                                 }
                                 value={
-                                  parentSelections[String(parent.id)] || []
+                                  parentSelections[String(parent.id)]?.[0] ??
+                                  null
                                 }
                                 filter={{ template_id: [parent.id] }}
                                 label={`Select Parent (${parent.name})`}
-                                multiple
                                 onChange={(selectedIds: string[]) => {
                                   setParentSelections((prev) => {
                                     const next = {
@@ -1000,10 +1005,15 @@ const ResourceCreatePageInner = () => {
                                 "project.name",
                                 "secretIds.id",
                                 "secretIds.name",
+                                "state",
                                 "id",
                               ]}
                               setBuffer={setBuffer}
                               showFields={["template.name", "name"]}
+                              optionFilter={(option: IkEntity) =>
+                                String(option.state ?? "").toLowerCase() ===
+                                ENTITY_STATE.PROVISIONED
+                              }
                               entity_name="resources"
                               bufferKey={String(parent.id)}
                               error={!!errors.parents}
@@ -1012,10 +1022,11 @@ const ResourceCreatePageInner = () => {
                                   ? errors.parents.message
                                   : `Select Parent for Resource "${watchedTemplate.name}" (only resources based on ${parent.name} templates will be shown)`
                               }
-                              value={parentSelections[String(parent.id)] || []}
+                              value={
+                                parentSelections[String(parent.id)]?.[0] ?? null
+                              }
                               filter={{ template_id: [parent.id] }}
                               label={`Select Parent (${parent.name})`}
-                              multiple
                               onChange={(selectedIds: string[]) => {
                                 setParentSelections((prev) => {
                                   const next = {

@@ -17,7 +17,7 @@ export function pickCurrentState(
       const value = source[key];
       // Compare ID arrays by ID rather than by the full expanded objects.
       current[key] =
-        key.endsWith("_ids") && Array.isArray(value)
+        (key.endsWith("_ids") || key === "parents") && Array.isArray(value)
           ? value.map((item) =>
               item && typeof item === "object" ? (item as any).id : item,
             )
