@@ -372,7 +372,7 @@ class TestSecretMutations:
         mock_secret_service.delete.assert_awaited_once_with(secret_id=str(secret_id), requester=mocked_user)
 
     @pytest.mark.asyncio
-    @patch("graphql_api.modules.secret.mutations.user_has_access_to_api", new_callable=AsyncMock)
+    @patch("graphql_api.modules.secret.mutations.user_has_access_to_entity", new_callable=AsyncMock)
     @patch("graphql_api.modules.secret.mutations.get_secret_service")
     async def test_validate_secret_returns_validation_result(
         self,
@@ -398,17 +398,47 @@ class TestSecretMutations:
 
         assert result.errors is None
         assert result.data == {"validateSecret": {"isValid": True, "message": "Connection successful"}}
-        mock_has_access.assert_awaited_once_with(mocked_user, "secret", action="write")
+        mock_has_access.assert_awaited_once_with(mocked_user, str(secret_id), action="write", entity_name="secret")
         mock_secret_service.get_by_id.assert_awaited_once_with(secret_id=str(secret_id))
         mock_secret_service.validate.assert_awaited_once_with(mocked_secret_response)
 
     @pytest.mark.asyncio
-    @patch("graphql_api.modules.secret.mutations.user_has_access_to_api", new_callable=AsyncMock)
+    @patch("graphql_api.modules.secret.mutations.user_has_access_to_api", new_callable=AsyncMock, return_value=True)
+    @patch("graphql_api.modules.secret.mutations.user_has_access_to_entity", new_callable=AsyncMock, return_value=False)
+    @patch("graphql_api.modules.secret.mutations.get_secret_service")
+    async def test_validate_secret_allows_api_write_without_entity_policy(
+        self,
+        mock_get_service,
+        mock_has_access,
+        mock_has_api_access,
+        mock_secret_service,
+        mocked_secret_response,
+        mocked_user,
+    ):
+        secret_id = uuid4()
+        mock_secret_service.get_by_id = AsyncMock(return_value=mocked_secret_response)
+        mock_secret_service.validate = AsyncMock(return_value=SecretValidationResponse(is_valid=True, message="ok"))
+        mock_get_service.return_value = mock_secret_service
+
+        result = await schema.execute(
+            VALIDATE_SECRET_MUTATION,
+            variable_values={"id": str(secret_id)},
+            context_value=make_context(mocked_user),
+        )
+
+        assert result.errors is None
+        mock_has_api_access.assert_awaited_once_with(mocked_user, "secret", action="write")
+        mock_secret_service.validate.assert_awaited_once_with(mocked_secret_response)
+
+    @pytest.mark.asyncio
+    @patch("graphql_api.modules.secret.mutations.user_has_access_to_api", new_callable=AsyncMock, return_value=False)
+    @patch("graphql_api.modules.secret.mutations.user_has_access_to_entity", new_callable=AsyncMock)
     @patch("graphql_api.modules.secret.mutations.get_secret_service")
     async def test_validate_secret_denies_without_write_access(
         self,
         mock_get_service,
         mock_has_access,
+        mock_has_api_access,
         mock_secret_service,
         mocked_user,
     ):
@@ -431,7 +461,7 @@ class TestSecretMutations:
         mock_secret_service.validate.assert_not_awaited()
 
     @pytest.mark.asyncio
-    @patch("graphql_api.modules.secret.mutations.user_has_access_to_api", new_callable=AsyncMock)
+    @patch("graphql_api.modules.secret.mutations.user_has_access_to_entity", new_callable=AsyncMock)
     @patch("graphql_api.modules.secret.mutations.get_secret_service")
     async def test_validate_secret_raises_when_not_found(
         self,

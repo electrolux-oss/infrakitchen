@@ -25,6 +25,21 @@ When a user creates a personal access token:
 
 Each successful use updates the token's `last_used_at` timestamp.
 
+## Scopes
+
+A token is either unscoped or scoped. You choose when you create it.
+
+- **Unscoped** (no scopes selected): the token has exactly the owner's permissions, including admin.
+- **Scoped**: the token is limited to the selected `read:<entity>` and `write:<entity>` scopes, for example `write:secret`. `write` includes `read`.
+
+A scoped token never has more access than its owner. It is checked twice: the owner must hold the permission, and the token must have the scope.
+
+:::warning
+Scoped tokens **never act as admin**, even if the owner is an admin and the token has every scope (**All read and write**). Actions that need admin are refused. These include editing, enabling, disabling and deleting secrets, integrations and templates, and managing roles. For these, use an unscoped token.
+:::
+
+For example, a user who is admin of a secret and creates a token with `write:secret` can read the secret with that token, but `secretActions` returns an empty list and `updateSecret` fails with `ACCESS_DENIED`.
+
 ## Create a personal access token
 
 <Steps>
@@ -37,7 +52,7 @@ Open your own user page in InfraKitchen and find the **Personal Access Tokens** 
 
 <Step title="Create the token">
 
-Click <kbd>Create Token</kbd>, enter a descriptive name, and optionally set an expiration date or use one of the predefined durations.
+Click <kbd>Create Token</kbd>, enter a descriptive name, and optionally set an expiration date or use one of the predefined durations. Optionally select scopes to limit the token. Leave them empty for an unscoped token.
 
 </Step>
 
@@ -76,7 +91,7 @@ This works with:
 
 ## Security model
 
-Personal access tokens inherit the permissions of the owning user.
+Personal access tokens inherit the permissions of the owning user. A scoped token is further limited to its scopes, and never has admin rights (see [Scopes](#scopes)).
 
 Keep in mind:
 

@@ -10,7 +10,7 @@ from application.secrets.schema import SecretCreate, SecretUpdate
 from core.base_models import PatchBodyModel
 from core.constants.model import ModelActions
 from core.errors import AccessDenied, EntityNotFound
-from core.users.functions import user_has_access_to_api
+from core.users.functions import user_has_access_to_api, user_has_access_to_entity
 from graphql_api.helpers import IsAuthenticated, check_api_permission
 from graphql_api.modules.secret.types import SecretType, SecretValidationType
 
@@ -97,7 +97,10 @@ class SecretMutation:
         requester = info.context["request"].state.user
         service = get_secret_service(session)
 
-        if not await user_has_access_to_api(requester, "secret", action="write"):
+        if not (
+            await user_has_access_to_entity(requester, str(id), action="write", entity_name="secret")
+            or await user_has_access_to_api(requester, "secret", action="write")
+        ):
             raise AccessDenied("Access denied")
 
         secret = await service.get_by_id(secret_id=str(id))

@@ -11,7 +11,6 @@ import { PlaceholderText } from "../../common/components/fields/PlaceholderDescr
 import { CountLabel } from "../../common/components/labels";
 import { useConfig } from "../../common/context";
 import { useEntityProvider } from "../../common/context/EntityContext";
-import { usePermissionProvider } from "../../common/context/PermissionContext";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import { dashedAddButtonClass } from "../../common/utils/dashedAddButton";
 import { HeroPlusCircleIcon } from "../../icons";
@@ -93,9 +92,9 @@ const SecretListTable = ({ secrets }: { secrets: CustomSecret[] }) => {
 
 export const SecretConfiguration = ({ secret }: SecretConfigurationProps) => {
   const { ikApi } = useConfig();
-  const { refreshEntity } = useEntityProvider();
-  const { checkActionPermission } = usePermissionProvider();
-  const canEdit = checkActionPermission("api:secret", "write");
+  const { refreshEntity, actions } = useEntityProvider();
+  // "edit" comes from the backend: admin on this secret or on api:secret.
+  const canEdit = actions.includes("edit");
 
   const isCustom = secret.secretProvider === "custom";
   const secretList = asSecretList(secret.configuration?.secrets);

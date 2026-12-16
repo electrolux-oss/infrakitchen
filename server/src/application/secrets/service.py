@@ -81,7 +81,7 @@ class SecretService:
         secret = await self.crud.get_by_id(secret_id, fields={"status": None})
         if not secret:
             raise EntityNotFound("Secret not found")
-        return await get_secret_actions(requester, secret.status)
+        return await get_secret_actions(requester, secret_id, secret.status)
 
     async def create_secret(self, secret: SecretCreate, requester: UserDTO) -> Secret:
         """

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { LogLiveTail, PermissionWrapper, useConfig } from "../../common";
+import { LogLiveTail, EntityPermissionWrapper, useConfig } from "../../common";
 import { CreateMenuButton } from "../../common/components/buttons/CreateMenuButton";
 import { EntityRefreshButton } from "../../common/components/buttons/EntityRefreshButton";
 import { EntityContainer } from "../../common/components/cards/EntityContainer";
@@ -103,8 +103,8 @@ export const IntegrationPage = () => {
         actions={
           <>
             <IntegrationCreateActions />
-            <PermissionWrapper
-              requiredPermission={"api:integration"}
+            <EntityPermissionWrapper
+              requiredPermission="api:integration"
               permissionAction="write"
             >
               <Button
@@ -115,7 +115,7 @@ export const IntegrationPage = () => {
               >
                 Validate
               </Button>
-            </PermissionWrapper>
+            </EntityPermissionWrapper>
             <EntityRefreshButton />
           </>
         }

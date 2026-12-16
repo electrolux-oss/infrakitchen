@@ -18,7 +18,7 @@ import { SecretConfiguration } from "./SecretConfiguration";
 import { SecretSidebar } from "./SecretSidebar";
 
 export const SecretContent = () => {
-  const { entity } = useEntityProvider();
+  const { entity, userEntityPermissions } = useEntityProvider();
 
   const fixedFilters = useMemo(
     () => ({ secret_ids__any: [entity?.id] }),
@@ -79,13 +79,16 @@ export const SecretContent = () => {
       label: "Settings",
       content: <DangerZoneCard />,
       requiredPermission: "api:secret",
-      permissionAction: "write" as const,
+      permissionAction: "admin" as const,
     },
   ];
 
   return (
     <EntitySidebarLayout sidebar={<SecretSidebar secret={entity} />}>
-      <TabbedContent tabs={tabs} />
+      <TabbedContent
+        tabs={tabs}
+        userEntityPermissions={userEntityPermissions}
+      />
     </EntitySidebarLayout>
   );
 };

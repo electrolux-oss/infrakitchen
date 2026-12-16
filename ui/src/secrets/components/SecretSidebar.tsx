@@ -7,7 +7,7 @@ import { EditableDescriptionField } from "../../common/components/editors/Editab
 import { EditableTagsField } from "../../common/components/editors/EditableTagsField";
 import { CommonField } from "../../common/components/fields/CommonField";
 import { StatusLabel } from "../../common/components/labels";
-import { usePermissionProvider } from "../../common/context/PermissionContext";
+import { useEntityProvider } from "../../common/context/EntityContext";
 import { useEntityFieldSaver } from "../../common/hooks/useEntityFieldSaver";
 import { GqlSecret } from "../graphql";
 import {
@@ -25,8 +25,9 @@ export interface SecretSidebarProps {
  * its configuration and the entities that use it.
  */
 export const SecretSidebar = ({ secret }: SecretSidebarProps) => {
-  const { checkActionPermission } = usePermissionProvider();
-  const canEdit = checkActionPermission("api:secret", "write");
+  // "edit" comes from the backend: admin on this secret or on api:secret.
+  const { actions } = useEntityProvider();
+  const canEdit = actions.includes("edit");
 
   const saveField = useEntityFieldSaver<SecretUpdateFieldInput>(
     UPDATE_SECRET_MUTATION,

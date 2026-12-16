@@ -11,7 +11,7 @@ import {
   getProviderValue,
 } from "../../common/components/fields/CommonField";
 import { StatusLabel } from "../../common/components/labels";
-import { usePermissionProvider } from "../../common/context/PermissionContext";
+import { useEntityProvider } from "../../common/context/EntityContext";
 import { useEntityFieldSaver } from "../../common/hooks/useEntityFieldSaver";
 import { GqlIntegration } from "../graphql";
 import {
@@ -31,8 +31,9 @@ export interface IntegrationSidebarProps {
 export const IntegrationSidebar = ({
   integration,
 }: IntegrationSidebarProps) => {
-  const { checkActionPermission } = usePermissionProvider();
-  const canEdit = checkActionPermission("api:integration", "write");
+  // "edit" comes from the backend: admin on this integration or on api:integration.
+  const { actions } = useEntityProvider();
+  const canEdit = actions.includes("edit");
 
   const saveField = useEntityFieldSaver<IntegrationUpdateFieldInput>(
     UPDATE_INTEGRATION_MUTATION,
