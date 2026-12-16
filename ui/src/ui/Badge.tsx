@@ -7,6 +7,8 @@ export interface BadgeProps {
   color?: "primary" | "error" | "warning" | "success" | "info";
   /** Cap numeric content, showing e.g. "99+". */
   max?: number;
+  /** "small" is the compact count used on header icon buttons. */
+  size?: "medium" | "small";
   /** A small dot instead of content. */
   variant?: "standard" | "dot";
   invisible?: boolean;
@@ -29,6 +31,7 @@ export function Badge({
   badgeContent,
   color = "primary",
   max = 99,
+  size = "medium",
   variant = "standard",
   invisible,
   showZero = false,
@@ -54,7 +57,9 @@ export function Badge({
             BADGE_COLORS[color],
             variant === "dot"
               ? "size-2 min-w-0 p-0"
-              : "h-5 min-w-5 rounded-full px-1.5 text-(length:--text-caption) leading-none",
+              : size === "small"
+                ? "h-4 min-w-4 rounded-full px-1 text-[0.625rem] leading-none"
+                : "h-5 min-w-5 rounded-full px-1.5 text-(length:--text-caption) leading-none",
           )}
         >
           {variant === "dot" ? null : content}

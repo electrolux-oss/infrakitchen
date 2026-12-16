@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { TaskQueueButton } from "../../../tasks/components/TaskQueueDialog";
 import { GlobalCreateButton } from "../create/GlobalCreateButton";
 
+import { AttentionButton } from "./AttentionButton";
 import ThemeSwitcher from "./ThemeSwitcher";
 import UserSidebar from "./UserSidebar";
 
@@ -127,7 +128,7 @@ export default function DashboardHeader({
           <div className="ml-auto flex shrink-0 flex-row items-center gap-0.5">
             <GlobalCreateButton />
             <div className="flex flex-row items-center -space-x-1">
-              <ThemeSwitcher />
+              <AttentionButton />
               {/* The queue is task data, so it needs task read access */}
               <PermissionWrapper
                 requiredPermission="api:task"
@@ -136,6 +137,7 @@ export default function DashboardHeader({
                 <TaskQueueButton variant="icon" />
               </PermissionWrapper>
               <NotificationBell />
+              <ThemeSwitcher />
             </div>
             <UserSidebar />
           </div>
