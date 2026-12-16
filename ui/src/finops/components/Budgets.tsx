@@ -237,7 +237,6 @@ function BudgetCard({
               dataKey="actual"
               name="Actual"
               fill="var(--ik-chart-1)"
-              radius={[4, 4, 0, 0]}
               maxBarSize={32}
               isAnimationActive={false}
             />

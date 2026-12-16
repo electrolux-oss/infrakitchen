@@ -181,17 +181,13 @@ export function CostStackedBarChart({
                 />
               }
             />
-            {series.map((item, index) => (
+            {series.map((item) => (
               <Bar
                 key={item.key}
                 dataKey={item.key}
                 name={item.label}
                 stackId="cost"
                 fill={item.color}
-                // a surface-colored outline leaves a gap between stacked segments
-                stroke="var(--ik-paper)"
-                strokeWidth={1}
-                radius={index === series.length - 1 ? [4, 4, 0, 0] : 0}
                 maxBarSize={48}
                 isAnimationActive={false}
               />
