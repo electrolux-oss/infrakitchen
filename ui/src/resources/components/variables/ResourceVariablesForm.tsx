@@ -162,7 +162,7 @@ export const ResourceVariableRow = ({
             )}
             {overridden
               ? `Overrides the value from ${sourceLabel(configSource)}`
-              : `From ${sourceLabel(configSource)}'s dependency config`}
+              : `Passed down by ${sourceLabel(configSource)}`}
           </span>
           {!isDisabled && (
             <Button
