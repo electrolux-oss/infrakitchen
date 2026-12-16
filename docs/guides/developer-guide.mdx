@@ -78,13 +78,15 @@ Update flow:
 
 1. Start Update.
 2. Temp state is created.
-3. Review differences (plan optional).
+3. Review differences (optional: **Plan with pending changes**).
 4. If needed, adjust variables.
 5. If approval flow: await approval.
 6. Apply changes.
 7. Revision increments; outputs refresh.
 
 Discard temp state if changes unwanted.
+
+Plan and Apply only include changes after they are approved. Until then they run the last approved configuration, and the confirmation dialog warns you about the pending changes.
 
 ## Recreate
 
