@@ -12,22 +12,27 @@ import {
 } from "recharts";
 
 import { PermissionWrapper, useConfig } from "../../common";
+import { deleteIconButtonClass } from "../../common/components/buttons/deleteIconButtonClass";
 import { CommonDialog } from "../../common/components/dialogs";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import {
   HeroCheckCircleIcon,
   HeroExclamationCircleIcon,
   HeroExclamationTriangleIcon,
+  HeroPencilSquareIcon,
   HeroPlusCircleIcon,
+  HeroTrashIcon,
 } from "../../icons";
 import {
   Button,
   Card,
   CardHeader,
+  IconButton,
   MenuItem,
   Select,
   Spinner,
   TextField,
+  Tooltip as UiTooltip,
 } from "../../ui";
 import { cn } from "../../utils/cn";
 import {
@@ -109,12 +114,21 @@ function BudgetCard({
             permissionAction="write"
           >
             <div className="flex gap-1">
-              <Button size="small" variant="text" onClick={onEdit}>
-                Edit
-              </Button>
-              <Button size="small" variant="text" onClick={onDelete}>
-                Delete
-              </Button>
+              <UiTooltip title="Edit">
+                <IconButton size="small" aria-label="Edit" onClick={onEdit}>
+                  <HeroPencilSquareIcon fontSize="small" />
+                </IconButton>
+              </UiTooltip>
+              <UiTooltip title="Delete">
+                <IconButton
+                  size="small"
+                  className={deleteIconButtonClass}
+                  aria-label="Delete"
+                  onClick={onDelete}
+                >
+                  <HeroTrashIcon fontSize="small" />
+                </IconButton>
+              </UiTooltip>
             </div>
           </PermissionWrapper>
         }
@@ -239,23 +253,6 @@ function BudgetCard({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <ul className="m-0 flex list-none gap-4 p-0 text-caption text-fg-muted">
-        <li className="flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className="inline-block size-2.5 rounded-sm"
-            style={{ backgroundColor: "var(--ik-chart-1)" }}
-          />
-          Actual
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className="inline-block w-3 border-t-2 border-dashed border-fg-muted"
-          />
-          Monthly budget
-        </li>
-      </ul>
     </Card>
   );
 }
@@ -426,7 +423,6 @@ function BudgetDialog({
       }
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="contained"
             onClick={save}
@@ -573,8 +569,8 @@ export function Budgets() {
         title="Delete budget?"
         content={
           <p className="m-0 text-body2">
-            The budget <strong>{deleting?.name}</strong> is deleted. Costs are
-            not affected.
+            This permanently deletes the budget{" "}
+            <strong>{deleting?.name}</strong>. Your cost data is not affected.
           </p>
         }
         actions={

@@ -1,7 +1,6 @@
 import logging
 import re
 from abc import ABC, abstractmethod
-from dataclasses import replace
 from datetime import date
 from typing import ClassVar
 
@@ -10,7 +9,6 @@ from pydantic import BaseModel
 from application.integrations.model import IntegrationDTO
 from core.custom_entity_log_controller import EntityLogger
 
-from ..category_mapping import CategoryMapper, get_category_mapper
 from ..cost_items.schema import CostRow
 
 
@@ -18,7 +16,7 @@ class CostClient[SettingsT: BaseModel](ABC):
     """Fetches the costs of one cost source from its provider's billing API.
 
     Subclasses implement ``fetch_rows``; ``collect`` applies what is common to every provider:
-    the account filters of the source, dropping zero costs and setting the category.
+    the account filters of the source, dropping zero costs.
     A subclass is the single place a provider is registered, see ``clients.COST_CLIENTS``.
     """
 
@@ -36,7 +34,6 @@ class CostClient[SettingsT: BaseModel](ABC):
         logger: EntityLogger | logging.Logger,
         account_include: list[str] | None = None,
         account_exclude: list[str] | None = None,
-        category_mapper: CategoryMapper | None = None,
     ):
         self.integration: IntegrationDTO = integration
         self.settings: SettingsT = settings
@@ -44,11 +41,10 @@ class CostClient[SettingsT: BaseModel](ABC):
         self.logger: EntityLogger | logging.Logger = logger
         self.account_include: list[re.Pattern[str]] = [re.compile(p) for p in account_include or []]
         self.account_exclude: list[re.Pattern[str]] = [re.compile(p) for p in account_exclude or []]
-        self.category_mapper: CategoryMapper = category_mapper or get_category_mapper()
 
     @abstractmethod
     async def fetch_rows(self, start: date, end: date) -> list[CostRow]:
-        """Costs with ``start <= usage_date < end``, the category may be left empty."""
+        """Costs with ``start <= usage_date < end``."""
 
     async def collect(self, start: date, end: date) -> list[CostRow]:
         return self.postprocess(await self.fetch_rows(start, end))
@@ -58,9 +54,6 @@ class CostClient[SettingsT: BaseModel](ABC):
         for row in rows:
             if row.cost == 0 or not self.account_allowed(row.account_id, row.account_name):
                 continue
-            if not row.category:
-                category = self.category_mapper.category_for_any(row.provider, row.raw_service, row.service)
-                row = replace(row, category=category)
             result.append(row)
         return result
 

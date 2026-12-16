@@ -9,7 +9,6 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from application.finops.category_mapping import DEFAULT_MAPPINGS_PATH, CategoryMapper, load_mappings
 from application.finops.clients.aws import (
     AwsCostClient,
     convert_service_name,
@@ -36,11 +35,6 @@ def load_fixture(name: str):
         return json.load(fixture)
 
 
-@pytest.fixture
-def mapper() -> CategoryMapper:
-    return CategoryMapper(load_mappings(DEFAULT_MAPPINGS_PATH))
-
-
 def aws_integration(scope_account: str = "123456789012", partition: str | None = None) -> IntegrationDTO:
     return IntegrationDTO(
         id=uuid4(),
@@ -56,27 +50,6 @@ def aws_integration(scope_account: str = "123456789012", partition: str | None =
             integration_provider="aws",
         ),
     )
-
-
-class TestCategoryMapper:
-    def test_exact_match(self, mapper: CategoryMapper):
-        assert mapper.category_for("aws", "Amazon Elastic Compute Cloud - Compute") == "Compute"
-
-    def test_provider_key_translation(self, mapper: CategoryMapper):
-        assert mapper.category_for("azurerm", "Virtual Machines") == "Compute"
-
-    def test_regex_match(self):
-        mapper = CategoryMapper({"Storage": {"aws": ["^Amazon S3.*"]}})
-        assert mapper.category_for("aws", "Amazon S3 Glacier") == "Storage"
-
-    def test_unknown_service(self, mapper: CategoryMapper):
-        assert mapper.category_for("aws", "Some Brand New Service") == "Uncategorized"
-        assert mapper.category_for("unknown_provider", "anything") == "Uncategorized"
-
-    def test_invalid_pattern_is_ignored(self):
-        mapper = CategoryMapper({"Compute": {"aws": ["(unclosed"]}})
-        assert mapper.category_for("aws", "(unclosed") == "Compute"
-        assert mapper.category_for("aws", "other") == "Uncategorized"
 
 
 class TestSyncWindow:
@@ -118,31 +91,25 @@ class TestAwsClient:
         # account names come from every page
         assert rows[3].account_name == "staging"
 
-    def test_collect_filters_and_categorizes(self, mapper: CategoryMapper):
+    def test_collect_filters_accounts(self):
         client = AwsCostClient(
             integration=aws_integration(),
             settings=AwsCostSettings(),
             environment_variables={},
             logger=logging.getLogger("test"),
             account_exclude=["^staging$"],
-            category_mapper=mapper,
         )
         rows = client.postprocess(transform_cost_and_usage(load_fixture("aws_cost_and_usage.json")))
         # zero cost and the excluded account are dropped
-        assert [(row.service, row.category) for row in rows] == [
-            ("EC2 - Instances", "Compute"),
-            ("Lambda", "Compute"),
-            ("Some Brand New Service", "Uncategorized"),
-        ]
+        assert [row.service for row in rows] == ["EC2 - Instances", "Lambda", "Some Brand New Service"]
 
-    def test_account_include(self, mapper: CategoryMapper):
+    def test_account_include(self):
         client = AwsCostClient(
             integration=aws_integration(),
             settings=AwsCostSettings(scope="organization"),
             environment_variables={},
             logger=logging.getLogger("test"),
             account_include=["210987654321"],
-            category_mapper=mapper,
         )
         rows = client.postprocess(transform_cost_and_usage(load_fixture("aws_cost_and_usage.json")))
         assert {row.account_id for row in rows} == {"210987654321"}
@@ -230,9 +197,9 @@ class TestCostItemCRUD:
         session.execute = AsyncMock()
         source_id = uuid4()
         rows = [
-            CostRow("aws", "1", "one", "S3", date(2026, 10, 5), Decimal("1.5"), category="Storage"),
+            CostRow("aws", "1", "one", "S3", date(2026, 10, 5), Decimal("1.5")),
             # outside the window, skipped
-            CostRow("aws", "1", "one", "S3", date(2026, 11, 5), Decimal("2"), category="Storage"),
+            CostRow("aws", "1", "one", "S3", date(2026, 11, 5), Decimal("2")),
         ]
 
         stored = await CostItemCRUD(session).replace_window(source_id, date(2026, 10, 1), date(2026, 11, 1), rows)
@@ -248,8 +215,3 @@ class TestCostItemCRUD:
         assert "INSERT INTO finops_cost_items_monthly" in compiled[4]
         assert "date_trunc" in compiled[4]
         assert "GROUP BY" in compiled[4]
-
-
-def test_category_falls_back_to_display_name(mapper: CategoryMapper):
-    assert mapper.category_for_any("mongodb_atlas", "ATLAS_AWS_DATA_TRANSFER", "AWS Data Transfer") == "Networking"
-    assert mapper.category_for_any("aws", "", "nothing known") == "Uncategorized"

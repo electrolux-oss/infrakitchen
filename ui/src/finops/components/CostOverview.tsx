@@ -15,19 +15,23 @@ import {
   Button,
   Card,
   CardHeader,
+  Checkbox,
   MenuItem,
   Select,
   Spinner,
+  Switch,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
 } from "../../ui";
 import {
   DEFAULT_TOP_N,
   GROUP_BY_OPTIONS,
+  OTHERS_COLOR,
   OTHERS_KEY,
   formatCurrency,
   providerName,
@@ -41,6 +45,8 @@ import {
   Sparkline,
   useColoredSeries,
 } from "./charts";
+
+const TABLE_PAGE_SIZES = [10, 25, 50];
 
 type RangePreset = "mtd" | "3m" | "6m" | "12m" | "ytd";
 
@@ -91,7 +97,6 @@ const FILTER_PARAMS = [
   "costSourceIds",
   "accountIds",
   "services",
-  "categories",
 ] as const;
 type FilterParam = (typeof FILTER_PARAMS)[number];
 
@@ -107,17 +112,24 @@ function MultiFilter({
   onChange: (value: string[]) => void;
 }) {
   if (!options.length) return null;
+  // no selection means no filter, which the list shows as everything ticked
+  const allValues = options.map((option) => option.value);
+  const isAll = value.length === 0 || value.length === options.length;
+  const ticked = isAll ? allValues : value;
+  const emit = (next: string[]) =>
+    onChange(next.length === options.length ? [] : next);
   return (
     <Select<string[]>
       multiple
       size="small"
       className="w-44"
       aria-label={label}
+      menuClassName="w-72"
       displayEmpty
-      value={value}
-      onChange={(event) => onChange(event.target.value as string[])}
+      value={ticked}
+      onChange={(event) => emit(event.target.value as string[])}
       renderValue={(selected) =>
-        selected.length === 0
+        isAll
           ? `All ${label.toLowerCase()}`
           : selected.length === 1
             ? (options.find((o) => o.value === selected[0])?.label ??
@@ -125,9 +137,57 @@ function MultiFilter({
             : `${label}: ${selected.length}`
       }
     >
+      <li
+        role="none"
+        className="sticky top-0 z-10 border-b border-divider bg-paper px-2 pb-1"
+      >
+        <label
+          className="flex cursor-pointer items-center gap-1"
+          title={`Select all ${label.toLowerCase()}`}
+        >
+          <span className="text-caption font-medium text-fg-muted uppercase">
+            {label}
+          </span>
+          <span className="min-w-0 flex-1 pl-1.5 text-caption text-fg-muted">
+            {ticked.length}/{options.length}
+          </span>
+          <span className="shrink-0 text-caption text-fg-muted">All</span>
+          <Switch
+            size="small"
+            checked={isAll}
+            disabled={isAll}
+            onChange={(_, checked) => {
+              if (checked) onChange([]);
+            }}
+          />
+        </label>
+      </li>
       {options.map((option) => (
-        <MenuItem key={option.value} value={option.value}>
-          {option.label}
+        <MenuItem
+          key={option.value}
+          value={option.value}
+          className="group gap-0 bg-transparent px-0 hover:bg-hover"
+        >
+          <Checkbox
+            size="small"
+            checked={ticked.includes(option.value)}
+            readOnly
+            tabIndex={-1}
+            className="pointer-events-none"
+          />
+          <span className="w-0 flex-1 truncate">{option.label}</span>
+          <Button
+            variant="text"
+            size="small"
+            className="mr-2 hidden h-5 min-h-0 px-1.5 text-caption! group-hover:inline-flex"
+            title={`Show only ${option.label}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onChange([option.value]);
+            }}
+          >
+            Only
+          </Button>
         </MenuItem>
       ))}
     </Select>
@@ -157,10 +217,22 @@ function StatTile({
 }
 
 function CostTable({ report }: { report: CostReport }) {
-  const series = useColoredSeries(report);
+  // the charts show the top groups, the rest is grey like their "Others"
+  const series = useColoredSeries(report).map((item, index) =>
+    index >= DEFAULT_TOP_N ? { ...item, color: OTHERS_COLOR } : item,
+  );
   const currency = report.currencies[0] ?? "USD";
   const showProvider =
     report.groupBy === "SERVICE" || report.groupBy === "ACCOUNT";
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(TABLE_PAGE_SIZES[0]);
+  // a new report may have fewer pages than the one shown before
+  const lastPage = Math.max(
+    0,
+    Math.ceil(report.series.length / rowsPerPage) - 1,
+  );
+  const currentPage = Math.min(page, lastPage);
+  const firstIndex = currentPage * rowsPerPage;
 
   return (
     <TableContainer>
@@ -175,39 +247,58 @@ function CostTable({ report }: { report: CostReport }) {
           </TableRow>
         </TableHead>
         <TableBody>
-          {report.series.map((item, index) => (
-            <TableRow key={item.key} hover>
-              <TableCell>
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden
-                    className="inline-block size-2.5 shrink-0 rounded-sm"
-                    style={{ backgroundColor: series[index]?.color }}
-                  />
-                  <span className="truncate">{item.label}</span>
-                </span>
-              </TableCell>
-              {showProvider ? (
-                <TableCell>{providerName(item.provider)}</TableCell>
-              ) : null}
-              <TableCell>
-                <Sparkline
-                  values={item.points.map((point) => point.amount)}
-                  color={series[index]?.color ?? "var(--ik-chart-1)"}
-                />
-              </TableCell>
-              <TableCell align="right" className="tabular-nums">
-                {report.total
-                  ? `${((item.total / report.total) * 100).toFixed(1)}%`
-                  : "—"}
-              </TableCell>
-              <TableCell align="right" className="tabular-nums">
-                {formatCurrency(item.total, currency)}
-              </TableCell>
-            </TableRow>
-          ))}
+          {report.series
+            .slice(firstIndex, firstIndex + rowsPerPage)
+            .map((item, pageIndex) => {
+              const index = firstIndex + pageIndex;
+              return (
+                <TableRow key={item.key} hover>
+                  <TableCell>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="inline-block size-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: series[index]?.color }}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                  </TableCell>
+                  {showProvider ? (
+                    <TableCell>{providerName(item.provider)}</TableCell>
+                  ) : null}
+                  <TableCell>
+                    <Sparkline
+                      values={item.points.map((point) => point.amount)}
+                      color={series[index]?.color ?? "var(--ik-chart-1)"}
+                    />
+                  </TableCell>
+                  <TableCell align="right" className="tabular-nums">
+                    {report.total
+                      ? `${((item.total / report.total) * 100).toFixed(1)}%`
+                      : "—"}
+                  </TableCell>
+                  <TableCell align="right" className="tabular-nums">
+                    {formatCurrency(item.total, currency)}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
         </TableBody>
       </Table>
+      {report.series.length > TABLE_PAGE_SIZES[0] ? (
+        <TablePagination
+          className="border-t border-divider"
+          count={report.series.length}
+          page={currentPage}
+          onPageChange={(_, newPage) => setPage(newPage)}
+          rowsPerPage={rowsPerPage}
+          onRowsPerPageChange={(event) => {
+            setRowsPerPage(parseInt(event.target.value, 10));
+            setPage(0);
+          }}
+          rowsPerPageOptions={TABLE_PAGE_SIZES}
+        />
+      ) : null}
     </TableContainer>
   );
 }
@@ -242,6 +333,8 @@ export function CostOverview() {
   const [dateFrom, dateTo] = useMemo(() => rangeFor(preset), [preset]);
 
   const [report, setReport] = useState<CostReport | null>(null);
+  // every group, for the table
+  const [fullReport, setFullReport] = useState<CostReport | null>(null);
   const [options, setOptions] = useState<CostFilterOptions | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -276,15 +369,20 @@ export function CostOverview() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    ikApi
-      .graphqlRequest<{ costReport: CostReport }>(COST_REPORT_QUERY, {
-        filter: { dateFrom, dateTo, ...filters },
-        groupBy,
-        granularity,
-        topN: DEFAULT_TOP_N,
-      })
-      .then((response) => {
-        if (!cancelled) setReport(response.costReport);
+    const request = (topN: number | null) =>
+      ikApi
+        .graphqlRequest<{ costReport: CostReport }>(COST_REPORT_QUERY, {
+          filter: { dateFrom, dateTo, ...filters },
+          groupBy,
+          granularity,
+          topN,
+        })
+        .then((response) => response.costReport);
+    Promise.all([request(DEFAULT_TOP_N), request(null)])
+      .then(([top, full]) => {
+        if (cancelled) return;
+        setReport(top);
+        setFullReport(full);
       })
       .catch((error) => {
         if (!cancelled) notifyError(error);
@@ -385,15 +483,6 @@ export function CostOverview() {
           onChange={(value) => updateParam("accountIds", value)}
         />
         <MultiFilter
-          label="Categories"
-          value={filters.categories}
-          options={(options?.categories ?? []).map((c) => ({
-            value: c,
-            label: c,
-          }))}
-          onChange={(value) => updateParam("categories", value)}
-        />
-        <MultiFilter
           label="Services"
           value={filters.services}
           options={(options?.services ?? []).map((s) => ({
@@ -429,9 +518,25 @@ export function CostOverview() {
               label="Previous period"
               value={formatCurrency(report.previousTotal, currency)}
               detail={
-                change === null
-                  ? `No data for ${report.previousFrom} – ${report.previousTo}`
-                  : `${change > 0 ? "▲" : change < 0 ? "▼" : ""} ${Math.abs(change).toFixed(1)}% vs ${report.previousFrom} – ${report.previousTo}`
+                change === null ? (
+                  `No data for ${report.previousFrom} – ${report.previousTo}`
+                ) : (
+                  <>
+                    <span
+                      className={
+                        change > 0
+                          ? "text-error"
+                          : change < 0
+                            ? "text-success"
+                            : undefined
+                      }
+                    >
+                      {change > 0 ? "▲" : change < 0 ? "▼" : ""}{" "}
+                      {Math.abs(change).toFixed(1)}%
+                    </span>{" "}
+                    vs {report.previousFrom} – {report.previousTo}
+                  </>
+                )
               }
             />
             <StatTile
@@ -460,13 +565,15 @@ export function CostOverview() {
                   <CostStackedBarChart report={report} />
                 </Card>
                 <Card className="min-w-0">
-                  <CardHeader title="Breakdown" />
+                  <CardHeader title="Cost distribution" />
                   <CostDonutChart report={report} />
                 </Card>
               </div>
               <Card className="min-w-0">
-                <CardHeader title="Costs" />
-                <CostTable report={report} />
+                <CardHeader
+                  title={`Cost by ${GROUP_BY_OPTIONS.find((o) => o.value === groupBy)?.label.toLowerCase()}`}
+                />
+                <CostTable report={fullReport ?? report} />
               </Card>
             </>
           )}

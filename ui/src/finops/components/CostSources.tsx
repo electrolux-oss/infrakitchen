@@ -3,14 +3,23 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router";
 
 import { PermissionWrapper, useConfig } from "../../common";
+import { deleteIconButtonClass } from "../../common/components/buttons/deleteIconButtonClass";
 import { CommonDialog } from "../../common/components/dialogs";
+import { EntityReference } from "../../common/components/fields/CommonField";
+import { RelativeTime } from "../../common/components/fields/RelativeTime";
 import { useEventProvider } from "../../common/context";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import { HeroArrowPathIcon, HeroPlusCircleIcon } from "../../icons";
+import {
+  HeroArrowPathIcon,
+  HeroPencilSquareIcon,
+  HeroPlusCircleIcon,
+  HeroTrashIcon,
+} from "../../icons";
 import {
   Alert,
   Button,
   Card,
+  IconButton,
   Spinner,
   Table,
   TableBody,
@@ -42,10 +51,6 @@ const STATUS_CLASSES: Record<SyncStatus, string> = {
 };
 
 const POLL_INTERVAL_MS = 5000;
-
-function formatDateTime(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : "—";
-}
 
 export function CostSources() {
   const { ikApi } = useConfig();
@@ -204,8 +209,8 @@ export function CostSources() {
                   <TableCell>Provider</TableCell>
                   <TableCell>Status</TableCell>
                   <TableCell>Last sync</TableCell>
-                  <TableCell>Data</TableCell>
-                  <TableCell align="right">Actions</TableCell>
+                  <TableCell>Data range</TableCell>
+                  <TableCell align="right" aria-label="Actions" />
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -213,11 +218,12 @@ export function CostSources() {
                   <TableRow key={source.id} hover>
                     <TableCell>
                       {source.integration ? (
-                        <RouterLink
-                          to={`/integrations/${source.integrationId}`}
-                        >
-                          {source.integration.name}
-                        </RouterLink>
+                        <EntityReference
+                          id={source.integrationId}
+                          entityName="integration"
+                          name={source.integration.name}
+                          provider={source.integration.integrationProvider}
+                        />
                       ) : (
                         source.integrationId
                       )}
@@ -241,7 +247,13 @@ export function CostSources() {
                         </Tooltip>
                       ) : null}
                     </TableCell>
-                    <TableCell>{formatDateTime(source.lastSyncedAt)}</TableCell>
+                    <TableCell>
+                      {source.lastSyncedAt ? (
+                        <RelativeTime date={source.lastSyncedAt} />
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
                     <TableCell>
                       {source.dataFrom && source.dataTo
                         ? `${source.dataFrom} – ${source.dataTo}`
@@ -269,23 +281,28 @@ export function CostSources() {
                           >
                             Full resync
                           </Button>
-                          <Button
-                            size="small"
-                            variant="text"
-                            onClick={() => {
-                              setEditing(source);
-                              setDialogOpen(true);
-                            }}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="text"
-                            onClick={() => setDeleting(source)}
-                          >
-                            Delete
-                          </Button>
+                          <Tooltip title="Edit">
+                            <IconButton
+                              size="small"
+                              aria-label="Edit"
+                              onClick={() => {
+                                setEditing(source);
+                                setDialogOpen(true);
+                              }}
+                            >
+                              <HeroPencilSquareIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Delete">
+                            <IconButton
+                              size="small"
+                              className={deleteIconButtonClass}
+                              aria-label="Delete"
+                              onClick={() => setDeleting(source)}
+                            >
+                              <HeroTrashIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
                         </div>
                       </PermissionWrapper>
                     </TableCell>
@@ -313,10 +330,18 @@ export function CostSources() {
         onClose={() => setDeleting(null)}
         title="Delete cost source?"
         content={
-          <p className="m-0 text-body2">
-            The synced costs of <strong>{deleting?.integration?.name}</strong>{" "}
-            are deleted as well. The integration itself is kept.
-          </p>
+          <div className="flex flex-col gap-2 text-body2">
+            <p className="m-0">
+              This stops cost tracking for{" "}
+              <strong>{deleting?.integration?.name}</strong> and permanently
+              deletes all of its synced cost data and any budgets that use this
+              cost source.
+            </p>
+            <p className="m-0 text-fg-muted">
+              The integration itself is not affected. You can add it as a cost
+              source again later to fetch the history again.
+            </p>
+          </div>
         }
         actions={
           <Button variant="contained" color="error" onClick={remove}>

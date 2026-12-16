@@ -47,7 +47,7 @@ function ChartLegend({ series }: { series: ColoredSeries[] }) {
         <li key={item.key} className="flex min-w-0 items-center gap-1.5">
           <span
             aria-hidden
-            className="inline-block size-2.5 shrink-0 rounded-sm"
+            className="inline-block size-2.5 shrink-0 rounded-full"
             style={{ backgroundColor: item.color }}
           />
           <span className="max-w-56 truncate" title={item.label}>

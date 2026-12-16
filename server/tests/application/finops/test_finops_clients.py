@@ -77,8 +77,7 @@ class TestDatadog:
         september = [row for row in rows if row.usage_date.month == 9]
         assert len(september) == 30
         assert sum(row.cost for row in september) == Decimal(300)
-        assert {row.service for row in september} == {"Infra Hosts"}
-        assert september[0].category == "Observability"
+        assert {row.service for row in september} == {"infra_host"}
         assert september[0].account_id == "abc123"
 
     def test_current_month_spread_over_elapsed_days(self):

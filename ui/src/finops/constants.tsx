@@ -75,7 +75,6 @@ export function providerName(slug: string | null | undefined): string {
 
 export const GROUP_BY_OPTIONS: { value: CostGroupBy; label: string }[] = [
   { value: "SERVICE", label: "Service" },
-  { value: "CATEGORY", label: "Category" },
   { value: "ACCOUNT", label: "Account" },
   { value: "PROVIDER", label: "Provider" },
   { value: "COST_SOURCE", label: "Cost source" },

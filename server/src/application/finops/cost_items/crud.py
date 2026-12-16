@@ -46,7 +46,6 @@ class CostItemCRUD:
                 "account_id": row.account_id,
                 "account_name": row.account_name,
                 "service": row.service,
-                "category": row.category,
                 "usage_date": row.usage_date,
                 "cost": row.cost,
                 "currency": row.currency,

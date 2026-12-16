@@ -12,7 +12,6 @@ class CostGroupBy(StrEnum):
     COST_SOURCE = "cost_source"
     ACCOUNT = "account"
     SERVICE = "service"
-    CATEGORY = "category"
 
 
 class CostGranularity(StrEnum):
@@ -28,7 +27,6 @@ class CostFilter(BaseModel):
     cost_source_ids: list[uuid.UUID] = Field(default_factory=list)
     account_ids: list[str] = Field(default_factory=list)
     services: list[str] = Field(default_factory=list)
-    categories: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_range(self) -> "CostFilter":
@@ -82,7 +80,6 @@ class CostFilterOptions(BaseModel):
     providers: list[str]
     accounts: list[CostAccountOption]
     services: list[str]
-    categories: list[str]
     cost_sources: list[CostSourceOption]
 
 

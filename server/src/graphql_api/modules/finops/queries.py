@@ -42,7 +42,6 @@ def to_cost_filter(filter: CostFilterInput) -> CostFilter:
         cost_source_ids=filter.cost_source_ids or [],
         account_ids=filter.account_ids or [],
         services=filter.services or [],
-        categories=filter.categories or [],
     )
 
 

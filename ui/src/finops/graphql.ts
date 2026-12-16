@@ -62,7 +62,6 @@ export const COST_FILTER_OPTIONS_QUERY = `
         provider
       }
       services
-      categories
       costSources {
         id
         name

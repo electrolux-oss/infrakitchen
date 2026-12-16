@@ -133,8 +133,6 @@ class CostReportService:
             statement = statement.where(table.account_id.in_(filter.account_ids))
         if filter.services:
             statement = statement.where(table.service.in_(filter.services))
-        if filter.categories:
-            statement = statement.where(table.category.in_(filter.categories))
         return statement
 
     @staticmethod
@@ -149,8 +147,6 @@ class CostReportService:
                 return [table.account_id, table.provider], func.max(table.account_name)
             case CostGroupBy.SERVICE:
                 return [table.service, table.provider], table.service
-            case CostGroupBy.CATEGORY:
-                return [table.category], table.category
 
     async def report(
         self,
@@ -161,7 +157,6 @@ class CostReportService:
     ) -> CostReport:
         table, period = self.table_for(granularity)
         group_columns, label = self.group_columns(table, group_by)
-        has_provider = group_by != CostGroupBy.CATEGORY
 
         statement = select(
             *group_columns, label.label("label"), period.label("period"), func.sum(table.cost).label("amount")
@@ -179,7 +174,7 @@ class CostReportService:
             if group_by == CostGroupBy.COST_SOURCE:
                 key_parts = key_parts[:1]
             # services and accounts of different providers may share a name
-            provider = row.provider if has_provider and "provider" in row._fields else None
+            provider = row.provider if "provider" in row._fields else None
             rows.append(
                 GroupedCost(
                     key="/".join(key_parts),
@@ -244,7 +239,6 @@ class CostReportService:
                 for account_id, name, provider in accounts.all()
             ],
             services=await distinct(table.service),
-            categories=await distinct(table.category),
             cost_sources=[
                 CostSourceOption(id=source_id, name=name, provider=provider)
                 for source_id, name, provider in sources.all()

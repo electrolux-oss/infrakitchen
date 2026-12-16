@@ -14,9 +14,6 @@ class CostRow:
     service: str
     usage_date: date
     cost: Decimal
-    # set from the category mappings by the client base class unless the provider has a fixed category
-    category: str = ""
     currency: str = DEFAULT_CURRENCY
-    # service name as the provider reports it, used for the category lookup when the
-    # stored service name is shortened; not stored
+    # service name as the provider reports it, when the stored service name is shortened; not stored
     raw_service: str = ""

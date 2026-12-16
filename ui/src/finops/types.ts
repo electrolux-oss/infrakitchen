@@ -1,5 +1,4 @@
-export type CostGroupBy =
-  "PROVIDER" | "COST_SOURCE" | "ACCOUNT" | "SERVICE" | "CATEGORY";
+export type CostGroupBy = "PROVIDER" | "COST_SOURCE" | "ACCOUNT" | "SERVICE";
 
 export type CostGranularity = "DAILY" | "MONTHLY";
 
@@ -58,7 +57,6 @@ export interface CostFilterOptions {
   providers: string[];
   accounts: { id: string; name: string; provider: string }[];
   services: string[];
-  categories: string[];
   costSources: { id: string; name: string; provider: string }[];
 }
 
@@ -69,7 +67,6 @@ export interface CostFilterState {
   costSourceIds: string[];
   accountIds: string[];
   services: string[];
-  categories: string[];
 }
 
 export interface IntegrationCostSummary {

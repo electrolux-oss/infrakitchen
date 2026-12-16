@@ -348,7 +348,6 @@ export function CostSourceDialog({
       }
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="contained"
             onClick={submit}

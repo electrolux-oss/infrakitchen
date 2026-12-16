@@ -20,7 +20,8 @@ class _CostItemColumns:
     account_id: Mapped[str] = mapped_column(String, nullable=False)
     account_name: Mapped[str] = mapped_column(String, nullable=False)
     service: Mapped[str] = mapped_column(String, nullable=False)
-    category: Mapped[str] = mapped_column(String, nullable=False)
+    # not set yet, reserved for user defined categories
+    category: Mapped[str] = mapped_column(String, default="", nullable=False)
     cost: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default=DEFAULT_CURRENCY, nullable=False)
 

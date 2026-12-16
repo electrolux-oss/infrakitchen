@@ -19,10 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.finops.budgets.model import FinopsBudget
 from application.finops.budgets.schema import BudgetScope
-from application.finops.category_mapping import get_category_mapper
 from application.finops.clients.aws import convert_service_name as aws_service_name
 from application.finops.clients.azure import convert_service_name as azure_service_name
-from application.finops.clients.datadog import PRODUCT_NAMES
 from application.finops.clients.mongo_atlas import convert_service_name as atlas_service_name
 from application.finops.clients import SUPPORTED_PROVIDERS, parse_settings
 from application.finops.constants import SyncStatus
@@ -130,8 +128,6 @@ def display_service(provider: str, service: str) -> str:
             return aws_service_name(service)
         case "azurerm":
             return azure_service_name(service)
-        case "datadog":
-            return PRODUCT_NAMES.get(service, service)
         case "mongodb_atlas":
             return atlas_service_name(service)
         case _:
@@ -143,18 +139,12 @@ def generate_cost_rows(
 ) -> list[CostRow]:
     """Daily costs with a growth trend, weekly pattern and noise, deterministic for a seed."""
     rng = random.Random(seed)
-    mapper = get_category_mapper()
     first_month = add_months(today, -HISTORY_MONTHS)
     rows: list[CostRow] = []
     for account in accounts:
         for service, daily in SERVICES[provider].items():
             # every service and account gets its own level, so the breakdowns differ
             level = daily * account.scale * rng.uniform(0.7, 1.3)
-            category = (
-                "Observability"
-                if provider == "datadog"
-                else mapper.category_for_any(provider, service, display_service(provider, service))
-            )
             day = start
             while day < end:
                 months_in = (day.year - first_month.year) * 12 + day.month - first_month.month
@@ -172,7 +162,6 @@ def generate_cost_rows(
                         service=display_service(provider, service),
                         usage_date=day,
                         cost=cost,
-                        category=category,
                     )
                 )
                 day += timedelta(days=1)

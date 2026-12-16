@@ -25,7 +25,6 @@ class CostGroupByEnum(Enum):
     COST_SOURCE = CostGroupBy.COST_SOURCE.value
     ACCOUNT = CostGroupBy.ACCOUNT.value
     SERVICE = CostGroupBy.SERVICE.value
-    CATEGORY = CostGroupBy.CATEGORY.value
 
 
 @strawberry.enum(name="CostGranularity")
@@ -164,7 +163,6 @@ class CostFilterOptionsType:
     providers: list[str]
     accounts: list[CostAccountOptionType]
     services: list[str]
-    categories: list[str]
     cost_sources: list[CostSourceOptionType]
 
     @classmethod
@@ -173,7 +171,6 @@ class CostFilterOptionsType:
             providers=options.providers,
             accounts=[CostAccountOptionType(id=a.id, name=a.name, provider=a.provider) for a in options.accounts],
             services=options.services,
-            categories=options.categories,
             cost_sources=[
                 CostSourceOptionType(id=s.id, name=s.name, provider=s.provider) for s in options.cost_sources
             ],
@@ -215,7 +212,6 @@ class CostFilterInput:
     cost_source_ids: list[uuid.UUID] | None = None
     account_ids: list[str] | None = None
     services: list[str] | None = None
-    categories: list[str] | None = None
 
 
 @strawberry.input

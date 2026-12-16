@@ -55,7 +55,7 @@ def account_names(pages: list[dict[str, Any]]) -> dict[str, str]:
 
 
 def transform_cost_and_usage(pages: list[dict[str, Any]], metric: str = "UnblendedCost") -> list[CostRow]:
-    """Rows from GetCostAndUsage pages grouped by LINKED_ACCOUNT and SERVICE; the category is left empty."""
+    """Rows from GetCostAndUsage pages grouped by LINKED_ACCOUNT and SERVICE."""
     names = account_names(pages)
     rows: list[CostRow] = []
     for page in pages:

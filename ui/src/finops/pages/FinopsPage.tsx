@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from "react-router";
 
 import PageContainer from "../../common/PageContainer";
-import { HeroBanknotesIcon } from "../../icons";
+import { HeroCurrencyDollarIcon } from "../../icons";
 import { Tab, Tabs } from "../../ui";
 import { Budgets } from "../components/Budgets";
 import { CostOverview } from "../components/CostOverview";
@@ -21,7 +21,7 @@ export const FinopsPage = () => {
   return (
     <PageContainer
       title="Costs"
-      icon={<HeroBanknotesIcon />}
+      icon={<HeroCurrencyDollarIcon />}
       description="Cloud costs synced from your integrations' billing APIs."
     >
       <div className="flex w-full flex-col gap-4">

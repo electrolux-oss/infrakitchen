@@ -18,7 +18,6 @@ import heroArrowUturnRightData from "@iconify-icons/heroicons/arrow-uturn-right"
 import heroArrowsPointingInData from "@iconify-icons/heroicons/arrows-pointing-in";
 import heroArrowsPointingOutData from "@iconify-icons/heroicons/arrows-pointing-out";
 import heroArrowsRightLeftData from "@iconify-icons/heroicons/arrows-right-left";
-import heroBanknotesData from "@iconify-icons/heroicons/banknotes";
 import heroBars3Data from "@iconify-icons/heroicons/bars-3";
 import heroBars3BottomLeftData from "@iconify-icons/heroicons/bars-3-bottom-left";
 import heroBellData from "@iconify-icons/heroicons/bell";
@@ -49,6 +48,7 @@ import heroCog6ToothData from "@iconify-icons/heroicons/cog-6-tooth";
 import heroCommandLineData from "@iconify-icons/heroicons/command-line";
 import heroCpuChipData from "@iconify-icons/heroicons/cpu-chip";
 import heroCubeTransparentData from "@iconify-icons/heroicons/cube-transparent";
+import heroCurrencyDollarData from "@iconify-icons/heroicons/currency-dollar";
 import heroDocumentChartBarData from "@iconify-icons/heroicons/document-chart-bar";
 import heroDocumentDuplicateData from "@iconify-icons/heroicons/document-duplicate";
 import heroDocumentTextData from "@iconify-icons/heroicons/document-text";
@@ -271,9 +271,9 @@ export const HeroArrowPathIcon = /* @__PURE__ */ createIcon(
   heroArrowPathData,
   "HeroArrowPath",
 );
-export const HeroBanknotesIcon = /* @__PURE__ */ createIcon(
-  heroBanknotesData,
-  "HeroBanknotes",
+export const HeroCurrencyDollarIcon = /* @__PURE__ */ createIcon(
+  heroCurrencyDollarData,
+  "HeroCurrencyDollar",
 );
 export const HeroArrowPathRoundedSquareIcon = /* @__PURE__ */ createIcon(
   heroArrowPathRoundedSquareData,
