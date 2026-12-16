@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 
 import {
   CANCEL_SCHEDULED_ENTITY_ACTION_MUTATION,
@@ -44,6 +44,8 @@ interface ScheduleEntityActionDialogProps {
   scheduledAction?: GqlScheduledResourceAction | null;
   onClose: () => void;
   onChanged?: () => void;
+  /** Shown above the form, e.g. a warning about unreviewed changes. */
+  notice?: ReactNode;
 }
 
 const formatDateTimeLocal = (date: Date) => {
@@ -81,6 +83,7 @@ export function ScheduleEntityActionDialog({
   scheduledAction,
   onClose,
   onChanged,
+  notice,
 }: ScheduleEntityActionDialogProps) {
   const { ikApi } = useConfig();
   const [mode, setMode] = useState<ScheduleMode>("once");
@@ -177,6 +180,7 @@ export function ScheduleEntityActionDialog({
       title={scheduledAction ? "Reschedule Apply" : "Schedule Apply"}
       content={
         <div className="flex flex-col gap-4 pt-2">
+          {notice}
           {scheduledAction && (
             <p className="m-0 text-body2 font-medium text-warning">
               {scheduledAction.cron ? (

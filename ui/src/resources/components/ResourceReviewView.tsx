@@ -1,5 +1,3 @@
-import React from "react";
-
 import { useEntityProvider } from "../../common/context/EntityContext";
 import { HeroClockIcon } from "../../icons";
 import { Alert, Button } from "../../ui";
@@ -8,8 +6,13 @@ import { ENTITY_ACTION } from "../../utils";
 import ResourceStateReviewDialog from "./ResourceStateReviewDialog";
 
 export const ResourceReviewView = () => {
-  const { entity, actions } = useEntityProvider();
-  const [openStateReview, setOpenStateReview] = React.useState(false);
+  // Open state lives in the context so Plan/Apply confirmations can open the review
+  const {
+    entity,
+    actions,
+    reviewOpen: openStateReview,
+    setReviewOpen: setOpenStateReview,
+  } = useEntityProvider();
   const hasCheckStateDifferencePermission =
     actions.includes(ENTITY_ACTION.APPROVE) ||
     actions.includes(ENTITY_ACTION.HAS_TEMPORARY_STATE);

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ActionButton } from "../../common/components/buttons/ActionButton";
 import { BaseCard } from "../../common/components/cards/BaseCard";
 import { CommonDialog } from "../../common/components/dialogs/CommonDialog";
+import { PendingChangesNotice } from "../../common/components/entities/PendingChangesNotice";
 import { DriftLabel } from "../../common/components/labels";
 import { useConfig } from "../../common/context/ConfigContext";
 import { useEntityProvider } from "../../common/context/EntityContext";
@@ -68,7 +69,9 @@ const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
 
 export const ResourceDriftTab = () => {
-  const { entity, actions } = useEntityProvider();
+  const { entity, actions, pendingChanges, setReviewOpen } =
+    useEntityProvider();
+  const pendingKeys = Object.keys(pendingChanges ?? {});
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const drift = entity?.drift;
   // a new result or an apply changes the summary, a failed check doesn't
@@ -177,11 +180,21 @@ export const ResourceDriftTab = () => {
         title="Reconcile drift"
         maxWidth="sm"
         content={
-          <p className="m-0 text-body2">
-            Apply the configuration of the resource: changed objects are set
-            back to the configured values and deleted objects are created again.
-            Run a dry run first to review the plan.
-          </p>
+          <div className="flex flex-col gap-3">
+            <PendingChangesNotice
+              keys={pendingKeys}
+              context="apply"
+              onReview={() => {
+                setReconcileOpen(false);
+                setReviewOpen(true);
+              }}
+            />
+            <p className="m-0 text-body2">
+              Apply the configuration of the resource: changed objects are set
+              back to the configured values and deleted objects are created
+              again. Run a dry run first to review the plan.
+            </p>
+          </div>
         }
         actions={
           <>

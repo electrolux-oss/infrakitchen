@@ -145,6 +145,18 @@ class TestApplySkips:
         assert nodes["pending"].reason == "waiting for approval"
 
     @pytest.mark.asyncio
+    async def test_flags_pending_changes_but_still_applies(self, mock_user_dto):
+        # Unreviewed edits on a provisioned resource don't block it; the run uses the approved configuration
+        tree = Tree().add("root").add("edited", "root", 1)
+        service = _make_service(tree, actions={"edited": [*ALL_ACTIONS, "has_temporary_state"]})
+
+        nodes = _by_name(await service.preview(tree.ids["root"], WorkflowAction.APPLY, mock_user_dto))
+
+        assert nodes["edited"].included
+        assert nodes["edited"].pending_changes
+        assert not nodes["root"].pending_changes
+
+    @pytest.mark.asyncio
     async def test_skips_rejected(self, mock_user_dto):
         tree = Tree().add("root").add("rej", "root", 1, status=ModelStatus.REJECTED)
         service = _make_service(tree)

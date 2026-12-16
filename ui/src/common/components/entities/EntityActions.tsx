@@ -10,7 +10,7 @@ import {
   HeroPencilSquareIcon,
   HeroPlayCircleIcon,
 } from "../../../icons";
-import { Button, Tooltip } from "../../../ui";
+import { Badge, Button, Tooltip } from "../../../ui";
 import { ENTITY_ACTION } from "../../../utils/constants";
 import { useConfig } from "../../context/ConfigContext";
 import { useEntityProvider } from "../../context/EntityContext";
@@ -20,6 +20,7 @@ import { ActionButton } from "../buttons/ActionButton";
 import { CommonDialog } from "../dialogs/CommonDialog";
 
 import { entityPath } from "./entityPath";
+import { PendingChangesNotice } from "./PendingChangesNotice";
 
 export interface EntityActionsProps {
   entity_name: string;
@@ -30,10 +31,22 @@ export function EntityActions(props: EntityActionsProps) {
   const { entity_id, entity_name, showEditAction } = props;
 
   const { ikApi, linkPrefix } = useConfig();
-  const { actions, refreshActions, refreshEntity } = useEntityProvider();
-  const { entity } = useEntityProvider();
+  const {
+    actions,
+    refreshActions,
+    refreshEntity,
+    entity,
+    pendingChanges,
+    setReviewOpen,
+  } = useEntityProvider();
   const navigate = useNavigate();
   const [enabling, setEnabling] = useState(false);
+  // Plan and Apply run the approved configuration; only the temp-state plan includes these
+  const pendingKeys = Object.keys(pendingChanges ?? {});
+  const hasPending = pendingKeys.length > 0;
+  const canPlanPending =
+    hasPending && actions.includes(ENTITY_ACTION.DRYRUN_WITH_TEMP_STATE);
+  const pendingCountText = `${pendingKeys.length} pending change${pendingKeys.length === 1 ? "" : "s"}`;
 
   const [dialogValues, setDialogValues] = useState<{
     [key: string]: boolean;
@@ -81,10 +94,21 @@ export function EntityActions(props: EntityActionsProps) {
     if (refreshEntity) refreshEntity();
   };
 
+  const reviewInsteadOf = (dialog: string) => {
+    changeDialog(dialog);
+    setReviewOpen(true);
+  };
+
   return (
     <>
       {actions.includes("dryrun") && !entity?.abstract && (
-        <Tooltip title="Preview what will change before applying">
+        <Tooltip
+          title={
+            hasPending
+              ? `Preview the last approved configuration, without the ${pendingCountText}`
+              : "Preview what will change before applying"
+          }
+        >
           <Button
             onClick={() => changeDialog("dryrun")}
             startIcon={<HeroClipboardDocumentListIcon />}
@@ -96,22 +120,35 @@ export function EntityActions(props: EntityActionsProps) {
       {actions.includes("dryrun") &&
         !entity?.abstract &&
         actions.includes("has_temporary_state") && (
-          <Button
-            onClick={() => changeDialog("dryrun_with_temp_state")}
-            startIcon={<HeroClipboardDocumentIcon />}
-          >
-            Plan (Temp State)
-          </Button>
+          <Tooltip title="Preview what approving the pending changes would change">
+            <Button
+              onClick={() => changeDialog("dryrun_with_temp_state")}
+              startIcon={<HeroClipboardDocumentIcon />}
+            >
+              Plan with pending changes
+            </Button>
+          </Tooltip>
         )}
       {actions.includes("execute") && !entity?.abstract && (
-        <Tooltip title="Apply changes to infrastructure">
-          <Button
-            onClick={() => changeDialog("execute")}
-            startIcon={<HeroPlayCircleIcon />}
+        <Badge
+          color="warning"
+          badgeContent={hasPending ? pendingKeys.length : undefined}
+        >
+          <Tooltip
+            title={
+              hasPending
+                ? `Applies the last approved configuration, without the ${pendingCountText}`
+                : "Apply changes to infrastructure"
+            }
           >
-            Apply
-          </Button>
-        </Tooltip>
+            <Button
+              onClick={() => changeDialog("execute")}
+              startIcon={<HeroPlayCircleIcon />}
+            >
+              Apply
+            </Button>
+          </Tooltip>
+        </Badge>
       )}
       {actions.includes("retry") && (
         <Button onClick={() => changeDialog("retry")}>Retry</Button>
@@ -153,17 +190,39 @@ export function EntityActions(props: EntityActionsProps) {
       )}
       <CommonDialog
         title="Confirmation"
-        content="This will apply the changes. Do you want to continue?"
-        maxWidth="xs"
+        content={
+          hasPending ? (
+            <div className="flex flex-col gap-3">
+              <PendingChangesNotice keys={pendingKeys} context="apply" />
+              <p className="m-0 text-body2">
+                Review the pending changes first, or apply the last approved
+                configuration without them.
+              </p>
+            </div>
+          ) : (
+            "This will apply the changes. Do you want to continue?"
+          )
+        }
+        maxWidth={hasPending ? "sm" : "xs"}
         actions={
-          <ActionButton
-            action={ENTITY_ACTION.EXECUTE}
-            onSubmit={() => changeDialog("execute")}
-            color="error"
-            variant="contained"
-          >
-            Apply
-          </ActionButton>
+          <>
+            <ActionButton
+              action={ENTITY_ACTION.EXECUTE}
+              onSubmit={() => changeDialog("execute")}
+              color="error"
+              variant={hasPending ? "outlined" : "contained"}
+            >
+              {hasPending ? "Apply without pending changes" : "Apply"}
+            </ActionButton>
+            {hasPending && (
+              <Button
+                variant="contained"
+                onClick={() => reviewInsteadOf("execute")}
+              >
+                Review changes
+              </Button>
+            )}
+          </>
         }
         open={dialogValues.execute}
         onClose={() => changeDialog("execute")}
@@ -205,29 +264,55 @@ export function EntityActions(props: EntityActionsProps) {
 
       <CommonDialog
         title="Confirmation"
-        content="This will create an execution plan to preview the changes. Do you want to continue?"
-        maxWidth="xs"
+        content={
+          hasPending ? (
+            <div className="flex flex-col gap-3">
+              <PendingChangesNotice
+                keys={pendingKeys}
+                context="plan"
+                onReview={() => reviewInsteadOf("dryrun")}
+              />
+              <p className="m-0 text-body2">
+                This will create an execution plan to preview the changes.
+              </p>
+            </div>
+          ) : (
+            "This will create an execution plan to preview the changes. Do you want to continue?"
+          )
+        }
+        maxWidth={hasPending ? "sm" : "xs"}
         actions={
-          <ActionButton
-            action={ENTITY_ACTION.DRYRUN}
-            onSubmit={() => changeDialog("dryrun")}
-          >
-            Plan
-          </ActionButton>
+          <>
+            <ActionButton
+              action={ENTITY_ACTION.DRYRUN}
+              onSubmit={() => changeDialog("dryrun")}
+            >
+              {hasPending ? "Plan without pending changes" : "Plan"}
+            </ActionButton>
+            {canPlanPending && (
+              <ActionButton
+                action={ENTITY_ACTION.DRYRUN_WITH_TEMP_STATE}
+                onSubmit={() => changeDialog("dryrun")}
+                variant="contained"
+              >
+                Plan with pending changes
+              </ActionButton>
+            )}
+          </>
         }
         open={dialogValues.dryrun}
         onClose={() => changeDialog("dryrun")}
       />
       <CommonDialog
         title="Confirmation"
-        content="This will create an execution plan to preview the changes with temporary state. Do you want to continue?"
+        content="This will create an execution plan that includes the pending changes, so you can see what approving them would change. Nothing is applied. Do you want to continue?"
         maxWidth="xs"
         actions={
           <ActionButton
             action={ENTITY_ACTION.DRYRUN_WITH_TEMP_STATE}
             onSubmit={() => changeDialog("dryrun_with_temp_state")}
           >
-            Plan
+            Plan with pending changes
           </ActionButton>
         }
         open={dialogValues.dryrun_with_temp_state}

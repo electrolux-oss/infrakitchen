@@ -90,6 +90,9 @@ function errorMessage(error: unknown): string {
 
 interface RowSelection {
   skipped: Map<string, string | null>;
+  /** Included resources with unreviewed changes. */
+  pending: Set<string>;
+  pendingHint: string;
   /** Undefined for destroy, which always covers the whole tree. */
   onToggle?: (resourceId: string, selected: boolean) => void;
 }
@@ -149,6 +152,11 @@ const ResourceRow = ({
       {skipReason && !deselected && (
         <Tooltip title="This resource will be skipped" arrow>
           <Label size="small" tone="warning" label={`Skipped: ${skipReason}`} />
+        </Tooltip>
+      )}
+      {!skipReason && selection.pending.has(resource.id) && (
+        <Tooltip title={selection.pendingHint} arrow>
+          <Label size="small" tone="warning" label="Pending changes" />
         </Tooltip>
       )}
       <StatusLabel status={resource.status} state={resource.state} compact />
@@ -282,8 +290,18 @@ export const CascadeActionDialog = ({
   );
   // Keep deselections visible while the preview reloads or after it fails
   for (const id of excluded) skipped.set(id, DESELECTED);
+  const pending = new Set(
+    (preview ?? [])
+      .filter((node) => node.included && node.pendingChanges)
+      .map((node) => node.resourceId),
+  );
   const selection: RowSelection = {
     skipped,
+    pending,
+    pendingHint:
+      mode === "apply"
+        ? "Not reviewed yet: the last approved configuration is applied and the changes stay pending"
+        : "Not reviewed yet: the plan uses the last approved configuration",
     onToggle: mode === "destroy" ? undefined : toggle,
   };
   const templateIds = selectedTemplateIds(tree, excluded);
@@ -354,6 +372,19 @@ export const CascadeActionDialog = ({
           )}
 
           {previewError && <Alert severity="error">{previewError}</Alert>}
+
+          {pending.size > 0 && (
+            <Alert severity="warning" icon={<HeroExclamationTriangleIcon />}>
+              <strong>
+                {pending.size} resource{pending.size === 1 ? " has" : "s have"}{" "}
+                pending changes not yet reviewed.
+              </strong>{" "}
+              {mode === "apply"
+                ? "Their last approved configuration is applied; the pending changes are not applied and stay pending until approved or rejected."
+                : "The plan uses their last approved configuration and does not include the pending changes."}{" "}
+              Review them first, or untick those resources to skip them.
+            </Alert>
+          )}
 
           <div className="flex min-h-0 flex-1 flex-col">
             <h6 className="m-0 mb-1 text-subtitle2 text-grey-500">

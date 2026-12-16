@@ -38,6 +38,7 @@ export const RESOURCE_CASCADE_PREVIEW_QUERY = `
       depth
       included
       reason
+      pendingChanges
     }
   }
 `;
