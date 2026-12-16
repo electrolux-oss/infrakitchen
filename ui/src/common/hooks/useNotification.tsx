@@ -19,7 +19,8 @@ const NotifyLinkButton = ({
   const navigate = useNavigate();
   return (
     <Button
-      className="ml-auto min-w-20 px-4 text-(length:--text-body2) font-semibold whitespace-nowrap text-inherit underline hover:bg-transparent hover:underline"
+      // Short enough for a toast with a link to fit in the header
+      className="ml-auto h-6 min-h-6 min-w-20 px-2 py-0 text-(length:--text-body2) font-semibold whitespace-nowrap text-inherit underline hover:bg-transparent hover:underline"
       variant="text"
       onClick={() => {
         toast.dismiss();
@@ -107,6 +108,8 @@ export const notifyError = (error: unknown, options?: NotifyOptions) => {
     duration: options?.duration ?? Infinity,
     toasterId: "errors" as const,
     id: options?.id,
+    // No swipe, so text can be copied; the card's X still closes it.
+    dismissible: false,
   };
 
   if (error instanceof ApiClientError) {

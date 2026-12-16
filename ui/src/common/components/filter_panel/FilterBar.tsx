@@ -15,7 +15,9 @@ interface FilterBarProps {
   config: FilterConfig;
   value: FilterClause[];
   onChange: (clauses: FilterClause[]) => void;
-  /** Extra controls on the right (e.g. saved view actions). */
+  /** Controls right after "Clear all" (saved view actions). */
+  viewActions?: ReactNode;
+  /** Extra controls on the right (e.g. page actions). */
   trailing?: ReactNode;
   className?: string;
 }
@@ -23,12 +25,13 @@ interface FilterBarProps {
 /**
  * Compact filter bar: a "Filter" button that adds a filter from a field
  * list, one chip per filter (click to edit in a popover, × to remove) and
- * "Clear all". All filters are combined with AND.
+ * "Clear all" followed by `viewActions`. All filters are combined with AND.
  */
 export const FilterBar = ({
   config,
   value,
   onChange,
+  viewActions,
   trailing,
   className,
 }: FilterBarProps) => {
@@ -126,11 +129,14 @@ export const FilterBar = ({
         />
       ))}
 
-      {clauses.length > 0 && (
-        <Button variant="text" color="inherit" onClick={clear}>
-          Clear all
-        </Button>
-      )}
+      <div className="flex items-center gap-1 empty:hidden">
+        {clauses.length > 0 && (
+          <Button variant="text" color="inherit" onClick={clear}>
+            Clear all
+          </Button>
+        )}
+        {viewActions}
+      </div>
 
       {trailing && (
         <div className="ml-auto flex items-center gap-1">{trailing}</div>

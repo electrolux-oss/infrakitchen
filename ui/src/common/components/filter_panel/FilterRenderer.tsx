@@ -7,6 +7,8 @@ interface FilterRendererProps {
   config: FilterConfig;
   filterValues: FilterState;
   onChange: (filterId: string, value: any) => void;
+  /** Controls right after "Clear all". */
+  viewActions?: ReactNode;
   /** Extra controls at the end of the bar. */
   trailing?: ReactNode;
 }
@@ -17,6 +19,7 @@ export const FilterRenderer = ({
   config,
   filterValues,
   onChange,
+  viewActions,
   trailing,
 }: FilterRendererProps) => {
   const value = filterValues[config.id];
@@ -30,6 +33,7 @@ export const FilterRenderer = ({
       config={config}
       value={Array.isArray(value) ? value : NO_CLAUSES}
       onChange={handleChange}
+      viewActions={viewActions}
       trailing={trailing}
     />
   );

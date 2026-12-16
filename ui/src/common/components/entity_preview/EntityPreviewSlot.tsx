@@ -44,6 +44,15 @@ export const EntityPreviewHostContext = createContext<EntityPreviewHost | null>(
 
 export const EntityPeekContext = createContext<EntityPeekState | null>(null);
 
+/**
+ * Lets the preview host reach content rendered outside the dashboard's tree,
+ * such as toasts (their Toaster sits above the routes): the host publishes
+ * itself here while mounted, and the Toaster's owner provides it to them.
+ */
+export const PublishEntityPreviewHostContext = createContext<
+  ((host: EntityPreviewHost | null) => void) | null
+>(null);
+
 const noPreviewPage = () => null;
 
 /** The preview panel's slot element; `null` outside the dashboard. */

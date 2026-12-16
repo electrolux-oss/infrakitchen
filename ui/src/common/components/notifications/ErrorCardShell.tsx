@@ -20,23 +20,21 @@ export const ErrorCardShell = ({
   children,
 }: ErrorCardShellProps & { ref?: Ref<HTMLDivElement> }) => (
   <div ref={ref} role="alert">
-    <Card className="w-[min(480px,92vw)] overflow-hidden rounded-surface border-tint-red-300/50 bg-tint-red-100 shadow-[var(--ik-shadow-8)] dark:border-tint-red-800/50 dark:bg-tint-red-900">
-      <div className="p-3">
-        <div className="flex items-start justify-between gap-2">
-          <HeroExclamationCircleIcon className="mt-0.5 shrink-0 text-tint-red-400" />
-          <h6 className="m-0 min-w-0 grow text-body2 font-semibold text-fg">
-            {title}
-          </h6>
-          <IconButton
-            className="-mt-0.5 -mr-1 p-0.5"
-            size="small"
-            onClick={onDismiss}
-          >
-            <HeroXMarkIcon fontSize="small" />
-          </IconButton>
-        </div>
-        {children && <div className="mt-1">{children}</div>}
+    <Card className="w-fit max-w-[min(480px,92vw)] min-w-64 overflow-hidden rounded-surface border-tint-red-300/50 bg-tint-red-100 p-3 shadow-[var(--ik-shadow-8)] dark:border-tint-red-800/50 dark:bg-tint-red-900">
+      <div className="flex items-start justify-between gap-2">
+        <HeroExclamationCircleIcon className="mt-0.5 shrink-0 text-tint-red-400" />
+        <h6 className="m-0 min-w-0 grow text-body2 font-semibold text-fg">
+          {title}
+        </h6>
+        <IconButton
+          className="-my-0.5 -mr-1 size-6 p-0.5"
+          size="small"
+          onClick={onDismiss}
+        >
+          <HeroXMarkIcon fontSize="small" />
+        </IconButton>
       </div>
+      {children && <div className="mt-1">{children}</div>}
     </Card>
   </div>
 );

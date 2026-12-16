@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useMemo } from "react";
+import { ReactNode, use, useCallback, useEffect, useMemo } from "react";
 
 import { EntityPreview } from "./EntityPreview";
 import {
@@ -7,6 +7,7 @@ import {
   EntityPreviewHost,
   EntityPreviewHostContext,
   EntityPreviewPage,
+  PublishEntityPreviewHostContext,
 } from "./EntityPreviewSlot";
 import { formatPeek, parsePeek, PEEK_PARAM } from "./useEntityPeek";
 import { useSearchParamState } from "./useSearchParamState";
@@ -40,6 +41,13 @@ export const EntityPreviewHostProvider = ({
     () => (slot ? { slot, getPreviewPage, openPeek } : null),
     [slot, getPreviewPage, openPeek],
   );
+
+  const publishHost = use(PublishEntityPreviewHostContext);
+  useEffect(() => {
+    if (!publishHost) return;
+    publishHost(host);
+    return () => publishHost(null);
+  }, [publishHost, host]);
 
   // A param naming an entity the user can't preview (stale or hand-edited)
   // shows nothing.
