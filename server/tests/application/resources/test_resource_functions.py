@@ -9,6 +9,7 @@ from application.resources.functions import (
     check_required_variables,
     check_unique_variables,
     check_variable_type,
+    coerce_config_value,
     get_merged_dependency_config_with_project,
     get_merged_tags_with_project,
     merge_dependencies_with_sources,
@@ -74,6 +75,29 @@ def test_merge_dependencies_with_sources_names_the_last_writer(many_resource_res
     assert merged["only_project"] == ("p", DependencySource(kind="project", name="my-project"))
     assert "not_passed" not in merged
     assert "empty" not in merged
+
+
+@pytest.mark.parametrize(
+    "variable_type,value,expected",
+    [
+        ("number", "3", 3),
+        ("number", " 3 ", 3),
+        ("number", "three", "three"),
+        ("float", "1.5", 1.5),
+        ("boolean", "True", True),
+        ("boolean", "false", False),
+        ("boolean", "yes", "yes"),
+        ("array", '["a", "b"]', ["a", "b"]),
+        ("array", '{"a": 1}', '{"a": 1}'),
+        ("object", '{"a": 1}', {"a": 1}),
+        ("object", "not json", "not json"),
+        ("string", "3", "3"),
+        ("any", "3", "3"),
+        ("number", 3, 3),
+    ],
+)
+def test_coerce_config_value(variable_type, value, expected):
+    assert coerce_config_value(variable_type, value) == expected
 
 
 @pytest.mark.parametrize(

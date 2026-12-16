@@ -1,6 +1,7 @@
 import logging
 from collections import defaultdict
 from collections.abc import Sequence
+import json
 import re
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -423,7 +424,8 @@ def get_resource_variable_schema(
     config_map = merge_dependencies_with_sources(parents, project_dependency_config, "dependency_config", project_name)
     for variable in schema:
         if variable.name in config_map:
-            variable.value, variable.config_source = config_map[variable.name]
+            value, variable.config_source = config_map[variable.name]
+            variable.value = coerce_config_value(variable.type, value)
             variable.inherited_from = None
 
     tags_variable = schema_by_name.get("tags")
@@ -465,6 +467,29 @@ def check_required_variables(variable_from_schema: ResourceVariableSchema, value
         raise ValueError(f"Variable '{variable_from_schema.name}' is required but provided an empty object.")
     if variable_from_schema.type == "array" and value == []:
         raise ValueError(f"Variable '{variable_from_schema.name}' is required but provided an empty array.")
+
+
+def coerce_config_value(variable_type: str, value: Any) -> Any:
+    """Dependency config values are stored as strings; convert one to the input's type when it parses cleanly."""
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    try:
+        if variable_type == "number":
+            return int(text)
+        if variable_type == "float":
+            return float(text)
+        if variable_type == "boolean":
+            if text.lower() in ("true", "false"):
+                return text.lower() == "true"
+            return value
+        if variable_type in ("array", "object"):
+            parsed = json.loads(text)
+            expected = list if variable_type == "array" else dict
+            return parsed if isinstance(parsed, expected) else value
+    except ValueError:
+        return value
+    return value
 
 
 def check_variable_type(variable: ResourceVariableSchema, value: Any) -> bool:

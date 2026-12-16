@@ -71,7 +71,7 @@ export const describeProvidedInputs = (references: GroupedReference[]) =>
   `Provides ${references
     .map((reference) =>
       reference.sourceTemplateName
-        ? `${reference.inputConfigName} (from ${reference.sourceTemplateName}'s ${reference.outputConfigName} output, above it)`
+        ? `${reference.inputConfigName} (from ${reference.sourceTemplateName}'s ${reference.outputConfigName} output)`
         : reference.inputConfigName === reference.outputConfigName
           ? reference.inputConfigName
           : `${reference.inputConfigName} (from its ${reference.outputConfigName} output)`,

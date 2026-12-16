@@ -2,10 +2,15 @@ import { Label } from "../../../ui/Label";
 import { DependencySource, InheritedTag } from "../../types";
 
 export const sourceLabel = (source: DependencySource) =>
-  source.kind === "project" ? `project ${source.name}` : source.name;
+  source.kind === "project" ? `project "${source.name}"` : source.name;
 
 export const sameValue = (a: unknown, b: unknown) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+export const formatInheritedValue = (value: unknown) =>
+  value !== null && typeof value === "object"
+    ? JSON.stringify(value)
+    : String(value ?? "empty");
 
 export const InheritedTags = ({
   tags,
@@ -29,14 +34,16 @@ export const InheritedTags = ({
             key={tag.name}
             size="small"
             tone={ownKeys.has(tag.name) ? "warning" : "default"}
+            className="h-auto min-h-5 py-0.5"
+            labelClassName="whitespace-normal break-all"
             title={
               ownKeys.has(tag.name)
                 ? `Overridden here; ${sourceLabel(tag.source)} passes ${tag.value}`
                 : `From ${sourceLabel(tag.source)}`
             }
-            label={`${tag.name}=${tag.value} · ${sourceLabel(tag.source)}${
-              ownKeys.has(tag.name) ? " (overridden)" : ""
-            }`}
+            label={`${ownKeys.has(tag.name) ? "overridden: " : ""}${tag.name}=${
+              tag.value
+            } · ${sourceLabel(tag.source)}`}
           />
         ))}
       </div>

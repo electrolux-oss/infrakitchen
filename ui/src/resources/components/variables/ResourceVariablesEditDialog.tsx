@@ -399,6 +399,14 @@ export const ResourceVariablesEditDialog = ({
     [sourceGroups],
   );
 
+  const savedValueByName = useMemo(
+    () =>
+      Object.fromEntries(
+        savedVariables.map((variable) => [variable.name, variable.value]),
+      ) as Record<string, unknown>,
+    [savedVariables],
+  );
+
   const renderField = (
     field: (typeof fields)[number],
     index: number,
@@ -418,6 +426,9 @@ export const ResourceVariablesEditDialog = ({
       value: field.value ?? null,
       index,
     };
+    const hasSavedValue =
+      !!schemaVariable.inheritedFrom &&
+      Object.prototype.hasOwnProperty.call(savedValueByName, field.name);
 
     return (
       <ResourceVariableForm
@@ -426,6 +437,9 @@ export const ResourceVariablesEditDialog = ({
         edit_mode={!allowFrozenVariableChanges}
         variable={schemaVariable}
         inheritedVia={inheritedVia}
+        savedValue={
+          hasSavedValue ? { value: savedValueByName[field.name] } : undefined
+        }
         status={variableStatus}
         validationSummary={
           variableStatus === "deleted"
@@ -451,7 +465,7 @@ export const ResourceVariablesEditDialog = ({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Edit Input Variables</DialogTitle>
+      <DialogTitle>Edit Configuration</DialogTitle>
       <DialogContent>
         <div className="mt-2 mb-6">
           <p className="m-0 mb-2 text-body2 text-fg-muted">
@@ -537,7 +551,7 @@ export const ResourceVariablesEditDialog = ({
                 ))}
                 {sourceGroups.length > 0 && otherFields.length > 0 && (
                   <p className="m-0 mb-1.5 text-subtitle2 font-semibold text-fg">
-                    Other inputs
+                    Input Variables
                   </p>
                 )}
                 {otherFields.map(({ field, index }) =>
