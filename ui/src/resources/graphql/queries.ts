@@ -59,6 +59,26 @@ export const RESOURCE_DOWNLOAD_QUERY = `
   }
 `;
 
+export const RESOURCE_TEMPLATE_INPUT_SOURCES_QUERY = `
+  query ResourceTemplateInputSources($templateIds: [UUID!]!) {
+    templatePorts(templateIds: $templateIds) {
+      template {
+        id
+      }
+      references {
+        referenceTemplateId
+        inputConfigName
+        outputConfigName
+      }
+      ancestors {
+        id
+        name
+        childId
+      }
+    }
+  }
+`;
+
 export const RESOURCE_VARIABLE_SCHEMA_QUERY = `
   query ResourceVariableSchema($sourceCodeVersionId: UUID!, $parentResourceIds: [UUID!], $projectId: UUID) {
     resourceVariableSchema(
@@ -72,6 +92,19 @@ export const RESOURCE_VARIABLE_SCHEMA_QUERY = `
       options
       required
       restricted
+      inheritedFrom
+      configSource {
+        kind
+        name
+      }
+      inheritedTags {
+        name
+        value
+        source {
+          kind
+          name
+        }
+      }
       sensitive
       frozen
       unique

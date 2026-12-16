@@ -110,6 +110,7 @@ export const ResourceVariableInput = (props: {
           label="Value"
           value={field.value}
           onChange={field.onChange}
+          readOnly={isDisabled}
           invalid={!!fieldState.error}
         />
       );

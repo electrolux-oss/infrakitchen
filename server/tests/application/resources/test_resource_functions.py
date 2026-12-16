@@ -11,12 +11,14 @@ from application.resources.functions import (
     check_variable_type,
     get_merged_dependency_config_with_project,
     get_merged_tags_with_project,
+    merge_dependencies_with_sources,
     validate_resource_variables_on_create,
     update_resource_variables_on_patch,
 )
 from application.resources.model import Resource
 from application.resources.schema import (
     DependencyConfig,
+    DependencySource,
     DependencyTag,
     ResourceCreate,
     ResourceUpdate,
@@ -51,6 +53,27 @@ def test_get_merged_dependency_config_with_project_uses_project_as_default(many_
     assert merged_config["shared"] == "project"
     assert merged_config["DependencyConfig0"] == "value0"
     assert merged_config["DependencyConfigResTwo0"] == "value0"
+
+
+def test_merge_dependencies_with_sources_names_the_last_writer(many_resource_response):
+    merged = merge_dependencies_with_sources(
+        [many_resource_response[0], many_resource_response[1]],
+        [
+            {"name": "DependencyConfig0", "value": "project", "inherited_by_children": True},
+            {"name": "only_project", "value": "p", "inherited_by_children": True},
+            {"name": "not_passed", "value": "p", "inherited_by_children": False},
+            {"name": "empty", "value": None, "inherited_by_children": True},
+        ],
+        "dependency_config",
+        "my-project",
+    )
+
+    assert merged["DependencyConfig0"][0] == "value0"
+    assert merged["DependencyConfig0"][1] == DependencySource(kind="resource", name="TestResource1")
+    assert merged["DependencyConfigResTwo0"][1] == DependencySource(kind="resource", name="TestResource2")
+    assert merged["only_project"] == ("p", DependencySource(kind="project", name="my-project"))
+    assert "not_passed" not in merged
+    assert "empty" not in merged
 
 
 @pytest.mark.parametrize(
@@ -405,6 +428,44 @@ async def test_validate_resource_variables_patch_frozen_change_allowed(resource_
         update,
         allow_frozen_variable_changes=True,
     )
+
+
+@pytest.mark.asyncio
+async def test_validate_resource_variables_inherited_ignores_user_value():
+    schema = [ResourceVariableSchema(name="vpc_id", type="string", value="vpc-parent", inherited_from="network")]
+    resource = ResourceCreate(name="test", template_id=uuid4(), variables=[Variables(name="vpc_id", value="vpc-user")])
+
+    await validate_resource_variables_on_create(schema, resource, [])
+
+    assert {v.name: v.value for v in resource.variables} == {"vpc_id": "vpc-parent"}
+
+
+@pytest.mark.asyncio
+async def test_validate_resource_variables_patch_inherited_ignores_user_value(resource_response):
+    schema = [ResourceVariableSchema(name="vpc_id", type="string", value="vpc-parent", inherited_from="network")]
+    old = resource_response
+    old.variables = [Variables(name="vpc_id", value="vpc-parent")]
+    update = ResourceUpdate(variables=[Variables(name="vpc_id", value="vpc-user")])
+
+    await update_resource_variables_on_patch(schema, old, update)
+
+    assert update.variables is not None
+    assert {v.name: v.value for v in update.variables} == {"vpc_id": "vpc-parent"}
+
+
+@pytest.mark.asyncio
+async def test_validate_resource_variables_patch_inherited_frozen_new_parent_value(resource_response):
+    schema = [
+        ResourceVariableSchema(name="vpc_id", type="string", value="vpc-new", inherited_from="network", frozen=True)
+    ]
+    old = resource_response
+    old.variables = [Variables(name="vpc_id", value="vpc-old")]
+    update = ResourceUpdate(variables=[Variables(name="vpc_id", value="vpc-new")])
+
+    with pytest.raises(ValueError, match=r"Variable 'vpc_id' is frozen and cannot take the parent's new value"):
+        await update_resource_variables_on_patch(schema, old, update, allow_frozen_variable_changes=False)
+
+    await update_resource_variables_on_patch(schema, old, update, allow_frozen_variable_changes=True)
 
 
 @pytest.mark.asyncio
