@@ -115,6 +115,8 @@ export interface GqlResourceCascadeNode {
   depth: number;
   included: boolean;
   reason: string | null;
+  /** Has unreviewed changes; the run uses the approved configuration. */
+  pendingChanges: boolean;
 }
 
 export interface GqlScheduledResourceAction {

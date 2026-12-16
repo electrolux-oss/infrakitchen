@@ -52,6 +52,7 @@ class ResourceCascadeNodeType:
     depth: int
     included: bool
     reason: str | None
+    pending_changes: bool = False
 
 
 @strawberry.type
@@ -140,7 +141,12 @@ class ResourceQuery:
         )
         return [
             ResourceCascadeNodeType(
-                resource_id=n.resource_id, name=n.name, depth=n.depth, included=n.included, reason=n.reason
+                resource_id=n.resource_id,
+                name=n.name,
+                depth=n.depth,
+                included=n.included,
+                reason=n.reason,
+                pending_changes=n.pending_changes,
             )
             for n in nodes
         ]

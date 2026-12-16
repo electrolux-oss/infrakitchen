@@ -284,7 +284,7 @@ The Update step modifies an existing provisioned resource. InfraKitchen uses a t
 
 1. Creates temporary state with proposed changes
 2. User reviews changes in temporary state
-3. Optionally perform dry run on temporary state
+3. Optionally runs **Plan with pending changes** to preview them
 4. If approval flow: requests approval
 5. Merges temporary state to main resource
 6. Executes OpenTofu/Terraform apply
@@ -319,6 +319,17 @@ graph LR
     I --> K[Apply Changes]
     K --> L[Update Resource]
 ```
+
+### Plan and Apply While Changes Are Pending
+
+Pending changes are not part of a run until they are approved. While a resource has pending changes:
+
+- **Plan** and **Apply** use the last approved configuration. The pending changes are not included and stay pending.
+- **Plan with pending changes** previews the pending changes. Nothing is applied.
+- The **Apply** button shows how many changes are pending. Its confirmation dialog warns that they won't be applied and offers **Review changes**, or **Apply without pending changes**.
+- The **Plan**, drift reconcile, and **Schedule Apply** dialogs show the same warning with a **Review** link.
+
+To apply the pending changes, approve them first, then run **Apply**.
 
 ### State Transitions
 
@@ -510,6 +521,8 @@ A resource is skipped when it is:
 - Deselected in the dialog
 
 On apply, when a skipped resource is not provisioned, its children are skipped too (**parent not provisioned**), because they cannot be applied on top of it.
+
+A provisioned resource with [pending changes](#plan-and-apply-while-changes-are-pending) is not skipped. It runs its last approved configuration, and the dialog marks it with a **Pending changes** label and a warning. Deselect it if you want to review its changes first.
 
 The action is refused when:
 

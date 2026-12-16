@@ -16,6 +16,10 @@ There are two kinds of schedule:
 An entity can have only one schedule at a time. If you save a new schedule, it replaces the current one.
 This includes switching between one-time and recurring.
 
+A scheduled apply uses the configuration that is approved when it runs. If a resource still has
+[pending changes](/concepts/resource-workflows#plan-and-apply-while-changes-are-pending) at that time, they are not applied.
+The schedule dialog warns you when the resource has pending changes.
+
 ## One-time Schedules
 
 Pick a date and time in the future. The time is shown in your local time zone.

@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 DESELECTED = "deselected"
 # Rows of the tree walk (one per path) a cascade may read
 MAX_TREE_ROWS = 5000
+# Offered by get_actions while a resource has changes nobody approved or rejected yet
+HAS_TEMPORARY_STATE = "has_temporary_state"
 
 CASCADE_AUDIT_ACTIONS = {
     WorkflowAction.PLAN: ModelActions.CASCADE_DRYRUN,
@@ -46,6 +48,8 @@ class CascadeNode:
     depth: int
     included: bool
     reason: str | None = None
+    # Unreviewed changes are not part of the run: it uses the approved configuration
+    pending_changes: bool = False
 
 
 class CascadeRunService:
@@ -56,6 +60,8 @@ class CascadeRunService:
     in the tree, so every resource runs after all of its in-tree parents.
     Apply never approves anything: resources waiting for approval are skipped,
     together with any descendants that depend on them being provisioned.
+    Provisioned resources with unreviewed changes still run their approved
+    configuration and are flagged so the user is warned.
     """
 
     def __init__(
@@ -142,6 +148,7 @@ class CascadeRunService:
             if not actions:
                 denied.append(row["name"])
                 continue
+            node.pending_changes = HAS_TEMPORARY_STATE in actions
 
             if action == WorkflowAction.PLAN:
                 node.reason = self._plan_skip_reason(row, actions)

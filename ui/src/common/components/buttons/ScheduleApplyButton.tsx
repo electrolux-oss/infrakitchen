@@ -8,6 +8,7 @@ import { useNow } from "../../hooks/useNow";
 import { usePendingScheduledAction } from "../../hooks/usePendingScheduledAction";
 import { formatTimeUntil } from "../../utils";
 import { ScheduleEntityActionDialog } from "../dialogs/ScheduleEntityActionDialog";
+import { PendingChangesNotice } from "../entities/PendingChangesNotice";
 import { getDateValue } from "../fields/CommonField";
 
 export interface ScheduleApplyButtonProps {
@@ -25,7 +26,8 @@ export interface ScheduleApplyButtonProps {
 export const ScheduleApplyButton = ({
   entityType,
 }: ScheduleApplyButtonProps) => {
-  const { entity, actions, refreshEntity } = useEntityProvider();
+  const { entity, actions, refreshEntity, pendingChanges, setReviewOpen } =
+    useEntityProvider();
   const { pendingScheduledAction } = usePendingScheduledAction();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const now = useNow();
@@ -90,6 +92,16 @@ export const ScheduleApplyButton = ({
         scheduledAction={pendingScheduledAction}
         onClose={() => setIsDialogOpen(false)}
         onChanged={() => refreshEntity?.()}
+        notice={
+          <PendingChangesNotice
+            keys={Object.keys(pendingChanges ?? {})}
+            context="schedule"
+            onReview={() => {
+              setIsDialogOpen(false);
+              setReviewOpen(true);
+            }}
+          />
+        }
       />
     </>
   );

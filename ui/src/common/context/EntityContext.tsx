@@ -82,6 +82,9 @@ interface EntityContextType {
   scheduledActions: GqlScheduledResourceAction[];
   pendingChanges: Record<string, any> | null;
   hasPendingChange: (key: string) => boolean;
+  /** Whether the pending-changes review dialog of a resource is open. */
+  reviewOpen: boolean;
+  setReviewOpen: (open: boolean) => void;
 }
 
 export const EntityContext = createContext<EntityContextType | undefined>(
@@ -108,6 +111,7 @@ export const EntityProvider = ({
   refetchOnEvent?: boolean;
 }) => {
   const [actions, setActions] = useState<string[]>([]);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [entity, setEntity] = useState<Record<string, any>>();
   const entityRef = useRef(entity);
   entityRef.current = entity;
@@ -302,6 +306,8 @@ export const EntityProvider = ({
     scheduledActions,
     pendingChanges,
     hasPendingChange,
+    reviewOpen,
+    setReviewOpen,
   };
   return <EntityContext value={contextValue}>{children}</EntityContext>;
 };
