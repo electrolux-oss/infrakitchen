@@ -1,18 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { GqlAuditLog } from "../audit_logs/graphql";
-import { useConfig } from "../common";
+import { useAttention, useConfig } from "../common";
 import { notifyError } from "../common/hooks/useNotification";
 import { GqlFavorite } from "../favorites/graphql";
 import { USER_SHORT_FIELDS } from "../users/graphql";
 
-import {
-  ActivityLogEntry,
-  DashboardStats,
-  FavoriteResource,
-  DriftSummary,
-  GoldenStateSummary,
-} from "./types";
+import { ActivityLogEntry, FavoriteResource } from "./types";
 
 const PAGE_SIZE = 10;
 
@@ -65,38 +59,6 @@ const DASHBOARD_QUERY = `
           auditLogs(filter: $auditFilter, sort: $auditSort, range: $auditRange) {
             ${AUDIT_LOG_FIELDS}
           }
-          driftReport {
-            total
-            inSync
-            drifted
-            error
-            unchecked
-            failing
-            projects {
-              projectId
-              projectName
-              total
-              inSync
-              drifted
-              error
-              unchecked
-              failing
-            }
-          }
-          goldenStateReport {
-            overallScore
-            projects {
-              projectId
-              projectName
-              score
-              total
-              compliant
-              updateAvailable
-              deprecated
-              critical
-              noGolden
-            }
-          }
         }
       `;
 
@@ -105,8 +67,6 @@ interface DashboardResponse {
   auditLogsCount: number;
   favorites: GqlFavorite[];
   auditLogs: GqlAuditLog[];
-  goldenStateReport: GoldenStateSummary | null;
-  driftReport: DriftSummary | null;
 }
 
 function transformFavoriteToResource(
@@ -132,16 +92,13 @@ export const useDashboardData = () => {
   const [activities, setActivities] = useState<ActivityLogEntry[]>([]);
   const [activitiesTotal, setActivitiesTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [goldenStateReport, setGoldenStateReport] =
-    useState<GoldenStateSummary | null>(null);
-  const [driftReport, setDriftReport] = useState<DriftSummary | null>(null);
+  const {
+    goldenStateReport,
+    driftReport,
+    loading: attentionLoading,
+    refresh: refreshAttention,
+  } = useAttention();
   const [hasResources, setHasResources] = useState(false);
-  const [stats, setStats] = useState<DashboardStats>({
-    total: 0,
-    ready: 0,
-    needsUpdate: 0,
-    critical: 0,
-  });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const initializedRef = useRef(false);
@@ -168,9 +125,6 @@ export const useDashboardData = () => {
         setFavorites([]);
         setActivities([]);
         setActivitiesTotal(0);
-        setGoldenStateReport(null);
-        setDriftReport(null);
-        setStats({ total: 0, ready: 0, needsUpdate: 0, critical: 0 });
         return;
       }
 
@@ -183,22 +137,6 @@ export const useDashboardData = () => {
         Array.isArray(response?.auditLogs) ? response.auditLogs : [],
       );
       setActivitiesTotal(response?.auditLogsCount ?? 0);
-      const goldenStateReport = response?.goldenStateReport ?? null;
-      setGoldenStateReport(goldenStateReport);
-      setDriftReport(response?.driftReport ?? null);
-
-      const sumProjects = (key: "compliant" | "updateAvailable" | "critical") =>
-        (goldenStateReport?.projects ?? []).reduce(
-          (total, project) => total + (project[key] || 0),
-          0,
-        );
-
-      setStats({
-        total: response?.resourcesCount ?? 0,
-        ready: sumProjects("compliant"),
-        needsUpdate: sumProjects("updateAvailable"),
-        critical: sumProjects("critical"),
-      });
     } catch (err) {
       notifyError(err);
     } finally {
@@ -212,11 +150,11 @@ export const useDashboardData = () => {
   const refetch = useCallback(async () => {
     setRefreshing(true);
     try {
-      await fetchData();
+      await Promise.all([fetchData(), refreshAttention()]);
     } finally {
       setRefreshing(false);
     }
-  }, [fetchData]);
+  }, [fetchData, refreshAttention]);
 
   // Appends the next page of audit logs for the Recent Activities widget.
   const loadMoreActivities = useCallback(async () => {
@@ -247,7 +185,9 @@ export const useDashboardData = () => {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData]);
+    // Opening the dashboard shows current reports, not the header's cached ones
+    void refreshAttention();
+  }, [fetchData, refreshAttention]);
   return {
     favorites,
     activities,
@@ -256,8 +196,7 @@ export const useDashboardData = () => {
     goldenStateReport,
     driftReport,
     hasResources,
-    stats,
-    loading,
+    loading: loading || attentionLoading,
     refreshing,
     refetch,
     loadMoreActivities,
