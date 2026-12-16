@@ -19,6 +19,7 @@ import { McpConsentPage } from "./mcp_oauth/McpConsentPage";
 import { SnakeBackground } from "./themes/SnakeBackground";
 
 import {
+  AttentionProvider,
   ColorSchemeProvider,
   ConfigProvider,
   EventProvider,
@@ -123,7 +124,9 @@ const AuthGate = ({ dataProvider }: { dataProvider: any }) => {
           <EventProvider>
             <TaskQueueProvider>
               <NotificationProvider>
-                <InfrakitchenApp />
+                <AttentionProvider>
+                  <InfrakitchenApp />
+                </AttentionProvider>
               </NotificationProvider>
             </TaskQueueProvider>
           </EventProvider>

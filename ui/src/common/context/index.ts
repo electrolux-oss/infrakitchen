@@ -6,3 +6,4 @@ export * from "./EntityContext";
 export * from "./EntityListContext";
 export * from "./PermissionContext";
 export * from "./CreateDialogContext";
+export * from "./AttentionContext";

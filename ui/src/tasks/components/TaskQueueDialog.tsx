@@ -161,7 +161,7 @@ export const TaskQueueButton = ({
             }
             onClick={handleOpen}
           >
-            <Badge badgeContent={count} color="primary" max={99}>
+            <Badge badgeContent={count} color="primary" max={99} size="small">
               <HeroQueueListIcon />
             </Badge>
           </IconButton>

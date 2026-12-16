@@ -93,7 +93,7 @@ export const NotificationBell = () => {
         aria-expanded={open ? "true" : undefined}
         onClick={handleIconClick}
       >
-        <Badge badgeContent={unreadCount} color="error" max={99}>
+        <Badge badgeContent={unreadCount} color="primary" max={99} size="small">
           <HeroBellIcon />
         </Badge>
       </IconButton>
