@@ -671,7 +671,10 @@ async def update_resource_variables_on_patch(
 
 
 async def convert_field_by_naming_convention_pattern(
-    resource: ResourceCreate, fields: list[str] | None = None, parents: list[ResourceWithConfigs] | None = None
+    resource: ResourceCreate,
+    fields: list[str] | None = None,
+    parents: list[ResourceWithConfigs] | None = None,
+    project_dependency_config: Sequence[Any] | None = None,
 ) -> None:
     """
     Converts the specified fields of the resource by replacing variables in the naming convention pattern
@@ -681,6 +684,8 @@ async def convert_field_by_naming_convention_pattern(
         resource (ResourceCreate): Resource object.
         fields (list[str]): List of field names to convert.
         parents (list[ResourceWithConfigs]): List of parent resources to use for variable replacement.
+        project_dependency_config: The project's dependency config, used last and only for items
+            passed to children.
     """
     if not fields:
         fields = ["name"]
@@ -717,6 +722,17 @@ async def convert_field_by_naming_convention_pattern(
                 for var in parent.dependency_config or []:
                     if var.name in resource_field_value:
                         resource_field_value = resource_field_value.replace(f"{{{var.name}}}", str(var.value))
+
+        if "{" in resource_field_value or "}" in resource_field_value:
+            for config in project_dependency_config or []:
+                if isinstance(config, dict):
+                    inherited = config.get("inherited_by_children", False)
+                    name, value = config.get("name"), config.get("value")
+                else:
+                    inherited = getattr(config, "inherited_by_children", False)
+                    name, value = getattr(config, "name", None), getattr(config, "value", None)
+                if inherited and name and value is not None:
+                    resource_field_value = resource_field_value.replace(f"{{{name}}}", str(value))
 
         # validate that after conversion, there are no unreplaced variables left in the fields
         if "{" in resource_field_value or "}" in resource_field_value:
