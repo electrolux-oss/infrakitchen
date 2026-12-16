@@ -375,10 +375,8 @@ export const CascadeActionDialog = ({
 
           {pending.size > 0 && (
             <Alert severity="warning" icon={<HeroExclamationTriangleIcon />}>
-              <strong>
-                {pending.size} resource{pending.size === 1 ? " has" : "s have"}{" "}
-                pending changes not yet reviewed.
-              </strong>{" "}
+              {pending.size} resource{pending.size === 1 ? " has" : "s have"}{" "}
+              pending changes not yet reviewed.{" "}
               {mode === "apply"
                 ? "Their last approved configuration is applied; the pending changes are not applied and stay pending until approved or rejected."
                 : "The plan uses their last approved configuration and does not include the pending changes."}{" "}

@@ -44,8 +44,6 @@ export function EntityActions(props: EntityActionsProps) {
   // Plan and Apply run the approved configuration; only the temp-state plan includes these
   const pendingKeys = Object.keys(pendingChanges ?? {});
   const hasPending = pendingKeys.length > 0;
-  const canPlanPending =
-    hasPending && actions.includes(ENTITY_ACTION.DRYRUN_WITH_TEMP_STATE);
   const pendingCountText = `${pendingKeys.length} pending change${pendingKeys.length === 1 ? "" : "s"}`;
 
   const [dialogValues, setDialogValues] = useState<{
@@ -282,23 +280,12 @@ export function EntityActions(props: EntityActionsProps) {
         }
         maxWidth={hasPending ? "sm" : "xs"}
         actions={
-          <>
-            <ActionButton
-              action={ENTITY_ACTION.DRYRUN}
-              onSubmit={() => changeDialog("dryrun")}
-            >
-              {hasPending ? "Plan without pending changes" : "Plan"}
-            </ActionButton>
-            {canPlanPending && (
-              <ActionButton
-                action={ENTITY_ACTION.DRYRUN_WITH_TEMP_STATE}
-                onSubmit={() => changeDialog("dryrun")}
-                variant="contained"
-              >
-                Plan with pending changes
-              </ActionButton>
-            )}
-          </>
+          <ActionButton
+            action={ENTITY_ACTION.DRYRUN}
+            onSubmit={() => changeDialog("dryrun")}
+          >
+            {hasPending ? "Plan without pending changes" : "Plan"}
+          </ActionButton>
         }
         open={dialogValues.dryrun}
         onClose={() => changeDialog("dryrun")}

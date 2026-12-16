@@ -1,4 +1,3 @@
-import { describePendingKey } from "../../../resources/utils/pendingChanges";
 import { Alert, Button } from "../../../ui";
 
 export type PendingChangesContext = "apply" | "plan" | "schedule";
@@ -25,7 +24,6 @@ export const PendingChangesNotice = ({
   onReview,
 }: PendingChangesNoticeProps) => {
   if (keys.length === 0) return null;
-  const fields = [...new Set(keys.map(describePendingKey))].join(", ");
 
   return (
     <Alert
@@ -38,11 +36,8 @@ export const PendingChangesNotice = ({
         )
       }
     >
-      <strong>
-        {keys.length} pending change{keys.length === 1 ? "" : "s"} not yet
-        reviewed
-      </strong>{" "}
-      ({fields}). {CONSEQUENCE[context]}
+      {keys.length} pending change{keys.length === 1 ? "" : "s"} not yet
+      reviewed. {CONSEQUENCE[context]}
     </Alert>
   );
 };
