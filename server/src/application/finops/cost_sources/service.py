@@ -1,10 +1,11 @@
 import logging
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
 from core.audit_logs.handler import AuditLogHandler
 from core.constants.model import ModelActions
-from core.errors import EntityExistsError, EntityNotFound, EntityWrongState
+from core.errors import EntityExistsError, EntityNotFound, EntityValueError, EntityWrongState
 from core.users.model import UserDTO
 from core.utils.event_sender import EventSender
 
@@ -128,17 +129,31 @@ class CostSourceService:
         cost_source_id: str | UUID,
         requester: UserDTO,
         full: bool = False,
+        date_from: date | None = None,
+        date_to: date | None = None,
         delay_seconds: float | None = None,
         priority: int = 0,
         audit: bool = True,
     ) -> CostSourceResponse:
         """Queue a sync; ``full`` refetches the whole backfill period instead of the last two months.
 
+        ``date_from`` and ``date_to`` sync the whole months between them instead.
+
         ``audit`` is off for the scheduled syncs, their task logs are their record.
         """
         cost_source = await self._get(cost_source_id)
         if not cost_source.enabled:
             raise EntityWrongState("Cost source is disabled")
+
+        extra_metadata: dict[str, str] | None = None
+        if date_from or date_to:
+            if not (date_from and date_to):
+                raise EntityValueError("Both the first and the last month to sync are required")
+            if date_from > date_to:
+                raise EntityValueError("The first month to sync must not be after the last one")
+            if date_to.replace(day=1) > datetime.now(UTC).date().replace(day=1):
+                raise EntityValueError("Costs of future months can't be synced")
+            extra_metadata = {"date_from": date_from.isoformat(), "date_to": date_to.isoformat()}
 
         action = ModelActions.RECREATE if full else ModelActions.EXECUTE
         cost_source = await self.crud.update(cost_source, {"sync_status": SyncStatus.QUEUED})
@@ -152,6 +167,7 @@ class CostSourceService:
             action=action,
             trace_id=trace_id,
             audit_log_id=audit_log_id,
+            extra_metadata=extra_metadata,
             delay_seconds=delay_seconds,
             priority=priority,
         )

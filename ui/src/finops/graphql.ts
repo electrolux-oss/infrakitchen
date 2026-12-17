@@ -112,8 +112,13 @@ export const DELETE_COST_SOURCE_MUTATION = `
 `;
 
 export const SYNC_COST_SOURCE_MUTATION = `
-  mutation SyncCostSource($id: UUID!, $full: Boolean!) {
-    syncCostSource(id: $id, full: $full) {
+  mutation SyncCostSource(
+    $id: UUID!
+    $full: Boolean!
+    $dateFrom: Date
+    $dateTo: Date
+  ) {
+    syncCostSource(id: $id, full: $full, dateFrom: $dateFrom, dateTo: $dateTo) {
       ${COST_SOURCE_FIELDS}
     }
   }

@@ -22,7 +22,7 @@ from ..cost_items.schema import CostRow
 from ..cost_sources.crud import CostSourceCRUD
 from ..cost_sources.model import FinopsCostSource
 from ..cost_sources.schema import CostSourceResponse
-from .window import month_chunks, sync_window
+from .window import month_chunks, months_window, sync_window
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +48,8 @@ class FinopsSyncTask:
         user: UserDTO,
         event_sender: EventSender,
         action: ModelActions,
+        date_from: date | None = None,
+        date_to: date | None = None,
     ) -> None:
         self.session: AsyncSession = session
         self.crud: CostSourceCRUD = crud
@@ -57,6 +59,9 @@ class FinopsSyncTask:
         self.user: UserDTO = user
         self.event_sender: EventSender = event_sender
         self.action: ModelActions = action
+        # the months to sync instead of the default window
+        self.date_from: date | None = date_from
+        self.date_to: date | None = date_to
 
     async def start_pipeline(self) -> None:
         if self.action not in (ModelActions.EXECUTE, ModelActions.RECREATE):
@@ -73,14 +78,23 @@ class FinopsSyncTask:
         if client_class is None:
             raise CannotProceed(f"Cost sync for {source.provider} is not supported")
 
-        self.logger.add_log_header(f"User: {self.user.identifier} Action: {self.action}")
+        full = self.action == ModelActions.RECREATE or source.last_success_at is None
+        if self.date_from and self.date_to:
+            kind = "custom months"
+        else:
+            kind = "full history" if full else "recent months"
+        self.logger.add_log_header(f"User: {self.user.identifier} Sync: {kind}")
         await self.change_status(SyncStatus.IN_PROGRESS)
 
         integration = IntegrationDTO.model_validate(source.integration)
-        full = self.action == ModelActions.RECREATE or source.last_success_at is None
         backfill_months = source.backfill_months or client_class.default_backfill_months
-        start, end = sync_window(datetime.now(UTC).date(), backfill_months, full)
-        self.logger.info(f"{'Full' if full else 'Incremental'} cost sync from {start} to {end}")
+        today = datetime.now(UTC).date()
+        if self.date_from and self.date_to:
+            start, end = months_window(self.date_from, self.date_to, today)
+            self.logger.info(f"Cost sync of the months {self.date_from:%Y-%m} to {self.date_to:%Y-%m}")
+        else:
+            start, end = sync_window(today, backfill_months, full)
+            self.logger.info(f"{'Full' if full else 'Incremental'} cost sync from {start} to {end}")
 
         cost_items = CostItemCRUD(self.session)
         environment_variables: dict[str, str] = {}
@@ -100,6 +114,7 @@ class FinopsSyncTask:
                 account_exclude=source.account_exclude,
             )
             total = 0
+            await self.prepare(client, start, end)
             for chunk_start, chunk_end in month_chunks(start, end):
                 rows = await self.collect(client, chunk_start, chunk_end)
                 stored = await cost_items.replace_window(source.id, chunk_start, chunk_end, rows)
@@ -114,6 +129,14 @@ class FinopsSyncTask:
         source.last_error = None
         self.logger.info(f"Cost sync finished, {total} rows stored")
         await self.change_status(SyncStatus.OK)
+
+    async def prepare(self, client: CostClient[Any], start: date, end: date) -> None:
+        try:
+            await client.prepare(start, end)
+        except PROVIDER_ERRORS:
+            raise
+        except Exception as e:
+            raise CloudExecutionError(f"{type(e).__name__}: {e}") from e
 
     async def collect(self, client: CostClient[Any], start: date, end: date) -> list[CostRow]:
         """The client's rows, its failures raised as task errors so their message is the sync's ``last_error``."""
@@ -172,6 +195,8 @@ async def get_finops_sync_task(
     action: ModelActions,
     trace_id: str | None = None,
     audit_log_id: UUID | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
 ) -> FinopsSyncTask:
     crud = CostSourceCRUD(session=session)
     cost_source = await crud.get_by_id(obj_id)
@@ -191,4 +216,6 @@ async def get_finops_sync_task(
         user=user,
         event_sender=EventSender(entity_name=ENTITY_NAME),
         action=action,
+        date_from=date_from,
+        date_to=date_to,
     )

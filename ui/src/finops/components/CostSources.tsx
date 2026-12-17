@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router";
 
 import { PermissionWrapper, useConfig } from "../../common";
+import { EntityLogs } from "../../common/components/activity/EntityLogs";
 import { deleteIconButtonClass } from "../../common/components/buttons/deleteIconButtonClass";
 import { CommonDialog } from "../../common/components/dialogs";
 import { EntityReference } from "../../common/components/fields/CommonField";
@@ -11,6 +12,7 @@ import { useEventProvider } from "../../common/context";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import {
   HeroArrowPathIcon,
+  HeroCommandLineIcon,
   HeroPencilSquareIcon,
   HeroPlusCircleIcon,
   HeroTrashIcon,
@@ -19,7 +21,10 @@ import {
   Alert,
   Button,
   Card,
+  FormControlLabel,
   IconButton,
+  Radio,
+  RadioGroup,
   Spinner,
   Table,
   TableBody,
@@ -27,6 +32,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Tooltip,
 } from "../../ui";
 import { cn } from "../../utils/cn";
@@ -52,6 +58,42 @@ const STATUS_CLASSES: Record<SyncStatus, string> = {
 
 const POLL_INTERVAL_MS = 5000;
 
+const DEFAULT_BACKFILL_MONTHS: Record<string, number> = { azure: 11 };
+
+const formatMonth = (date: Date) =>
+  date.toLocaleDateString("en", { month: "long", year: "numeric" });
+
+type SyncMode = "recent" | "full" | "custom";
+
+const monthStart = (back: number) => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth() - back, 1);
+};
+
+// mirrors the server: a source never synced is always fetched in full
+const syncedMonths = (source: CostSource, mode: SyncMode) =>
+  mode === "full" || (mode === "recent" && !source.lastSuccessAt)
+    ? (source.backfillMonths ?? DEFAULT_BACKFILL_MONTHS[source.provider] ?? 12)
+    : 1;
+
+const rangeLabel = (from: string, to: string) => {
+  const label = (value: string) =>
+    formatMonth(new Date(Number(value.slice(0, 4)), Number(value.slice(5)) - 1));
+  return from === to ? label(from) : `${label(from)} to ${label(to)}`;
+};
+
+const modeRange = (source: CostSource, mode: SyncMode) => {
+  const months = syncedMonths(source, mode) + 1;
+  const range = rangeLabel(
+    toMonthValue(monthStart(months - 1)),
+    toMonthValue(new Date()),
+  );
+  return `${range} (${months} months)`;
+};
+
+const toMonthValue = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+
 export function CostSources() {
   const { ikApi } = useConfig();
   const { event } = useEventProvider();
@@ -61,6 +103,11 @@ export function CostSources() {
   const [editing, setEditing] = useState<CostSource | null>(null);
   const [deleting, setDeleting] = useState<CostSource | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [logsSource, setLogsSource] = useState<CostSource | null>(null);
+  const [syncTarget, setSyncTarget] = useState<CostSource | null>(null);
+  const [mode, setMode] = useState<SyncMode>("recent");
+  const [monthFrom, setMonthFrom] = useState("");
+  const [monthTo, setMonthTo] = useState("");
 
   const fetchSources = useCallback(async () => {
     try {
@@ -103,14 +150,25 @@ export function CostSources() {
     );
   }, [sources]);
 
-  const sync = async (source: CostSource, full: boolean) => {
-    setBusyId(source.id);
+  const openSyncDialog = (source: CostSource) => {
+    setMode("recent");
+    setMonthFrom(toMonthValue(monthStart(1)));
+    setMonthTo(toMonthValue(new Date()));
+    setSyncTarget(source);
+  };
+
+  const sync = async () => {
+    if (!syncTarget) return;
+    setBusyId(syncTarget.id);
     try {
       await ikApi.graphqlRequest(SYNC_COST_SOURCE_MUTATION, {
-        id: source.id,
-        full,
+        id: syncTarget.id,
+        full: mode === "full",
+        dateFrom: mode === "custom" ? `${monthFrom}-01` : null,
+        dateTo: mode === "custom" ? `${monthTo}-01` : null,
       });
-      notify(full ? "Full resync queued" : "Sync queued", "success");
+      notify("Sync queued", "success");
+      setSyncTarget(null);
       await fetchSources();
     } catch (error) {
       notifyError(error);
@@ -265,22 +323,29 @@ export function CostSources() {
                         permissionAction="admin"
                       >
                         <div className="flex flex-wrap justify-end gap-1">
-                          <Button
-                            size="small"
-                            startIcon={<HeroArrowPathIcon />}
-                            disabled={!source.enabled || busyId === source.id}
-                            onClick={() => sync(source, false)}
-                          >
-                            Sync now
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="text"
-                            disabled={!source.enabled || busyId === source.id}
-                            onClick={() => sync(source, true)}
-                          >
-                            Full resync
-                          </Button>
+                          <Tooltip title="Sync">
+                            <span>
+                              <IconButton
+                                size="small"
+                                aria-label="Sync"
+                                disabled={
+                                  !source.enabled || busyId === source.id
+                                }
+                                onClick={() => openSyncDialog(source)}
+                              >
+                                <HeroArrowPathIcon fontSize="small" />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                          <Tooltip title="Sync logs">
+                            <IconButton
+                              size="small"
+                              aria-label="Sync logs"
+                              onClick={() => setLogsSource(source)}
+                            >
+                              <HeroCommandLineIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
                           <Tooltip title="Edit">
                             <IconButton
                               size="small"
@@ -323,6 +388,110 @@ export function CostSources() {
           setEditing(null);
         }}
         onSubmit={submit}
+      />
+
+      <CommonDialog
+        open={!!syncTarget}
+        onClose={() => setSyncTarget(null)}
+        title={`Sync ${syncTarget ? providerName(syncTarget.provider) : ""} costs: ${syncTarget?.integration?.name ?? ""}`}
+        content={
+          syncTarget && (
+            <div className="flex flex-col gap-3 pt-2 text-body2">
+              <RadioGroup
+                aria-label="sync-mode"
+                name="sync-mode"
+                value={mode}
+                onChange={(_, value) => setMode(value as SyncMode)}
+              >
+                <FormControlLabel
+                  control={<Radio value="recent" />}
+                  label={`Recent: ${modeRange(syncTarget, "recent")}`}
+                />
+                <FormControlLabel
+                  control={<Radio value="full" />}
+                  label={`Full history: ${modeRange(syncTarget, "full")}`}
+                />
+                <FormControlLabel
+                  control={<Radio value="custom" />}
+                  label="Custom: choose the months"
+                />
+              </RadioGroup>
+              {mode === "custom" && (
+                <div className="flex gap-4">
+                  <TextField
+                    label="From month"
+                    size="small"
+                    type="month"
+                    className="flex-1"
+                    value={monthFrom}
+                    onChange={(event) => setMonthFrom(event.target.value)}
+                    InputLabelProps={{ shrink: true }}
+                    inputProps={{ max: monthTo || undefined }}
+                  />
+                  <TextField
+                    label="To month"
+                    size="small"
+                    type="month"
+                    className="flex-1"
+                    value={monthTo}
+                    onChange={(event) => setMonthTo(event.target.value)}
+                    InputLabelProps={{ shrink: true }}
+                    inputProps={{
+                      min: monthFrom || undefined,
+                      max: toMonthValue(new Date()),
+                    }}
+                  />
+                </div>
+              )}
+              <p className="m-0">
+                {mode === "custom" ? (
+                  monthFrom && monthTo && monthFrom <= monthTo ? (
+                    <>
+                      Fetches <strong>{rangeLabel(monthFrom, monthTo)}</strong>{" "}
+                      and replaces the stored costs for these months.
+                    </>
+                  ) : (
+                    "Choose a valid range of months."
+                  )
+                ) : (
+                  "Replaces the stored costs for these months."
+                )}
+              </p>
+              {mode === "recent" && !syncTarget.lastSuccessAt && (
+                <p className="m-0 text-fg-muted">
+                  This source has never been synced, so the whole history is
+                  fetched.
+                </p>
+              )}
+              {mode !== "full" && (
+                <p className="m-0 text-fg-muted">
+                  Other months are kept as they are.
+                </p>
+              )}
+            </div>
+          )
+        }
+        actions={
+          <Button
+            variant="contained"
+            disabled={
+              mode === "custom" &&
+              (!monthFrom || !monthTo || monthFrom > monthTo)
+            }
+            onClick={sync}
+          >
+            Sync
+          </Button>
+        }
+      />
+
+      <CommonDialog
+        open={!!logsSource}
+        onClose={() => setLogsSource(null)}
+        title={`Sync logs: ${logsSource?.integration?.name ?? ""}`}
+        maxWidth="md"
+        hasFooterActions={false}
+        content={logsSource && <EntityLogs entityId={logsSource.id} />}
       />
 
       <CommonDialog

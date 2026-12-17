@@ -25,7 +25,7 @@ from application.finops.cost_sources.schema import (
 from application.integrations.model import IntegrationDTO
 from application.integrations.schema import AWSIntegrationConfig
 from core.models.encrypted_secret import EncryptedSecretStr
-from application.finops.sync.window import add_months, month_chunks, sync_window
+from application.finops.sync.window import add_months, month_chunks, months_window, sync_window
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -63,6 +63,18 @@ class TestSyncWindow:
 
     def test_full_window(self):
         assert sync_window(date(2026, 11, 2), 12, full=True) == (date(2025, 11, 1), date(2026, 11, 3))
+
+    def test_months_window(self):
+        assert months_window(date(2026, 9, 15), date(2026, 10, 1), date(2026, 11, 2)) == (
+            date(2026, 9, 1),
+            date(2026, 11, 1),
+        )
+
+    def test_months_window_stops_at_today(self):
+        assert months_window(date(2026, 10, 1), date(2026, 11, 1), date(2026, 11, 2)) == (
+            date(2026, 10, 1),
+            date(2026, 11, 3),
+        )
 
     def test_month_chunks(self):
         assert month_chunks(date(2026, 10, 1), date(2026, 11, 3)) == [

@@ -1,7 +1,7 @@
 import uuid
 from typing import Any, cast
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import strawberry
 from strawberry.types import Info
@@ -59,12 +59,23 @@ class FinopsMutation:
         return True
 
     @strawberry.mutation(permission_classes=[IsAuthenticated])
-    async def sync_cost_source(self, info: Info, id: uuid.UUID, full: bool = False) -> CostSourceType:
-        """Queue a cost sync; ``full`` refetches the whole history instead of the last two months."""
+    async def sync_cost_source(
+        self,
+        info: Info,
+        id: uuid.UUID,
+        full: bool = False,
+        date_from: date | None = None,
+        date_to: date | None = None,
+    ) -> CostSourceType:
+        """Queue a cost sync; ``full`` refetches the whole history instead of the last two months.
+
+        ``date_from`` and ``date_to`` sync the whole months between them instead.
+        """
         await check_finops_access(info, ["admin"])
         requester = info.context["request"].state.user
         service = get_cost_source_service(session=info.context["session"])
-        return CostSourceType.from_pydantic(await service.request_sync(id, requester=requester, full=full))
+        source = await service.request_sync(id, requester=requester, full=full, date_from=date_from, date_to=date_to)
+        return CostSourceType.from_pydantic(source)
 
     @strawberry.mutation(permission_classes=[IsAuthenticated])
     async def create_budget(self, info: Info, input: BudgetInput) -> BudgetType:

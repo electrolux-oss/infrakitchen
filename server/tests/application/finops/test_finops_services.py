@@ -24,7 +24,7 @@ from application.finops.reports.service import (
 from application.finops.sync import scheduler as finops_scheduler
 from application.finops.sync.task import FinopsSyncTask
 from core.constants.model import ModelActions
-from core.errors import CloudExecutionError, EntityExistsError, EntityWrongState
+from core.errors import CloudExecutionError, EntityExistsError, EntityValueError, EntityWrongState
 
 
 def grouped(key: str, day: int, amount: str, provider: str | None = "aws") -> GroupedCost:
@@ -296,15 +296,32 @@ class TestCostSourceService:
         assert task.kwargs["action"] == ModelActions.EXECUTE
         assert task.kwargs["delay_seconds"] == 0
 
+    async def test_sync_months_are_sent_to_the_task(self, cost_source_service, mock_user_dto):
+        cost_source_service.crud.get_by_id.return_value = make_source()
+        _ = await cost_source_service.request_sync(
+            uuid4(), mock_user_dto, date_from=date(2026, 10, 1), date_to=date(2026, 11, 1)
+        )
+        task = cost_source_service.event_sender.send_task.await_args
+        assert task.kwargs["extra_metadata"] == {"date_from": "2026-10-01", "date_to": "2026-11-01"}
+
+    @pytest.mark.parametrize(
+        ("date_from", "date_to"),
+        [(date(2026, 10, 1), None), (date(2026, 11, 1), date(2026, 10, 1)), (date(2026, 10, 1), date(2999, 1, 1))],
+    )
+    async def test_invalid_sync_months(self, cost_source_service, mock_user_dto, date_from, date_to):
+        cost_source_service.crud.get_by_id.return_value = make_source()
+        with pytest.raises(EntityValueError):
+            _ = await cost_source_service.request_sync(uuid4(), mock_user_dto, date_from=date_from, date_to=date_to)
+
 
 class TestFinopsSyncTask:
-    def make_task(self, source, action=ModelActions.EXECUTE):
+    def make_task(self, source, action=ModelActions.EXECUTE, **kwargs):
         session = Mock(commit=AsyncMock(), rollback=AsyncMock())
         crud = Mock(refresh=AsyncMock())
         logger = Mock(save_log=AsyncMock(), bulk_logs_operations=[])
         event_sender = Mock(send_event=AsyncMock(), flush=AsyncMock())
         user = Mock(identifier="tester")
-        return FinopsSyncTask(session, crud, source, logger, user, event_sender, action)
+        return FinopsSyncTask(session, crud, source, logger, user, event_sender, action, **kwargs)
 
     @pytest.fixture
     def synced_source(self, mocked_integration):
@@ -315,7 +332,7 @@ class TestFinopsSyncTask:
 
     async def test_incremental_sync_stores_each_month(self, synced_source):
         task = self.make_task(synced_source)
-        client = Mock(collect=AsyncMock(return_value=[]))
+        client = Mock(prepare=AsyncMock(), collect=AsyncMock(return_value=[]))
         client_class = Mock(return_value=client, default_backfill_months=12)
         cost_items = Mock(replace_window=AsyncMock(return_value=3), date_range=AsyncMock(return_value=(None, None)))
 
@@ -334,12 +351,34 @@ class TestFinopsSyncTask:
         assert synced_source.sync_status == SyncStatus.OK
         assert synced_source.last_error is None
 
+    async def test_sync_of_chosen_months(self, synced_source):
+        task = self.make_task(synced_source, date_from=date(2026, 9, 1), date_to=date(2026, 10, 1))
+        client = Mock(prepare=AsyncMock(), collect=AsyncMock(return_value=[]))
+        client_class = Mock(return_value=client, default_backfill_months=12)
+        cost_items = Mock(replace_window=AsyncMock(return_value=3), date_range=AsyncMock(return_value=(None, None)))
+
+        with (
+            patch("application.finops.sync.task.get_cost_client_class", return_value=client_class),
+            patch("application.finops.sync.task.CostItemCRUD", return_value=cost_items),
+            patch("application.finops.sync.task.CloudApiManager") as manager,
+            patch("application.finops.sync.task.datetime") as mocked_datetime,
+        ):
+            manager.return_value.get_cloud_credentials = AsyncMock()
+            mocked_datetime.now.return_value = datetime(2026, 11, 2, tzinfo=UTC)
+            await task.start_pipeline()
+
+        windows = [call.args[1:3] for call in cost_items.replace_window.await_args_list]
+        assert windows == [(date(2026, 9, 1), date(2026, 10, 1)), (date(2026, 10, 1), date(2026, 11, 1))]
+        client.prepare.assert_awaited_once_with(date(2026, 9, 1), date(2026, 11, 1))
+
     async def test_first_sync_is_full(self, mocked_integration):
         source = make_source()
         source.integration = mocked_integration
         source.backfill_months = 2
         task = self.make_task(source)
-        client_class = Mock(return_value=Mock(collect=AsyncMock(return_value=[])), default_backfill_months=12)
+        client_class = Mock(
+            return_value=Mock(prepare=AsyncMock(), collect=AsyncMock(return_value=[])), default_backfill_months=12
+        )
         cost_items = Mock(replace_window=AsyncMock(return_value=0), date_range=AsyncMock(return_value=(None, None)))
 
         with (
@@ -378,7 +417,7 @@ class TestFinopsSyncTask:
 
     async def test_provider_errors_keep_their_message(self, synced_source):
         task = self.make_task(synced_source)
-        client = Mock(collect=AsyncMock(side_effect=KeyError("ResultsByTime")))
+        client = Mock(prepare=AsyncMock(), collect=AsyncMock(side_effect=KeyError("ResultsByTime")))
         client_class = Mock(return_value=client, default_backfill_months=12)
 
         with (

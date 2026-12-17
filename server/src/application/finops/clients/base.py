@@ -46,6 +46,9 @@ class CostClient[SettingsT: BaseModel](ABC):
     async def fetch_rows(self, start: date, end: date) -> list[CostRow]:
         """Costs with ``start <= usage_date < end``."""
 
+    async def prepare(self, start: date, end: date) -> None:  # noqa: B027
+        """Called once with the whole sync window, before it is collected in monthly chunks."""
+
     async def collect(self, start: date, end: date) -> list[CostRow]:
         return self.postprocess(await self.fetch_rows(start, end))
 

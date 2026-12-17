@@ -99,15 +99,89 @@ class TestDatadog:
         client = DatadogCostClient(integration("datadog"), DatadogCostSettings(view="sub-org"), env, LOGGER)
 
         _ = await client.fetch_rows(date(2026, 7, 1), date(2026, 8, 1))
-        _ = await client.fetch_rows(date(2026, 9, 1), date(2026, 10, 1))
+        _ = await client.fetch_rows(date(2026, 10, 1), date(2026, 11, 1))
 
         assert requests[0].url.path == "/api/v2/usage/historical_cost"
         assert requests[0].url.params["start_month"] == "2026-07-01T00:00:00Z"
         assert requests[0].url.params["end_month"] == "2026-08-01T00:00:00Z"
         assert requests[0].url.params["view"] == "sub-org"
         assert requests[0].headers["DD-API-KEY"] == "k"
+        # before the 16th the previous month is not final yet
         assert requests[1].url.path == "/api/v2/usage/estimated_cost"
+        assert requests[1].url.params["start_month"] == "2026-10-01T00:00:00Z"
         assert requests[1].url.host == "api.datadoghq.eu"
+
+    async def test_previous_month_is_historical_from_the_16th(self, monkeypatch: pytest.MonkeyPatch):
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("historical_cost"):
+                return httpx.Response(200, json={"data": self.ENTRIES})
+            return httpx.Response(200, json={"data": []})
+
+        requests = mock_transport(monkeypatch, datadog_module, handler)
+        monkeypatch.setattr(datadog_module, "utc_today", lambda: date(2026, 12, 16))
+        env = {"DD_API_KEY": "k", "DD_APP_KEY": "a"}
+        client = DatadogCostClient(integration("datadog"), DatadogCostSettings(), env, LOGGER)
+
+        rows = await client.fetch_rows(date(2026, 9, 1), date(2026, 12, 17))
+
+        assert [request.url.path.rsplit("/", 1)[1] for request in requests] == ["historical_cost", "estimated_cost"]
+        assert requests[0].url.params["end_month"] == "2026-12-01T00:00:00Z"
+        assert requests[1].url.params["start_month"] == "2026-12-01T00:00:00Z"
+        assert rows
+
+    async def test_previous_month_falls_back_to_estimated(self, monkeypatch: pytest.MonkeyPatch):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"data": []})
+
+        requests = mock_transport(monkeypatch, datadog_module, handler)
+        monkeypatch.setattr(datadog_module, "utc_today", lambda: date(2026, 12, 16))
+        env = {"DD_API_KEY": "k", "DD_APP_KEY": "a"}
+        client = DatadogCostClient(integration("datadog"), DatadogCostSettings(), env, LOGGER)
+
+        _ = await client.fetch_rows(date(2026, 11, 1), date(2026, 12, 17))
+
+        assert [request.url.path.rsplit("/", 1)[1] for request in requests] == ["historical_cost", "estimated_cost"]
+        assert requests[1].url.params["start_month"] == "2026-11-01T00:00:00Z"
+
+    async def test_prepared_window_is_fetched_once(self, monkeypatch: pytest.MonkeyPatch):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"data": self.ENTRIES})
+
+        requests = mock_transport(monkeypatch, datadog_module, handler)
+        monkeypatch.setattr(datadog_module, "utc_today", lambda: date(2026, 11, 20))
+        env = {"DD_API_KEY": "k", "DD_APP_KEY": "a"}
+        client = DatadogCostClient(integration("datadog"), DatadogCostSettings(), env, LOGGER)
+
+        await client.prepare(date(2026, 1, 1), date(2026, 11, 21))
+        for month in (9, 10, 11):
+            _ = await client.fetch_rows(date(2026, month, 1), date(2026, month + 1, 1))
+
+        assert len(requests) == 2
+
+    async def test_retries_when_rate_limited(self, monkeypatch: pytest.MonkeyPatch):
+        calls: list[int] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(1)
+            if len(calls) == 1:
+                return httpx.Response(429, headers={"X-RateLimit-Reset": "3"})
+            return httpx.Response(200, json={"data": self.ENTRIES})
+
+        waits: list[float] = []
+
+        async def fake_sleep(seconds: float):
+            waits.append(seconds)
+
+        _ = mock_transport(monkeypatch, datadog_module, handler)
+        monkeypatch.setattr(datadog_module.asyncio, "sleep", fake_sleep)
+        monkeypatch.setattr(datadog_module, "utc_today", lambda: date(2026, 11, 2))
+        env = {"DD_API_KEY": "k", "DD_APP_KEY": "a"}
+        client = DatadogCostClient(integration("datadog"), DatadogCostSettings(), env, LOGGER)
+
+        rows = await client.fetch_rows(date(2026, 9, 1), date(2026, 10, 1))
+
+        assert waits == [3]
+        assert rows
 
 
 ATLAS_CSV = """Invoice Number,abc
