@@ -267,7 +267,7 @@ function CostTable({ report }: { report: CostReport }) {
                   {showProvider ? (
                     <TableCell>
                       <span className="flex items-center gap-2">
-                        <ProviderIcon provider={item.provider} />
+                        <ProviderIcon provider={item.provider ?? undefined} />
                         {providerName(item.provider)}
                       </span>
                     </TableCell>

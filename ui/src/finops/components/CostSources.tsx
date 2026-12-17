@@ -411,7 +411,7 @@ export function CostSources() {
                 />
                 <FormControlLabel
                   control={<Radio value="full" />}
-                  label={`Full history: ${modeRange(syncTarget, "full")}`}
+                  label={`Backfill period: ${modeRange(syncTarget, "full")}`}
                 />
                 <FormControlLabel
                   control={<Radio value="custom" />}
@@ -427,7 +427,6 @@ export function CostSources() {
                     className="flex-1"
                     value={monthFrom}
                     onChange={(event) => setMonthFrom(event.target.value)}
-                    InputLabelProps={{ shrink: true }}
                     inputProps={{ max: monthTo || undefined }}
                   />
                   <TextField
@@ -437,7 +436,6 @@ export function CostSources() {
                     className="flex-1"
                     value={monthTo}
                     onChange={(event) => setMonthTo(event.target.value)}
-                    InputLabelProps={{ shrink: true }}
                     inputProps={{
                       min: monthFrom || undefined,
                       max: toMonthValue(new Date()),

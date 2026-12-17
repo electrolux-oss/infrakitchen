@@ -327,7 +327,7 @@ export function CostSourceDialog({
             value={backfill}
             onChange={(event) => setBackfill(event.target.value)}
             inputProps={{ min: 1, max: 36 }}
-            helperText="Fetched by the first sync and by a full resync. Empty uses the provider default (12 for AWS)."
+            helperText="Fetched by the first sync and by the backfill period option when syncing. Empty uses the provider default (12 for AWS)."
           />
           <FormControlLabel
             control={

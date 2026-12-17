@@ -82,7 +82,7 @@ class FinopsSyncTask:
         if self.date_from and self.date_to:
             kind = "custom months"
         else:
-            kind = "full history" if full else "recent months"
+            kind = "backfill period" if full else "recent months"
         self.logger.add_log_header(f"User: {self.user.identifier} Sync: {kind}")
         await self.change_status(SyncStatus.IN_PROGRESS)
 
