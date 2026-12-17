@@ -1,14 +1,16 @@
 import re
 import uuid
 from datetime import datetime, UTC
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AliasChoices,
     BaseModel,
     ConfigDict,
+    Discriminator,
     EmailStr,
     Field,
+    Tag,
     computed_field,
     field_validator,
     model_validator,
@@ -265,6 +267,38 @@ class GithubIntegrationConfig(BaseModel):
         return [("github_client_secret", self.github_client_secret)] if self.github_client_secret else []
 
 
+class GithubAppIntegrationConfig(BaseModel):
+    github_auth_method: Literal["app"] = Field(default="app", frozen=True)
+    github_app_id: str = Field(..., pattern=r"^\d+$")
+    github_app_installation_id: str = Field(..., pattern=r"^\d+$")
+    github_app_private_key: EncryptedSecretStr = Field(...)
+    integration_provider: Literal["github"] = Field(default="github", frozen=True)
+
+    @field_validator("github_app_id", "github_app_installation_id", mode="before")
+    @classmethod
+    def normalize_app_ids(cls, value: object) -> object:
+        if isinstance(value, int):
+            return str(value)
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("github_app_private_key", self.github_app_private_key)]
+
+
+def github_auth_method(value: Any) -> str:
+    if isinstance(value, dict):
+        return "app" if value.get("github_auth_method") == "app" else "token"
+    return "app" if isinstance(value, GithubAppIntegrationConfig) else "token"
+
+
+GithubConfigType = Annotated[
+    Annotated[GithubIntegrationConfig, Tag("token")] | Annotated[GithubAppIntegrationConfig, Tag("app")],
+    Discriminator(github_auth_method),
+]
+
+
 class GithubSshIntegrationConfig(BaseModel):
     github_ssh_private_key: EncryptedSecretStr = Field(...)
     integration_provider: Literal["github_ssh"] = Field(default="github_ssh", frozen=True)
@@ -359,7 +393,7 @@ type IntegrationConfigType = Annotated[
     | AzureReposIntegrationConfig
     | AzureReposSshIntegrationConfig
     | MongoDBAtlasIntegrationConfig
-    | GithubIntegrationConfig
+    | GithubConfigType
     | GithubSshIntegrationConfig
     | GitLabIntegrationConfig
     | BitbucketIntegrationConfig

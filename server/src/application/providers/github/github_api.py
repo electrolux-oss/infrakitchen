@@ -5,8 +5,9 @@ from .schema import GitHubRepository, GithubPullRequest
 
 
 class GithubApi(GithubClient):
-    def __init__(self, environment_variables: dict[str, str]):
+    def __init__(self, environment_variables: dict[str, str], app_permissions: dict[str, str] | None = None):
         super().__init__(environment_variables)
+        self.app_permissions = app_permissions
 
     async def get_repo(self, org: str, repo: str) -> GitHubRepository:
         """
@@ -23,7 +24,21 @@ class GithubApi(GithubClient):
         if not response.values:
             raise ValueError(f"Repository {org}/{repo} not found.")
 
-        return GitHubRepository.model_validate(response.values)
+        values = response.values
+        if self.app_permissions is not None and isinstance(values, dict):
+            # GitHub reports every repository permission as false for App installation tokens
+            values = {**values, "permissions": self.installation_repo_permissions()}
+        return GitHubRepository.model_validate(values)
+
+    def installation_repo_permissions(self) -> dict[str, bool]:
+        permissions = self.app_permissions or {}
+        return {
+            "admin": permissions.get("administration") == "write",
+            "maintain": False,
+            "push": permissions.get("contents") == "write",
+            "triage": permissions.get("issues") == "write" or permissions.get("pull_requests") == "write",
+            "pull": True,
+        }
 
     async def get_pull_requests(
         self, org: str, repo: str, params: dict[str, Any] | None = None
