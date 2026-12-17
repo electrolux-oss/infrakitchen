@@ -539,3 +539,50 @@ async def test_naming_convention_uses_own_dependency_config():
     await convert_field_by_naming_convention_pattern(resource, fields=["name"], parents=[])
 
     assert resource.name == "service-checkout"
+
+
+@pytest.mark.asyncio
+async def test_naming_convention_uses_project_dependency_config_last():
+    from uuid import uuid4
+
+    from application.common.schema import DependencyConfig
+    from application.resources.functions import convert_field_by_naming_convention_pattern
+    from application.resources.schema import ResourceCreate
+
+    resource = ResourceCreate(
+        name="{team}-{env}-{region}",
+        template_id=uuid4(),
+        dependency_config=[DependencyConfig(name="team", value="payments")],
+    )
+
+    await convert_field_by_naming_convention_pattern(
+        resource,
+        fields=["name"],
+        parents=[],
+        project_dependency_config=[
+            DependencyConfig(name="team", value="project-team", inherited_by_children=True),
+            DependencyConfig(name="env", value="dev", inherited_by_children=True),
+            {"name": "region", "value": "eu", "inherited_by_children": True},
+        ],
+    )
+
+    assert resource.name == "payments-dev-eu"
+
+
+@pytest.mark.asyncio
+async def test_naming_convention_ignores_project_config_not_passed_down():
+    from uuid import uuid4
+
+    from application.common.schema import DependencyConfig
+    from application.resources.functions import convert_field_by_naming_convention_pattern
+    from application.resources.schema import ResourceCreate
+
+    resource = ResourceCreate(name="svc-{env}", template_id=uuid4())
+
+    with pytest.raises(ValueError, match="Unreplaced variables: env"):
+        await convert_field_by_naming_convention_pattern(
+            resource,
+            fields=["name"],
+            parents=[],
+            project_dependency_config=[DependencyConfig(name="env", value="dev", inherited_by_children=False)],
+        )

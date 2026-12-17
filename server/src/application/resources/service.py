@@ -457,8 +457,14 @@ class ResourceService:
                 *[self.get_parents_with_configs(rid) for rid in resource.parents]
             )
             parents: list[ResourceWithConfigs] = [p for sublist in parents_lists for p in sublist]
+            project = await self.project_service.get_by_id(resource.project_id) if resource.project_id else None
 
-            await convert_field_by_naming_convention_pattern(resource, fields=["name", "storage_path"], parents=parents)
+            await convert_field_by_naming_convention_pattern(
+                resource,
+                fields=["name", "storage_path"],
+                parents=parents,
+                project_dependency_config=project.dependency_config if project is not None else None,
+            )
 
         if resource.tool_id is not None:
             _ = await self.tool_service.validate_ready(resource.tool_id)
