@@ -70,7 +70,7 @@ def build_series(rows: Iterable[GroupedCost], periods: list[date], top_n: int | 
         providers.setdefault(row.key, row.provider)
 
     totals = {key: sum(by_period.values(), Decimal(0)) for key, by_period in amounts.items()}
-    ordered = sorted(totals, key=lambda key: (-totals[key], labels[key]))
+    ordered = sorted(totals, key=lambda key: (-totals[key], labels[key].lower(), labels[key]))
     if top_n is not None and top_n > 0 and len(ordered) > top_n:
         shown, folded = ordered[:top_n], ordered[top_n:]
     else:
@@ -218,19 +218,22 @@ class CostReportService:
         in_range = (table.usage_month >= date_from.replace(day=1), table.usage_month <= date_to)
 
         async def distinct(column: Any) -> list[str]:
-            result = await self.session.execute(select(column).where(*in_range).distinct().order_by(column))
+            # case-insensitive, so "s3" does not sort after every capitalised name
+            result = await self.session.execute(
+                select(column).where(*in_range).group_by(column).order_by(func.lower(column), column)
+            )
             return [str(value) for value in result.scalars().all()]
 
         accounts = await self.session.execute(
             select(table.account_id, func.max(table.account_name), table.provider)
             .where(*in_range)
             .group_by(table.account_id, table.provider)
-            .order_by(func.max(table.account_name))
+            .order_by(func.lower(func.max(table.account_name)), table.account_id)
         )
         sources = await self.session.execute(
             select(FinopsCostSource.id, Integration.name, FinopsCostSource.provider)
             .join(Integration, Integration.id == FinopsCostSource.integration_id)
-            .order_by(Integration.name)
+            .order_by(func.lower(Integration.name), Integration.name)
         )
         return CostFilterOptions(
             providers=await distinct(table.provider),

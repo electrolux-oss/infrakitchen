@@ -17,7 +17,7 @@ from application.finops.clients.azure import AzureCostClient, parse_usage_date, 
 from application.finops.clients.datadog import DatadogCostClient, spread_monthly_costs
 from application.finops.clients.gcp import GcpCostClient, build_query
 from application.finops.clients.gcp import transform_query_rows as gcp_transform
-from application.finops.clients.mongo_atlas import MongoAtlasCostClient, convert_service_name, parse_invoice_csv
+from application.finops.clients.mongo_atlas import MongoAtlasCostClient, parse_invoice_csv
 from application.finops.cost_sources.schema import (
     AzureCostSettings,
     DatadogCostSettings,
@@ -203,16 +203,11 @@ class TestMongoAtlas:
             ("p1", "shop", date(2026, 10, 1), Decimal("1234.50")),
             ("p2", "search", date(2026, 10, 2), Decimal("0.75")),
         ]
-        assert rows[0].service == "AWS Instance M10"
-        assert rows[0].raw_service == "ATLAS_AWS_INSTANCE_M10"
+        assert rows[0].service == "ATLAS_AWS_INSTANCE_M10"
 
     def test_credits(self):
         rows = parse_invoice_csv(ATLAS_CSV, date(2026, 10, 1), date(2026, 11, 1), include_credits=True)
         assert Decimal(-100) in [row.cost for row in rows]
-
-    def test_service_name(self):
-        assert convert_service_name("ATLAS_AWS_INSTANCE_M10") == "AWS Instance M10"
-        assert convert_service_name("Atlas AWS Instance M10") == "Atlas AWS Instance M10"
 
     async def test_fetch_rows(self, monkeypatch: pytest.MonkeyPatch):
         def handler(request: httpx.Request) -> httpx.Response:
@@ -274,11 +269,10 @@ class TestAzure:
     def test_transform(self):
         rows = transform_query_rows([AZURE_PAGE_1, AZURE_PAGE_2], "sub-1", "Production")
         assert [(row.service, row.cost, row.usage_date) for row in rows] == [
-            ("App Service", Decimal("12.5"), date(2026, 10, 1)),
+            ("Azure App Service", Decimal("12.5"), date(2026, 10, 1)),
             ("Virtual Machines", Decimal(3), date(2026, 10, 2)),
             ("Storage", Decimal("1.25"), date(2026, 10, 2)),
         ]
-        assert rows[0].raw_service == "Azure App Service"
         assert rows[0].currency == "USD"
         assert rows[0].account_name == "Production"
 

@@ -168,6 +168,12 @@ const BUDGET_FIELDS = `
   }
 `;
 
+export const COST_BUDGET_YEARS_QUERY = `
+  query CostBudgetYears {
+    costBudgetYears
+  }
+`;
+
 export const COST_BUDGETS_QUERY = `
   query CostBudgets($year: Int!) {
     costBudgets(year: $year) {

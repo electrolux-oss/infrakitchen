@@ -12,8 +12,8 @@ import { CostGroupBy, SyncStatus } from "./types";
 
 export const OTHERS_KEY = "__others__";
 
-/** Series shown before the rest is folded into "Others": 7 + Others = 8 colors. */
-export const DEFAULT_TOP_N = 7;
+/** Series shown before the rest is folded into "Others", which has its own color. */
+export const DEFAULT_TOP_N = 10;
 
 /** Categorical chart colors, assigned in this fixed order (see --ik-chart-* in styles.css). */
 export const CHART_COLORS = [
@@ -25,6 +25,8 @@ export const CHART_COLORS = [
   "var(--ik-chart-6)",
   "var(--ik-chart-7)",
   "var(--ik-chart-8)",
+  "var(--ik-chart-9)",
+  "var(--ik-chart-10)",
 ];
 export const OTHERS_COLOR = "var(--ik-chart-other)";
 
@@ -63,6 +65,10 @@ export const COST_PROVIDERS: CostProvider[] = [
   { slug: "datadog", name: "Datadog", icon: DatadogIcon },
   { slug: "mongodb_atlas", name: "MongoDB Atlas", icon: MongoDBIcon },
 ];
+
+/** History fetched by the first sync when a source sets none, as in the server's cost clients. */
+export const DEFAULT_BACKFILL_MONTHS: Record<string, number> = { azurerm: 11 };
+export const FALLBACK_BACKFILL_MONTHS = 12;
 
 export function isCostProvider(slug: string | null | undefined): boolean {
   return COST_PROVIDERS.some((provider) => provider.slug === slug);
@@ -105,11 +111,54 @@ export function formatCurrency(
   }
 }
 
-export function formatPeriod(period: string, monthly: boolean): string {
+// en-US like the rest of the app (see getDateValue), whatever the browser locale is
+const DATE_LOCALE = "en-US";
+
+/** Monthly periods show the month and year; daily ones the day, with the year when `withYear`. */
+export function formatPeriod(
+  period: string,
+  monthly: boolean,
+  withYear = false,
+): string {
   const date = new Date(`${period}T00:00:00`);
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString(DATE_LOCALE, {
     month: "short",
     day: monthly ? undefined : "numeric",
-    year: monthly ? "2-digit" : undefined,
+    year: monthly || withYear ? "numeric" : undefined,
   });
+}
+
+/** "Oct 1, 2026 – Dec 17, 2026" from two ISO dates. */
+export function formatDateRange(from: string, to: string): string {
+  return `${formatPeriod(from, false, true)} – ${formatPeriod(to, false, true)}`;
+}
+
+function localIsoDate(date: Date): string {
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+}
+
+/** The current day or month is still accumulating costs. */
+export function isOpenPeriod(period: string, monthly: boolean): boolean {
+  const today = localIsoDate(new Date());
+  return monthly ? period.slice(0, 7) === today.slice(0, 7) : period >= today;
+}
+
+/** Last day of the latest finished day, or month when monthly. */
+export function lastCompleteDate(monthly: boolean): string {
+  const now = new Date();
+  return localIsoDate(
+    monthly
+      ? new Date(now.getFullYear(), now.getMonth(), 0)
+      : new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1),
+  );
+}
+
+/** "Oct 1, 2026 – Dec 17, 2026 (78 days)" from two ISO dates. */
+export function formatDateRangeWithDays(from: string, to: string): string {
+  const ms =
+    new Date(`${to}T00:00:00`).getTime() -
+    new Date(`${from}T00:00:00`).getTime();
+  const days = Math.round(ms / 86_400_000) + 1;
+  return `${formatDateRange(from, to)} (${days} ${days === 1 ? "day" : "days"})`;
 }

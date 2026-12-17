@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import {
   Bar,
+  type BarShapeProps,
   BarChart,
   CartesianGrid,
   Cell,
@@ -9,13 +10,19 @@ import {
   LineChart,
   Pie,
   PieChart,
+  Rectangle,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 
-import { formatCurrency, formatPeriod, seriesColor } from "../constants";
+import {
+  formatCurrency,
+  formatPeriod,
+  isOpenPeriod,
+  seriesColor,
+} from "../constants";
 import { CostGroupBy, CostReport } from "../types";
 
 const AXIS_TICK = { fill: "var(--ik-fg-muted)", fontSize: 12 };
@@ -90,9 +97,14 @@ function CostTooltip({
   return (
     <div className="min-w-48 rounded-surface border border-divider bg-paper p-2 text-caption shadow-md">
       <div className="mb-1 flex justify-between gap-4 font-semibold text-fg">
-        <span>{formatPeriod(label, monthly)}</span>
+        <span>{formatPeriod(label, monthly, true)}</span>
         <span>{formatCurrency(total, currency)}</span>
       </div>
+      {isOpenPeriod(label, monthly) && (
+        <div className="mb-1 text-fg-muted">
+          {monthly ? "Month in progress" : "Day in progress"}, not final
+        </div>
+      )}
       {entries.slice(0, 12).map((entry) => {
         const item = labels.get(String(entry.dataKey));
         return (
@@ -190,6 +202,16 @@ export function CostStackedBarChart({
                 fill={item.color}
                 maxBarSize={48}
                 isAnimationActive={false}
+                shape={(props: BarShapeProps) => (
+                  <Rectangle
+                    {...props}
+                    fillOpacity={
+                      isOpenPeriod(String(props.payload?.period), monthly)
+                        ? 0.45
+                        : 1
+                    }
+                  />
+                )}
               />
             ))}
           </BarChart>

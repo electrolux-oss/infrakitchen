@@ -15,5 +15,3 @@ class CostRow:
     usage_date: date
     cost: Decimal
     currency: str = DEFAULT_CURRENCY
-    # service name as the provider reports it, when the stored service name is shortened; not stored
-    raw_service: str = ""
