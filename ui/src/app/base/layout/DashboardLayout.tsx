@@ -94,6 +94,28 @@ export default function DashboardLayout() {
   }, [isDesktopNavigationExpanded, setKey]);
 
   const layoutRef = React.useRef<HTMLDivElement>(null);
+
+  // Header position for the toast offsets in RouterSnackbarWrapper.
+  const headerSpacerRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const spacer = headerSpacerRef.current;
+    if (!spacer?.parentElement) return;
+    const root = document.documentElement;
+    const update = () => {
+      const { top, bottom } = spacer.getBoundingClientRect();
+      root.style.setProperty("--ik-header-top", `${top}px`);
+      root.style.setProperty("--ik-header-bottom", `${bottom}px`);
+    };
+    update();
+    // Announcements above the header resize its column.
+    const observer = new ResizeObserver(update);
+    observer.observe(spacer.parentElement);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--ik-header-top");
+      root.style.removeProperty("--ik-header-bottom");
+    };
+  }, [loading]);
   // The main column, which the entity preview panel is portaled into.
   const [previewSlot, setPreviewSlot] = React.useState<HTMLDivElement | null>(
     null,
@@ -169,7 +191,7 @@ export default function DashboardLayout() {
             menuOpen={isNavigationExpanded}
             onToggleMenu={handleToggleHeaderMenu}
           />
-          <div className="h-12 shrink-0 print:hidden" />
+          <div ref={headerSpacerRef} className="h-12 shrink-0 print:hidden" />
           <EntityPreviewHostProvider
             slot={previewSlot}
             getPreviewPage={getPreviewPage}

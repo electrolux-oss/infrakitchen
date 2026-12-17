@@ -1,6 +1,7 @@
 import { memo } from "react";
 
-import { Button, Tooltip } from "../../../ui";
+import { HeroCheckIcon } from "../../../icons";
+import { Button, Label, Tooltip } from "../../../ui";
 import { cn } from "../../../utils/cn";
 import { notify } from "../../hooks/useNotification";
 
@@ -9,8 +10,8 @@ import { useFilterContext } from "./FilterContext";
 import { FilterRenderer } from "./FilterRenderer";
 
 /**
- * Saved view controls (URL-synced pages only). A saved view is the set of
- * filters the page opens with when the URL has none.
+ * Saved view controls (URL-synced pages only), shown next to "Clear all". A
+ * saved view is the set of filters the page opens with when the URL has none.
  */
 const SavedViewActions = () => {
   const {
@@ -20,30 +21,19 @@ const SavedViewActions = () => {
     isSavedView,
     saveFilters,
     applySavedFilters,
-    clearSavedFilters,
-    resetFilters,
   } = useFilterContext();
 
   if (!saveFilters) return null;
 
+  // Deleting the saved view is "Clear all", then "Save view".
   if (isSavedView) {
     return (
-      <>
-        <span className="text-body2 text-fg-muted">Saved view</span>
-        <Tooltip title="Delete the saved view and clear all filters">
-          <Button
-            variant="text"
-            color="inherit"
-            onClick={() => {
-              clearSavedFilters?.();
-              resetFilters();
-              notify("Saved view removed", "success");
-            }}
-          >
-            Remove
-          </Button>
-        </Tooltip>
-      </>
+      <Label
+        size="small"
+        tone="primary"
+        icon={<HeroCheckIcon />}
+        label="Saved view"
+      />
     );
   }
 
@@ -56,13 +46,22 @@ const SavedViewActions = () => {
           </Button>
         </Tooltip>
       )}
-      {hasActiveFilters && hasUnsavedFilters && (
-        <Tooltip title="Open this page with these filters by default">
+      {hasUnsavedFilters && (
+        <Tooltip
+          title={
+            hasActiveFilters
+              ? "Open this page with these filters by default"
+              : "Open this page without filters by default"
+          }
+        >
           <Button
-            variant="text"
+            variant="contained"
             onClick={() => {
               saveFilters();
-              notify("View saved", "success");
+              notify(
+                hasActiveFilters ? "View saved" : "Saved view removed",
+                "success",
+              );
             }}
           >
             Save view
@@ -93,14 +92,10 @@ export const FilterPanel = memo((props: FilterPanelProps) => {
           config={config}
           filterValues={filterValues}
           onChange={setFilterValue}
-          trailing={
-            index === filters.length - 1 ? (
-              <>
-                <SavedViewActions />
-                {actions}
-              </>
-            ) : null
+          viewActions={
+            index === filters.length - 1 ? <SavedViewActions /> : null
           }
+          trailing={index === filters.length - 1 ? actions : null}
         />
       ))}
     </div>

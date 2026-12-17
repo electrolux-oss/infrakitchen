@@ -124,7 +124,14 @@ export default function PageContainer(props: PageContainerProps) {
           {children}
         </div>
         {bottomActions ? (
-          <div className="flex w-full items-center justify-center gap-4">
+          // Spans the page padding, so content scrolling underneath doesn't
+          // show at its sides.
+          <div
+            className={cn(
+              "sticky bottom-0 z-10 flex items-center justify-center gap-4 border-0 border-t border-solid border-divider bg-canvas py-3",
+              inPreview ? "-mx-4 px-4" : "-mx-4 px-4 sm:-mx-6 sm:px-6",
+            )}
+          >
             {bottomActions}
           </div>
         ) : null}
