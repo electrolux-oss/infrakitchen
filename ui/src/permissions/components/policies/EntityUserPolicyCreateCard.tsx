@@ -7,6 +7,7 @@ import { useConfig } from "../../../common/context/ConfigContext";
 import { notify, notifyError } from "../../../common/hooks/useNotification";
 import { IkEntity } from "../../../types";
 import { FormControl, InputLabel, MenuItem, Select } from "../../../ui";
+import { ACTIVE_USERS_FILTER } from "../../../users/graphql";
 import { CREATE_ENTITY_POLICY_MUTATION } from "../../graphql";
 import { EntityPolicyCreate } from "../../types";
 
@@ -120,6 +121,7 @@ export const EntityUserPolicyCreateCard = (
                 {...field}
                 ikApi={ikApi}
                 entity_name="users"
+                filter={ACTIVE_USERS_FILTER}
                 showFields={["identifier", "provider"]}
                 searchField="identifier"
                 error={!!errors.userId}

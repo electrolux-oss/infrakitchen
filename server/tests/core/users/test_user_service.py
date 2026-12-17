@@ -11,7 +11,8 @@ from core.constants.model import ModelActions
 from core.errors import DependencyError, EntityNotFound
 from core.users.model import User
 from core.users.schema import UserResponse, UserCreate, UserUpdate
-from core.users.crud import UserCRUD
+from core.users.crud import ACCESS_CATEGORIES, UserCRUD
+from core.users.functions import get_user_actions
 from core.users.service import UserService
 from core import UserDTO
 
@@ -425,7 +426,7 @@ class TestGetActions:
     def mock_actions(self, monkeypatch):
         monkeypatch.setattr(
             "core.users.service.get_user_actions",
-            AsyncMock(return_value=[ModelActions.EDIT, ModelActions.DELETE]),
+            AsyncMock(return_value=[ModelActions.EDIT, ModelActions.DELETE, ModelActions.REMOVE_ACCESS]),
         )
 
     @pytest.mark.asyncio
@@ -437,7 +438,7 @@ class TestGetActions:
 
         actions = await mock_user_service.get_actions(mocked_user.id, requester)
 
-        assert actions == [ModelActions.EDIT, ModelActions.DELETE]
+        assert actions == [ModelActions.EDIT, ModelActions.DELETE, ModelActions.REMOVE_ACCESS]
 
     @pytest.mark.asyncio
     async def test_regular_user_cannot_be_deleted(self, mock_user_service, mock_user_crud, mocked_user):
@@ -447,7 +448,195 @@ class TestGetActions:
 
         actions = await mock_user_service.get_actions(mocked_user.id, requester)
 
+        assert actions == [ModelActions.EDIT, ModelActions.REMOVE_ACCESS]
+
+    @pytest.mark.asyncio
+    async def test_own_access_cannot_be_removed(self, mock_user_service, mock_user_crud, mocked_user):
+        mock_user_crud.get_by_id.return_value = mocked_user
+        requester = Mock(spec=UserDTO)
+        requester.id = mocked_user.id
+
+        actions = await mock_user_service.get_actions(mocked_user.id, requester)
+
         assert actions == [ModelActions.EDIT]
+
+    @pytest.mark.asyncio
+    async def test_non_admin_gets_no_actions(self, mock_user_service, mock_user_crud, mocked_user, monkeypatch):
+        monkeypatch.setattr("core.users.service.get_user_actions", AsyncMock(return_value=[]))
+        mock_user_crud.get_by_id.return_value = mocked_user
+        requester = Mock(spec=UserDTO)
+        requester.id = uuid4()
+
+        assert await mock_user_service.get_actions(mocked_user.id, requester) == []
+
+
+class TestGetUserActionsFunction:
+    @pytest.mark.asyncio
+    async def test_super_admin_can_remove_access(self, monkeypatch):
+        monkeypatch.setattr("core.users.functions.user_is_super_admin", AsyncMock(return_value=True))
+
+        assert ModelActions.REMOVE_ACCESS in await get_user_actions(Mock(spec=UserDTO))
+
+    @pytest.mark.asyncio
+    async def test_non_admin_cannot_remove_access(self, monkeypatch):
+        monkeypatch.setattr("core.users.functions.user_is_super_admin", AsyncMock(return_value=False))
+
+        assert await get_user_actions(Mock(spec=UserDTO)) == []
+
+
+def _requester(user_id=None, primary_id=None):
+    requester = Mock(spec=UserDTO)
+    requester.id = user_id or uuid4()
+    requester.primary_account = [Mock(id=primary_id)] if primary_id else []
+    return requester
+
+
+class TestRemoveAccess:
+    @pytest.fixture(autouse=True)
+    def mock_casbin(self, monkeypatch):
+        enforcer = Mock()
+        enforcer.send_reload_event = AsyncMock()
+        monkeypatch.setattr("core.users.service.CasbinEnforcer", Mock(return_value=enforcer))
+        return enforcer
+
+    @pytest.mark.asyncio
+    async def test_removes_access_of_linked_accounts_and_logs_it(
+        self, mock_user_service, mock_user_crud, mock_audit_log_handler, mocked_user, mock_casbin
+    ):
+        secondary_id = uuid4()
+        project_id, service_id, token_id = str(uuid4()), str(uuid4()), str(uuid4())
+        mock_user_crud.get_by_id.return_value = mocked_user
+        mock_user_crud.get_account_group_ids.return_value = [mocked_user.id, secondary_id]
+        mock_user_crud.delete_user_access.return_value = {
+            "policies": [f"g, user:{mocked_user.id}, admins", f"p, user:{mocked_user.id}, project:{project_id}, admin"],
+            "project_owners": [project_id],
+            "service_owners": [service_id],
+            "subscriptions": ["resource:*"],
+            "personal_access_tokens": [token_id],
+        }
+        requester = _requester()
+
+        result = await mock_user_service.remove_access(mocked_user.id, requester)
+
+        mock_user_crud.get_account_group_ids.assert_awaited_once_with(mocked_user.id)
+        mock_user_crud.delete_user_access.assert_awaited_once_with([mocked_user.id, secondary_id])
+        assert result.account_ids == [mocked_user.id, secondary_id]
+        assert [(item.category, item.count) for item in result.removed] == [
+            ("policies", 2),
+            ("project_owners", 1),
+            ("service_owners", 1),
+            ("subscriptions", 1),
+            ("personal_access_tokens", 1),
+        ]
+
+        mock_audit_log_handler.create_log.assert_awaited_once()
+        args, kwargs = mock_audit_log_handler.create_log.await_args
+        assert args == (mocked_user.id, requester.id, ModelActions.REMOVE_ACCESS)
+        metadata = kwargs["action_metadata"]
+        assert metadata["account_ids"] == [str(mocked_user.id), str(secondary_id)]
+        assert metadata["removed"]["project_owners"] == {"count": 1, "ids": [project_id]}
+        assert metadata["removed"]["service_owners"] == {"count": 1, "ids": [service_id]}
+        assert metadata["removed"]["subscriptions"] == {"count": 1, "ids": ["resource:*"]}
+        assert metadata["removed"]["personal_access_tokens"] == {"count": 1, "ids": [token_id]}
+        assert metadata["removed"]["policies"]["count"] == 2
+        mock_casbin.send_reload_event.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_is_idempotent(
+        self, mock_user_service, mock_user_crud, mock_audit_log_handler, mocked_user, mock_casbin
+    ):
+        mock_user_crud.get_by_id.return_value = mocked_user
+        mock_user_crud.get_account_group_ids.return_value = [mocked_user.id]
+        mock_user_crud.delete_user_access.return_value = {category: [] for category in ACCESS_CATEGORIES}
+
+        result = await mock_user_service.remove_access(mocked_user.id, _requester())
+
+        assert all(item.count == 0 and item.ids == [] for item in result.removed)
+        metadata = mock_audit_log_handler.create_log.await_args.kwargs["action_metadata"]
+        assert all(entry == {"count": 0, "ids": []} for entry in metadata["removed"].values())
+        mock_casbin.send_reload_event.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_own_access_rejected(self, mock_user_service, mock_user_crud, mocked_user):
+        mock_user_crud.get_by_id.return_value = mocked_user
+        mock_user_crud.get_account_group_ids.return_value = [mocked_user.id]
+
+        with pytest.raises(ValueError, match="cannot remove your own access"):
+            await mock_user_service.remove_access(mocked_user.id, _requester(user_id=mocked_user.id))
+
+        mock_user_crud.delete_user_access.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_linked_account_of_requester_rejected(self, mock_user_service, mock_user_crud, mocked_user):
+        """The requester can't remove the access of an account in its own account group."""
+        mock_user_crud.get_by_id.return_value = mocked_user
+        mock_user_crud.get_account_group_ids.return_value = [mocked_user.id]
+
+        with pytest.raises(ValueError, match="cannot remove your own access"):
+            await mock_user_service.remove_access(mocked_user.id, _requester(primary_id=mocked_user.id))
+
+        mock_user_crud.delete_user_access.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_user_not_found(self, mock_user_service, mock_user_crud):
+        mock_user_crud.get_by_id.return_value = None
+
+        with pytest.raises(EntityNotFound):
+            await mock_user_service.remove_access(uuid4(), _requester())
+
+        mock_user_crud.delete_user_access.assert_not_awaited()
+
+
+class TestUserCRUDDeleteUserAccess:
+    @staticmethod
+    def _result(rows):
+        result = Mock()
+        result.all.return_value = rows
+        result.scalars.return_value.all.return_value = rows
+        return result
+
+    @pytest.mark.asyncio
+    async def test_deletes_access_rows_of_all_accounts(self):
+        import graphql_api.schema  # noqa: F401  # registers every table on Base.metadata
+
+        user_id, secondary_id = uuid4(), uuid4()
+        project_id, service_id, token_id, entity_id = uuid4(), uuid4(), uuid4(), uuid4()
+        session = Mock()
+        session.execute = AsyncMock(
+            side_effect=[
+                self._result([("p", f"user:{user_id}", f"project:{project_id}", "admin", None, None, None)]),
+                self._result([project_id, project_id]),
+                self._result([service_id]),
+                self._result([("resource", entity_id), ("project", None)]),
+                self._result([token_id]),
+            ]
+        )
+
+        removed = await UserCRUD(session).delete_user_access([user_id, secondary_id])
+
+        assert removed == {
+            "policies": [f"p, user:{user_id}, project:{project_id}, admin"],
+            "project_owners": [str(project_id)],
+            "service_owners": [str(service_id)],
+            "subscriptions": sorted([f"resource:{entity_id}", "project:*"]),
+            "personal_access_tokens": [str(token_id)],
+        }
+
+        statements = [
+            str(call.args[0].compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+            for call in session.execute.await_args_list
+        ]
+        assert statements[0].startswith("DELETE FROM casbin_rules WHERE casbin_rules.v0 IN")
+        assert f"'user:{user_id}'" in statements[0] and f"'user:{secondary_id}'" in statements[0]
+        for statement, table in zip(
+            statements[1:],
+            ["project_owners", "service_owners", "subscriptions", "personal_access_tokens"],
+            strict=True,
+        ):
+            assert statement.startswith(f"DELETE FROM {table} WHERE {table}.user_id IN")
+            assert str(user_id) in statement and str(secondary_id) in statement
+        # Only access is removed: the user row, history and created entities stay
+        assert not any("DELETE FROM users" in s or "audit_logs" in s for s in statements)
 
 
 class TestLinkUserAccount:

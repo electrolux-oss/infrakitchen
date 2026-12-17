@@ -25,7 +25,11 @@ import {
   Switch,
   TextField,
 } from "../../ui";
-import { GqlUserShort, USERS_SHORT_QUERY } from "../../users/graphql";
+import {
+  ACTIVE_USERS_FILTER,
+  GqlUserShort,
+  USERS_SHORT_QUERY,
+} from "../../users/graphql";
 import {
   DRIFT_DETECTION_OPTIONS,
   DriftDetectionMode,
@@ -77,6 +81,7 @@ export const ProjectCreatePage = () => {
         const response = await ikApi.graphqlRequest<{ users: UserOption[] }>(
           USERS_SHORT_QUERY,
           {
+            filter: ACTIVE_USERS_FILTER,
             sort: ["identifier", "ASC"],
             range: [0, 999],
           },

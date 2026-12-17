@@ -40,6 +40,12 @@ export const USER_SHORT_FIELDS = `
   ${buildSelection(USER_GRAPHQL_FIELDS.short)}
 `;
 
+/** Short user fields plus `deactivated`, for owner lists that grey out deactivated users. */
+export const USER_OWNER_FIELDS = `
+  ${buildSelection(USER_GRAPHQL_FIELDS.short)}
+  deactivated
+`;
+
 export const USER_FIELDS = `
   ${buildSelection(USER_GRAPHQL_FIELDS.base)}
   ${USER_GRAPHQL_FIELDS.nested.meta}

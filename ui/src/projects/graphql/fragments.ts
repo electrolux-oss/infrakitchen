@@ -4,7 +4,7 @@ import {
   buildNestedSelection,
 } from "../../common/graphql/buildGraphqlFields";
 import { GOLDEN_STATE_PROJECT_REPORT_FIELDS } from "../../dashboard/graphql";
-import { USER_SHORT_FIELDS } from "../../users/graphql";
+import { USER_OWNER_FIELDS, USER_SHORT_FIELDS } from "../../users/graphql";
 
 export const PROJECT_GRAPHQL_FIELDS = {
   short: ["id", "name", "status", "entityName"] as const,
@@ -45,7 +45,7 @@ export type ProjectGraphqlRelationField =
 
 export const PROJECT_SHORT_FIELDS = `
   ${buildSelection(PROJECT_GRAPHQL_FIELDS.short)}
-  ${buildNestedSelection(PROJECT_GRAPHQL_FIELDS.relations.owners, USER_SHORT_FIELDS)}
+  ${buildNestedSelection(PROJECT_GRAPHQL_FIELDS.relations.owners, USER_OWNER_FIELDS)}
 `;
 
 const WORKSPACE_SHORT_FIELDS = `
@@ -68,6 +68,6 @@ export const PROJECT_DETAIL_FIELDS = `
   ${buildSelection(PROJECT_GRAPHQL_FIELDS.detail)}
   ${buildNestedSelection("goldenState", GOLDEN_STATE_PROJECT_REPORT_FIELDS)}
   ${buildNestedSelection(PROJECT_GRAPHQL_FIELDS.relations.creator, USER_SHORT_FIELDS)}
-  ${buildNestedSelection(PROJECT_GRAPHQL_FIELDS.relations.owners, USER_SHORT_FIELDS)}
+  ${buildNestedSelection(PROJECT_GRAPHQL_FIELDS.relations.owners, USER_OWNER_FIELDS)}
   ${buildNestedSelection(PROJECT_GRAPHQL_FIELDS.relations.workspace, WORKSPACE_SHORT_FIELDS)}
 `;

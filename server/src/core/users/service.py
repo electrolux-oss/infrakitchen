@@ -13,9 +13,12 @@ from core.models.encrypted_secret import EncryptedSecretStr
 from core.users.functions import get_user_actions
 from core.utils.model_tools import model_db_dump
 from core.utils.password_manager import hash_new_password
-from .crud import UserCRUD
+from .accounts import primary_user_id
+from .crud import ACCESS_CATEGORIES, UserCRUD
 from core.users.model import User, UserDTO
 from .schema import (
+    UserAccessRemoval,
+    UserAccessRemovalItem,
     UserCreate,
     UserCreateWithProvider,
     UserDeletionImpact,
@@ -238,9 +241,63 @@ class UserService:
         if not user:
             raise EntityNotFound("User not found")
         actions = await get_user_actions(requester)
-        if user.provider != SERVICE_ACCOUNT_PROVIDER or str(user.id) == str(requester.id):
+        is_self = str(user.id) == str(requester.id)
+        if user.provider != SERVICE_ACCOUNT_PROVIDER or is_self:
             actions = [action for action in actions if action != ModelActions.DELETE]
+        if is_self:
+            actions = [action for action in actions if action != ModelActions.REMOVE_ACCESS]
         return actions
+
+    async def remove_access(self, user_id: str | UUID, requester: UserDTO) -> UserAccessRemoval:
+        """
+        Remove everything that grants the user access or keeps it involved: policies and role assignments,
+        project and service ownerships, notification subscriptions and personal access tokens.
+        Linked accounts share their access, so the whole account group (primary and secondaries) is cleared.
+        The account itself, its activity history and created entities are kept.
+        :param user_id: ID of the user
+        :param requester: Admin who removes the access
+        :return: What was removed, per category
+        """
+        existing_user = await self.crud.get_by_id(user_id)
+        if not existing_user:
+            raise EntityNotFound("User not found")
+
+        account_ids = await self.crud.get_account_group_ids(existing_user.id)
+        requester_ids = {str(requester.id), str(primary_user_id(requester))}
+        if requester_ids & {str(account_id) for account_id in account_ids}:
+            raise ValueError("You cannot remove your own access")
+
+        removed = await self.crud.delete_user_access(account_ids)
+        result = UserAccessRemoval(
+            account_ids=account_ids,
+            removed=[
+                UserAccessRemovalItem(
+                    category=category, count=len(removed.get(category, [])), ids=removed.get(category, [])
+                )
+                for category in ACCESS_CATEGORIES
+            ],
+        )
+
+        summary = ", ".join(f"{item.count} {item.category}" for item in result.removed)
+        logger.info(
+            f"User {requester.id} removed access of user {existing_user.id} "
+            f"(accounts: {', '.join(str(account_id) for account_id in account_ids)}): {summary}"
+        )
+
+        if self.audit_log_handler:
+            await self.audit_log_handler.create_log(
+                existing_user.id,
+                requester.id,
+                ModelActions.REMOVE_ACCESS,
+                action_metadata={
+                    "account_ids": [str(account_id) for account_id in account_ids],
+                    "removed": {item.category: {"count": item.count, "ids": item.ids} for item in result.removed},
+                },
+            )
+
+        if removed.get("policies"):
+            await CasbinEnforcer().send_reload_event()
+        return result
 
     async def link_accounts(
         self, primary_user_id: str | UUID, secondary_user_id: str | UUID, requester: UserDTO

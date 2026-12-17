@@ -1,5 +1,5 @@
 import { GoldenStateProjectReport } from "../../dashboard/types";
-import { GqlUserShort } from "../../users/graphql";
+import { GqlUserOwner, GqlUserShort } from "../../users/graphql";
 
 import type {
   ProjectGraphqlShortField,
@@ -12,7 +12,7 @@ type GqlProjectShortFieldTypes = {
   name: string;
   status: string;
   entityName: string;
-  owners: GqlUserShort[] | null;
+  owners: GqlUserOwner[] | null;
 };
 
 export type GqlProjectShort = Pick<
@@ -42,7 +42,7 @@ type GqlProjectDetailFieldTypes = {
 
 type GqlProjectRelationFieldTypes = {
   creator: GqlUserShort | null;
-  owners: GqlUserShort[] | null;
+  owners: GqlUserOwner[] | null;
   workspace: { id: string; name: string; workspaceProvider: string } | null;
 };
 

@@ -8,6 +8,7 @@ export default defineMeta({
     "kubernetes",
     "on_demand_workers",
     "activity",
+    "users",
     "mcp",
     "notifications",
     "feature_flags",

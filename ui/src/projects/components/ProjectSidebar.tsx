@@ -12,6 +12,7 @@ import { EditableNameField } from "../../common/components/editors/EditableNameF
 import { EditableTagsField } from "../../common/components/editors/EditableTagsField";
 import { MultiSelectEditor } from "../../common/components/editors/MultiSelectEditor";
 import { Entity } from "../../common/components/entities/Entity";
+import { compareUsersActiveFirst } from "../../common/components/entities/UserAvatarList";
 import { CommonField } from "../../common/components/fields/CommonField";
 import { PlaceholderText } from "../../common/components/fields/PlaceholderDescription";
 import ReferenceInput from "../../common/components/inputs/ReferenceInput";
@@ -22,7 +23,11 @@ import { useEntityFieldSaver } from "../../common/hooks/useEntityFieldSaver";
 import { notifyError } from "../../common/hooks/useNotification";
 import { SubscribeNotificationButton } from "../../notifications/components/SubscribeNotificationButton";
 import { IkEntity } from "../../types";
-import { GqlUserShort, USERS_SHORT_QUERY } from "../../users/graphql";
+import {
+  ACTIVE_USERS_FILTER,
+  GqlUserOwner,
+  USERS_SHORT_QUERY,
+} from "../../users/graphql";
 import { GqlProject } from "../graphql";
 import {
   ProjectUpdateFieldInput,
@@ -30,9 +35,12 @@ import {
 } from "../graphql/mutations";
 import { useProjectNotificationDialog } from "../hooks";
 
-type UserOption = GqlUserShort & { displayName?: string | null };
+type UserOption = GqlUserOwner & { displayName?: string | null };
 
-const getUserLabel = (user: UserOption) => user.displayName || user.identifier;
+const getUserLabel = (user: UserOption) => {
+  const label = user.displayName || user.identifier;
+  return user.deactivated ? `${label} (deactivated)` : label;
+};
 
 const sameUserSet = (a: UserOption[] | null, b: UserOption[] | null) => {
   const x = (a || []).map((user) => user.id).sort();
@@ -85,6 +93,7 @@ export const ProjectSidebar = ({
       const response = await ikApi.graphqlRequest<{ users: UserOption[] }>(
         USERS_SHORT_QUERY,
         {
+          filter: ACTIVE_USERS_FILTER,
           sort: ["identifier", "ASC"],
           range: [0, 999],
         },
@@ -109,7 +118,7 @@ export const ProjectSidebar = ({
           const loadedUser = users.find((user) => user.id === owner.id);
           return loadedUser || owner;
         })
-        .sort((a, b) => a.identifier.localeCompare(b.identifier)),
+        .sort(compareUsersActiveFirst),
     [project.owners, users],
   );
 

@@ -1,4 +1,4 @@
-import { GqlUserShort } from "../../users/graphql";
+import { GqlUserOwner, GqlUserShort } from "../../users/graphql";
 
 import type {
   ServiceGraphqlShortField,
@@ -10,7 +10,7 @@ type GqlServiceShortFieldTypes = {
   id: string;
   name: string;
   entityName: string;
-  owners: GqlUserShort[] | null;
+  owners: GqlUserOwner[] | null;
 };
 
 export type GqlServiceShort = Pick<
@@ -36,7 +36,7 @@ type GqlServiceDetailFieldTypes = {
 
 type GqlServiceRelationFieldTypes = {
   creator: GqlUserShort | null;
-  owners: GqlUserShort[] | null;
+  owners: GqlUserOwner[] | null;
   project: { id: string; name: string } | null;
   sourceCode: GqlServiceSourceCode | null;
   registries: GqlServiceRegistry[] | null;

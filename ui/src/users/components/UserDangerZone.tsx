@@ -8,6 +8,7 @@ import {
 import { InlineCode } from "../../common/components/code/InlineCode";
 import { useAfterEntityDelete } from "../../common/components/entity_preview/useAfterEntityDelete";
 import { useConfig } from "../../common/context";
+import { useEntityProvider } from "../../common/context/EntityContext";
 import { notifyError } from "../../common/hooks/useNotification";
 import { Spinner } from "../../ui";
 import { ENTITY_ACTION } from "../../utils";
@@ -17,6 +18,11 @@ import {
   UserDeletionImpact,
   UserDeletionImpactItem,
 } from "../graphql/queries";
+
+import { RemoveUserAccessDialog } from "./RemoveUserAccessDialog";
+
+const REMOVE_ACCESS_ACTION = "remove_access";
+const SERVICE_ACCOUNT_PROVIDER = "ik_service_account";
 
 const TABLE_LABELS: Record<string, string> = {
   audit_logs: "audit log entries",
@@ -97,10 +103,14 @@ const DeletionImpactSummary = ({
 
 export const UserDangerZone = ({ user }: { user: GqlUser }) => {
   const { ikApi } = useConfig();
+  const { refreshEntity, refreshActions } = useEntityProvider();
   const afterDelete = useAfterEntityDelete();
   const [impact, setImpact] = useState<UserDeletionImpact | null>(null);
+  const isServiceAccount = user.provider === SERVICE_ACCOUNT_PROVIDER;
 
   useEffect(() => {
+    // Only service accounts can be deleted, so only they have a deletion impact.
+    if (!isServiceAccount) return;
     ikApi
       .graphqlRequest<{ userDeletionImpact: UserDeletionImpact }>(
         USER_DELETION_IMPACT_QUERY,
@@ -108,7 +118,7 @@ export const UserDangerZone = ({ user }: { user: GqlUser }) => {
       )
       .then((response) => setImpact(response.userDeletionImpact))
       .catch(notifyError);
-  }, [ikApi, user.id]);
+  }, [ikApi, user.id, isServiceAccount]);
 
   const blocked = !impact || impact.blocking.length > 0;
 
@@ -141,8 +151,31 @@ export const UserDangerZone = ({ user }: { user: GqlUser }) => {
         ),
         refreshAfterConfirm: false,
       },
+      {
+        key: REMOVE_ACCESS_ACTION,
+        label: "Remove access",
+        severity: "destructive",
+        description: (
+          <>
+            Removes the role and policy assignments, project and service
+            ownerships, notification subscriptions and personal access tokens of
+            this user and its linked accounts. The account itself is kept.
+          </>
+        ),
+        renderDialog: (open, close) => (
+          <RemoveUserAccessDialog
+            user={user}
+            open={open}
+            onClose={close}
+            onRemoved={() => {
+              refreshEntity?.();
+              refreshActions?.();
+            }}
+          />
+        ),
+      },
     ],
-    [user.id, user.identifier, impact, blocked, ikApi, afterDelete],
+    [user, impact, blocked, ikApi, afterDelete, refreshEntity, refreshActions],
   );
 
   return <DangerZoneCard dangerZoneActions={actions} />;

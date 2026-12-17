@@ -38,6 +38,19 @@ class UserDeletionImpactType:
     blocking: list[UserDeletionImpactItemType]
 
 
+@strawberry.type
+class UserAccessRemovalItemType:
+    category: str
+    count: int
+    ids: list[str]
+
+
+@strawberry.type
+class UserAccessRemovalType:
+    account_ids: list[uuid.UUID]
+    removed: list[UserAccessRemovalItemType]
+
+
 @user_mapper.type(User)
 class UserType:
     __exclude__ = ["password", "secondary_accounts", "primary_account", "meta"]

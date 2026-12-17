@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 
+from core.users.schema import UserAccessRemoval, UserAccessRemovalItem
 from graphql_api.schema import schema
 
 CREATE_USER_MUTATION = """
@@ -272,3 +273,82 @@ class TestUnlinkUserAccountMutation:
         assert result.errors is not None
         assert any("Access denied" in error.message for error in result.errors)
         mock_user_service.unlink_accounts.assert_not_awaited()
+
+
+REMOVE_USER_ACCESS_MUTATION = """
+    mutation RemoveUserAccess($id: UUID!) {
+        removeUserAccess(id: $id) {
+            accountIds
+            removed { category count ids }
+        }
+    }
+"""
+
+
+class TestRemoveUserAccessMutation:
+    @pytest.mark.asyncio
+    @patch("graphql_api.helpers.user_is_super_admin", new_callable=AsyncMock)
+    @patch("graphql_api.modules.user.mutations.get_user_service")
+    async def test_remove_user_access_returns_summary(
+        self,
+        mock_get_service,
+        mock_is_super_admin,
+        mock_user_service,
+        mocked_user_response,
+    ):
+        mock_is_super_admin.return_value = True
+        user_id = uuid4()
+        project_id = str(uuid4())
+        mock_user_service.remove_access = AsyncMock(
+            return_value=UserAccessRemoval(
+                account_ids=[user_id],
+                removed=[
+                    UserAccessRemovalItem(category="policies", count=0, ids=[]),
+                    UserAccessRemovalItem(category="project_owners", count=1, ids=[project_id]),
+                ],
+            )
+        )
+        mock_get_service.return_value = mock_user_service
+
+        result = await schema.execute(
+            REMOVE_USER_ACCESS_MUTATION,
+            variable_values={"id": str(user_id)},
+            context_value=make_context(mocked_user_response),
+        )
+
+        assert result.errors is None
+        assert result.data == {
+            "removeUserAccess": {
+                "accountIds": [str(user_id)],
+                "removed": [
+                    {"category": "policies", "count": 0, "ids": []},
+                    {"category": "project_owners", "count": 1, "ids": [project_id]},
+                ],
+            }
+        }
+        mock_user_service.remove_access.assert_awaited_once_with(user_id=user_id, requester=mocked_user_response)
+
+    @pytest.mark.asyncio
+    @patch("graphql_api.helpers.user_is_super_admin", new_callable=AsyncMock)
+    @patch("graphql_api.modules.user.mutations.get_user_service")
+    async def test_remove_user_access_requires_super_admin(
+        self,
+        mock_get_service,
+        mock_is_super_admin,
+        mock_user_service,
+        mocked_user_response,
+    ):
+        mock_is_super_admin.return_value = False
+        mock_user_service.remove_access = AsyncMock()
+        mock_get_service.return_value = mock_user_service
+
+        result = await schema.execute(
+            REMOVE_USER_ACCESS_MUTATION,
+            variable_values={"id": str(uuid4())},
+            context_value=make_context(mocked_user_response),
+        )
+
+        assert result.data is None or result.data["removeUserAccess"] is None
+        assert result.errors is not None
+        assert any("Access denied" in error.message for error in result.errors)
+        mock_user_service.remove_access.assert_not_awaited()

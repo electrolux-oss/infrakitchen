@@ -8,11 +8,22 @@ import { UserAvatar } from "./UserAvatar";
 /** Default number of avatars rendered before collapsing into a "+N" toggle. */
 const DEFAULT_MAX_AVATARS = 3;
 
+interface SortableUser {
+  identifier?: string | null;
+  deactivated?: boolean | null;
+}
+
+/** Active users first, deactivated users last; each group sorted by identifier. */
+export const compareUsersActiveFirst = (a: SortableUser, b: SortableUser) =>
+  Number(Boolean(a.deactivated)) - Number(Boolean(b.deactivated)) ||
+  (a.identifier ?? "").localeCompare(b.identifier ?? "");
+
 export interface UserAvatarListProps {
   /** Users to show as clickable avatar circles. Nullish entries are skipped. */
   users?: Array<{
     id?: string | null;
     identifier?: string | null;
+    deactivated?: boolean | null;
   } | null> | null;
   /**
    * Maximum number of avatars rendered before collapsing the rest behind a
@@ -23,7 +34,7 @@ export interface UserAvatarListProps {
 
 /**
  * A wrapping row of user avatars that link to each user's page.
- * Users are sorted by identifier; longer lists collapse behind a "+N" button
+ * Users are sorted by identifier, deactivated users last; longer lists collapse behind a "+N" button
  * that expands to show every user until a click elsewhere collapses it again.
  */
 export const UserAvatarList = ({
@@ -33,10 +44,15 @@ export const UserAvatarList = ({
   const [expanded, setExpanded] = useState(false);
   const list = (users ?? [])
     .filter(
-      (user): user is { id?: string | null; identifier?: string | null } =>
-        Boolean(user),
+      (
+        user,
+      ): user is {
+        id?: string | null;
+        identifier?: string | null;
+        deactivated?: boolean | null;
+      } => Boolean(user),
     )
-    .sort((a, b) => (a.identifier ?? "").localeCompare(b.identifier ?? ""));
+    .sort(compareUsersActiveFirst);
   if (list.length === 0) {
     return null;
   }
@@ -53,6 +69,7 @@ export const UserAvatarList = ({
             key={user.id ?? user.identifier}
             id={user.id ?? undefined}
             identifier={user.identifier ?? undefined}
+            deactivated={Boolean(user.deactivated)}
           />
         ))}
         {expanded &&
@@ -65,6 +82,7 @@ export const UserAvatarList = ({
               <UserAvatar
                 id={user.id ?? undefined}
                 identifier={user.identifier ?? undefined}
+                deactivated={Boolean(user.deactivated)}
               />
             </span>
           ))}

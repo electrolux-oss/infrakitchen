@@ -8,6 +8,7 @@ import { useConfig } from "../../../common/context/ConfigContext";
 import { notify, notifyError } from "../../../common/hooks/useNotification";
 import { IkEntity } from "../../../types";
 import { Button } from "../../../ui";
+import { ACTIVE_USERS_FILTER } from "../../../users/graphql";
 import { ASSIGN_USER_TO_ROLE_MUTATION } from "../../graphql/mutations";
 
 interface RoleCreateProps {
@@ -108,6 +109,7 @@ export const AssignUserToRole = (props: RoleCreateProps) => {
                 {...field}
                 ikApi={ikApi}
                 entity_name="users"
+                filter={ACTIVE_USERS_FILTER}
                 showFields={["identifier", "provider"]}
                 searchField="identifier"
                 error={!!errors.userId}

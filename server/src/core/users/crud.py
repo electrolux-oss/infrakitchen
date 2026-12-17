@@ -16,6 +16,7 @@ from core.database import (
 )
 from core.utils.model_tools import is_valid_uuid
 
+from .accounts import get_linked_account_ids, get_primary_account_ids
 from .model import User
 from .query_options import build_user_query_options
 
@@ -35,6 +36,9 @@ USER_OWNED_TABLES = frozenset(
 )
 
 ReferencePolicy = Literal["delete", "clear", "block"]
+
+# Categories removed by "Remove access", in the order they are reported
+ACCESS_CATEGORIES = ("policies", "project_owners", "service_owners", "subscriptions", "personal_access_tokens")
 
 
 @dataclass(frozen=True)
@@ -182,6 +186,60 @@ class UserCRUD:
                     update(ref.table).where(ref.column == user_id).values({ref.column.name: None})
                 )
         await self.session.execute(text("DELETE FROM casbin_rules WHERE v0 = :subject"), {"subject": f"user:{user_id}"})
+
+    async def get_account_group_ids(self, user_id: UUID) -> list[UUID]:
+        """The primary account of the user followed by every account linked to it."""
+        primary_id = (await get_primary_account_ids(self.session, {user_id})).get(user_id, user_id)
+        linked = (await get_linked_account_ids(self.session, {primary_id})).get(primary_id, [])
+        return [primary_id, *sorted(set(linked) - {primary_id}, key=str)]
+
+    async def delete_user_access(self, user_ids: list[UUID]) -> dict[str, list[str]]:
+        """
+        Delete the policies, ownerships, subscriptions and personal access tokens of the users.
+        Returns the identifiers of the removed rows per category (see ACCESS_CATEGORIES).
+        """
+        tables = Base.metadata.tables
+        removed: dict[str, list[str]] = {}
+
+        rules = tables["casbin_rules"]
+        values = [rules.c.v0, rules.c.v1, rules.c.v2, rules.c.v3, rules.c.v4, rules.c.v5]
+        result = await self.session.execute(
+            delete(rules)
+            .where(rules.c.v0.in_([f"user:{user_id}" for user_id in user_ids]))
+            .returning(rules.c.ptype, *values)
+        )
+        policies: list[str] = []
+        for row in result.all():
+            parts: list[str] = []
+            for value in row:
+                if value is None:
+                    break
+                parts.append(value)
+            policies.append(", ".join(parts))
+        removed["policies"] = sorted(policies)
+
+        for table_name, entity_column in (("project_owners", "project_id"), ("service_owners", "service_id")):
+            table = tables[table_name]
+            result = await self.session.execute(
+                delete(table).where(table.c.user_id.in_(user_ids)).returning(table.c[entity_column])
+            )
+            removed[table_name] = sorted({str(entity_id) for entity_id in result.scalars().all()})
+
+        subscriptions = tables["subscriptions"]
+        result = await self.session.execute(
+            delete(subscriptions)
+            .where(subscriptions.c.user_id.in_(user_ids))
+            .returning(subscriptions.c.entity_type, subscriptions.c.entity_id)
+        )
+        removed["subscriptions"] = sorted(
+            f"{entity_type}:{entity_id or '*'}" for entity_type, entity_id in result.all()
+        )
+
+        tokens = tables["personal_access_tokens"]
+        result = await self.session.execute(delete(tokens).where(tokens.c.user_id.in_(user_ids)).returning(tokens.c.id))
+        removed["personal_access_tokens"] = sorted(str(token_id) for token_id in result.scalars().all())
+
+        return removed
 
     async def refresh(self, user: User) -> None:
         await self.session.refresh(user)
