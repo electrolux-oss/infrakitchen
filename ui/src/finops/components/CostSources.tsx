@@ -78,7 +78,9 @@ const syncedMonths = (source: CostSource, mode: SyncMode) =>
 
 const rangeLabel = (from: string, to: string) => {
   const label = (value: string) =>
-    formatMonth(new Date(Number(value.slice(0, 4)), Number(value.slice(5)) - 1));
+    formatMonth(
+      new Date(Number(value.slice(0, 4)), Number(value.slice(5)) - 1),
+    );
   return from === to ? label(from) : `${label(from)} to ${label(to)}`;
 };
 

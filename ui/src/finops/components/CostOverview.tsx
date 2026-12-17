@@ -10,6 +10,7 @@ import { useSearchParams } from "react-router";
 
 import { useConfig } from "../../common";
 import { notifyError } from "../../common/hooks/useNotification";
+import { ProviderIcon } from "../../icons/Icons";
 import {
   Alert,
   Button,
@@ -264,7 +265,12 @@ function CostTable({ report }: { report: CostReport }) {
                     </span>
                   </TableCell>
                   {showProvider ? (
-                    <TableCell>{providerName(item.provider)}</TableCell>
+                    <TableCell>
+                      <span className="flex items-center gap-2">
+                        <ProviderIcon provider={item.provider} />
+                        {providerName(item.provider)}
+                      </span>
+                    </TableCell>
                   ) : null}
                   <TableCell>
                     <Sparkline

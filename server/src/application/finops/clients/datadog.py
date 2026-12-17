@@ -101,13 +101,14 @@ class DatadogCostClient(CostClient[DatadogCostSettings]):
             "view": self.settings.view,
         }
         async with httpx.AsyncClient(headers=client.headers, timeout=60) as http:
-            for attempt in range(RATE_LIMIT_RETRIES + 1):
-                response = await http.get(f"{base_url}/api/v2/usage/{endpoint}", params=params)
-                if response.status_code != 429 or attempt == RATE_LIMIT_RETRIES:
+            response = await http.get(f"{base_url}/api/v2/usage/{endpoint}", params=params)
+            for _ in range(RATE_LIMIT_RETRIES):
+                if response.status_code != 429:
                     break
                 wait = min(rate_limit_wait(response), MAX_RATE_LIMIT_WAIT)
                 self.logger.warning(f"Datadog rate limit reached, retrying in {wait} seconds")
                 await asyncio.sleep(wait)
+                response = await http.get(f"{base_url}/api/v2/usage/{endpoint}", params=params)
         DatadogClient._error_handling(response)  # pyright: ignore[reportPrivateUsage]
         return list(response.json().get("data") or [])
 
