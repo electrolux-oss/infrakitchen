@@ -11,6 +11,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from sqlalchemy import func, select
 
+from application.finops.sync.scheduler import enqueue_due_syncs
 from application.logger import change_logger
 from application.resource_drifts.dependencies import get_drift_settings_service
 from application.resources.crud import ResourceCRUD
@@ -34,10 +35,9 @@ from core.workers.crud import WorkerCRUD
 from core.workers.service import WorkerService
 from core.users.crud import UserCRUD
 from core.users.model import UserDTO
-from core.users.schema import UserCreateWithProvider
 from core.users.service import UserService
+from core.users.system import SYSTEM_USER_PROVIDER, get_or_create_system_user
 from core.utils.event_sender import EventSender
-from core.utils.model_tools import model_db_dump
 from core.pubsub import EVENTS_RESYNC
 from core.utils.event_stream_manager import consume_events
 
@@ -51,12 +51,14 @@ TASK_QUEUE_CLEANUP_JOB_ID = "task_queue_cleanup"
 WORKER_AUTOSCALER_JOB_ID = "worker_autoscaler"
 WORKER_OFFLINE_JOB_ID = "worker_offline_check"
 DRIFT_CHECK_JOB_ID = "drift_check"
+FINOPS_SYNC_JOB_ID = "finops_cost_sync"
 INTERNAL_JOB_IDS = {
     POLL_JOB_ID,
     TASK_QUEUE_CLEANUP_JOB_ID,
     WORKER_AUTOSCALER_JOB_ID,
     WORKER_OFFLINE_JOB_ID,
     DRIFT_CHECK_JOB_ID,
+    FINOPS_SYNC_JOB_ID,
 }
 # How often the drift job looks for resources that are due; the check interval is a drift setting
 DRIFT_CHECK_JOB_MINUTES = 15
@@ -66,7 +68,7 @@ DRIFT_CHECK_JOB_MINUTES = 15
 DRIFT_CHECK_PRIORITY = -1
 DRIFT_MAX_ACTIVE_CHECKS = 50
 DRIFT_SYSTEM_USER_IDENTIFIER = "drift_detection"
-DRIFT_SYSTEM_USER_PROVIDER = "system"
+DRIFT_SYSTEM_USER_PROVIDER = SYSTEM_USER_PROVIDER
 # two scheduler replicas must not queue the same checks
 DRIFT_SCHEDULER_LOCK = "drift_check_scheduler"
 ENTITY_ACTION_JOB_PREFIX = "entity_action:"
@@ -341,6 +343,18 @@ def schedule_worker_autoscaler_job(scheduler: AsyncIOScheduler):
     )
 
 
+def schedule_finops_sync_job(scheduler: AsyncIOScheduler):
+    """Schedules the job that queues cost syncs for the due cost sources; it does nothing while FinOps is off."""
+    scheduler.add_job(
+        enqueue_due_syncs,
+        trigger=IntervalTrigger(minutes=30),
+        id=FINOPS_SYNC_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 async def start_worker_autoscaler_listener(scheduler: AsyncIOScheduler):
     """Run the worker autoscaler soon after tasks are enqueued instead of waiting for its interval."""
     settings = Settings()
@@ -366,30 +380,16 @@ async def get_drift_system_user() -> UserDTO:
     on every run (at most every DRIFT_CHECK_JOB_MINUTES), so a changed or recreated user is picked up.
     """
     async with get_async_session() as session:
-        crud = UserCRUD(session=session)
-        # looked up with its provider: a user of a real provider may have the same identifier
-        user = await crud.get_one(
-            filter={"identifier": DRIFT_SYSTEM_USER_IDENTIFIER, "provider": DRIFT_SYSTEM_USER_PROVIDER}
+        user = await get_or_create_system_user(
+            session,
+            identifier=DRIFT_SYSTEM_USER_IDENTIFIER,
+            first_name="Drift",
+            last_name="Detection",
+            display_name="Drift detection (system)",
+            description="Runs the scheduled drift checks",
         )
-        if user is None:
-            created = await crud.create(
-                model_db_dump(
-                    UserCreateWithProvider(
-                        identifier=DRIFT_SYSTEM_USER_IDENTIFIER,
-                        email=None,
-                        first_name="Drift",
-                        last_name="Detection",
-                        display_name="Drift detection (system)",
-                        description="Runs the scheduled drift checks",
-                        provider=DRIFT_SYSTEM_USER_PROVIDER,
-                    )
-                )
-            )
-            user = await crud.get_by_id(created.id)
-            await session.commit()
-        if user is None:
-            raise RuntimeError("The drift detection user was not created")
-        return UserDTO.model_validate(user)
+        await session.commit()
+        return user
 
 
 async def enqueue_drift_checks(event_sender: EventSender) -> int:
@@ -489,6 +489,7 @@ async def setup_scheduler() -> tuple[AsyncIOScheduler, list["asyncio.Task[None]"
     schedule_worker_autoscaler_job(scheduler=scheduler)
     schedule_worker_offline_job(scheduler=scheduler)
     schedule_drift_check_job(scheduler=scheduler, event_sender=event_sender)
+    schedule_finops_sync_job(scheduler=scheduler)
 
     scheduler.start()
     logger.info("Scheduler started")

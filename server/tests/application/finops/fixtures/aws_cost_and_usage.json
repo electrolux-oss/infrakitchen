@@ -1,0 +1,59 @@
+[
+  {
+    "GroupDefinitions": [
+      {"Type": "DIMENSION", "Key": "LINKED_ACCOUNT"},
+      {"Type": "DIMENSION", "Key": "SERVICE"}
+    ],
+    "ResultsByTime": [
+      {
+        "TimePeriod": {"Start": "2026-10-01", "End": "2026-10-02"},
+        "Total": {},
+        "Groups": [
+          {
+            "Keys": ["123456789012", "Amazon Elastic Compute Cloud - Compute"],
+            "Metrics": {"UnblendedCost": {"Amount": "12.3456789", "Unit": "USD"}}
+          },
+          {
+            "Keys": ["123456789012", "Amazon Simple Storage Service"],
+            "Metrics": {"UnblendedCost": {"Amount": "0", "Unit": "USD"}}
+          }
+        ],
+        "Estimated": false
+      }
+    ],
+    "DimensionValueAttributes": [
+      {"Value": "123456789012", "Attributes": {"description": "production"}}
+    ],
+    "NextPageToken": "page-2"
+  },
+  {
+    "GroupDefinitions": [
+      {"Type": "DIMENSION", "Key": "LINKED_ACCOUNT"},
+      {"Type": "DIMENSION", "Key": "SERVICE"}
+    ],
+    "ResultsByTime": [
+      {
+        "TimePeriod": {"Start": "2026-10-02", "End": "2026-10-03"},
+        "Total": {},
+        "Groups": [
+          {
+            "Keys": ["123456789012", "AWS Lambda"],
+            "Metrics": {"UnblendedCost": {"Amount": "1.5", "Unit": "USD"}}
+          },
+          {
+            "Keys": ["210987654321", "Amazon Relational Database Service"],
+            "Metrics": {"UnblendedCost": {"Amount": "7.25", "Unit": "USD"}}
+          },
+          {
+            "Keys": ["123456789012", "Some Brand New Service"],
+            "Metrics": {"UnblendedCost": {"Amount": "0.01", "Unit": "USD"}}
+          }
+        ],
+        "Estimated": true
+      }
+    ],
+    "DimensionValueAttributes": [
+      {"Value": "210987654321", "Attributes": {"description": "staging"}}
+    ]
+  }
+]

@@ -4,7 +4,7 @@ import socket
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from datetime import datetime, UTC
+from datetime import date, datetime, UTC
 from typing import Any, Literal
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
 from application.executors.task import ExecutorTask
+from application.finops.sync.task import FinopsSyncTask, get_finops_sync_task
 from application.resources.task import ResourceTask
 from application.service_builds.task import ServiceBuildTask, get_service_build_task
 from application.source_code_versions.task import SourceCodeVersionTask
@@ -92,6 +93,7 @@ TaskController = (
     | WorkflowTask
     | ToolTask
     | ServiceBuildTask
+    | FinopsSyncTask
 )
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
@@ -459,6 +461,8 @@ class TaskWorker:
             step_id=item.payload.get("step_id"),
             resource_id=item.payload.get("resource_id"),
             step_status=item.payload.get("step_status"),
+            date_from=item.payload.get("date_from"),
+            date_to=item.payload.get("date_to"),
         )
 
     async def process_scheduler_job(self, session: AsyncSession, item: TaskQueueItemDTO) -> None:
@@ -517,6 +521,8 @@ class TaskWorker:
         step_id: str | None = None,
         resource_id: str | None = None,
         step_status: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
     ) -> TaskController:
         match entity_controller:
             case "source_code":
@@ -601,6 +607,17 @@ class TaskWorker:
                     action=action,
                     trace_id=trace_id,
                     audit_log_id=audit_log_id,
+                )
+            case "finops_cost_source":
+                return await get_finops_sync_task(
+                    session=session,
+                    obj_id=obj_id,
+                    user=user,
+                    action=action,
+                    trace_id=trace_id,
+                    audit_log_id=audit_log_id,
+                    date_from=date.fromisoformat(date_from) if date_from else None,
+                    date_to=date.fromisoformat(date_to) if date_to else None,
                 )
             case _:
                 raise CannotProceed(f"Unknown entity controller: {entity_controller}")

@@ -27,6 +27,7 @@ from .announcements import Announcement
 from .services import ServiceDTO
 from .service_builds import ServiceBuild
 from .worker_templates import WorkerTemplateDTO
+from .finops import FinopsBudget, FinopsCostItemDaily, FinopsCostItemMonthly, FinopsCostSource
 from .worker_templates.routing import register_task_router
 
 # Every routed entity's model is imported by now
@@ -64,4 +65,8 @@ __all__ = [
     "ServiceDTO",
     "ServiceBuild",
     "WorkerTemplateDTO",
+    "FinopsBudget",
+    "FinopsCostSource",
+    "FinopsCostItemDaily",
+    "FinopsCostItemMonthly",
 ]

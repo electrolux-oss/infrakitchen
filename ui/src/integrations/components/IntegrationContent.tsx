@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { useConfig } from "../../common";
 import { Audit } from "../../common/components/activity/Audit";
 import { DangerZoneCard } from "../../common/components/cards/DangerZoneCard";
 import { EntitySidebarLayout } from "../../common/components/cards/EntitySidebar";
@@ -9,7 +10,10 @@ import {
 } from "../../common/components/cards/TabbedContent";
 import { CountLabel } from "../../common/components/labels";
 import { useEntityProvider } from "../../common/context/EntityContext";
+import { usePermissionProvider } from "../../common/context/PermissionContext";
 import { EntityExecutors } from "../../executors/components/EntityExecutors";
+import { IntegrationCosts } from "../../finops/components/IntegrationCosts";
+import { isCostProvider } from "../../finops/constants";
 import { EntityResources } from "../../resources/components/EntityResources";
 import { Revision } from "../../revision/Revision";
 import { EntityStorages } from "../../storages/components/EntityStorages";
@@ -22,6 +26,8 @@ import { IntegrationWorkspaceDependencies } from "./IntegrationWorkspaceDependen
 
 export const IntegrationContent = () => {
   const { entity, userEntityPermissions } = useEntityProvider();
+  const { globalConfig } = useConfig();
+  const { checkActionPermission } = usePermissionProvider();
   const fixedFilters = useMemo(
     () => ({ integration_ids__any: [entity?.id] }),
     [entity?.id],
@@ -31,6 +37,14 @@ export const IntegrationContent = () => {
   const isGit = entity.integrationType === "git";
   const isCloud = entity.integrationType === "cloud";
   const isContainerRegistry = entity.integrationType === "container_registry";
+  // Gated here, not by the tab's requiredPermission: TabbedContent lets
+  // userEntityPermissions on the integration override it, but the cost
+  // queries check the global api:cost permission.
+  const hasCosts =
+    isCloud &&
+    !!globalConfig?.finops &&
+    isCostProvider(entity.integrationProvider) &&
+    checkActionPermission("api:cost", "read");
 
   const tabs: TabDefinition[] = [
     {
@@ -78,6 +92,14 @@ export const IntegrationContent = () => {
                 filterStorageKey="filter_integration_resources"
               />
             ),
+          },
+        ]
+      : []),
+    ...(hasCosts
+      ? [
+          {
+            label: "Costs",
+            content: <IntegrationCosts integrationId={entity.id} />,
           },
         ]
       : []),

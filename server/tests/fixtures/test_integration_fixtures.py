@@ -26,6 +26,7 @@ def mock_integration_crud():
     crud.patch = AsyncMock()
     crud.delete = AsyncMock()
     crud.get_dependencies = AsyncMock()
+    crud.is_cost_source = AsyncMock(return_value=False)
     crud.session = Mock()
     crud.session.flush = AsyncMock()
     return crud
