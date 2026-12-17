@@ -334,7 +334,11 @@ class TestFinopsSyncTask:
         task = self.make_task(synced_source)
         client = Mock(prepare=AsyncMock(), collect=AsyncMock(return_value=[]))
         client_class = Mock(return_value=client, default_backfill_months=12)
-        cost_items = Mock(replace_window=AsyncMock(return_value=3), date_range=AsyncMock(return_value=(None, None)))
+        cost_items = Mock(
+            replace_window=AsyncMock(return_value=3),
+            date_range=AsyncMock(return_value=(None, None)),
+            has_rows=AsyncMock(return_value=False),
+        )
 
         with (
             patch("application.finops.sync.task.get_cost_client_class", return_value=client_class),
@@ -355,7 +359,11 @@ class TestFinopsSyncTask:
         task = self.make_task(synced_source, date_from=date(2026, 9, 1), date_to=date(2026, 10, 1))
         client = Mock(prepare=AsyncMock(), collect=AsyncMock(return_value=[]))
         client_class = Mock(return_value=client, default_backfill_months=12)
-        cost_items = Mock(replace_window=AsyncMock(return_value=3), date_range=AsyncMock(return_value=(None, None)))
+        cost_items = Mock(
+            replace_window=AsyncMock(return_value=3),
+            date_range=AsyncMock(return_value=(None, None)),
+            has_rows=AsyncMock(return_value=False),
+        )
 
         with (
             patch("application.finops.sync.task.get_cost_client_class", return_value=client_class),
@@ -379,7 +387,11 @@ class TestFinopsSyncTask:
         client_class = Mock(
             return_value=Mock(prepare=AsyncMock(), collect=AsyncMock(return_value=[])), default_backfill_months=12
         )
-        cost_items = Mock(replace_window=AsyncMock(return_value=0), date_range=AsyncMock(return_value=(None, None)))
+        cost_items = Mock(
+            replace_window=AsyncMock(return_value=0),
+            date_range=AsyncMock(return_value=(None, None)),
+            has_rows=AsyncMock(return_value=False),
+        )
 
         with (
             patch("application.finops.sync.task.get_cost_client_class", return_value=client_class),
@@ -393,6 +405,29 @@ class TestFinopsSyncTask:
 
         assert cost_items.replace_window.await_args_list[0].args[1] == date(2026, 9, 1)
         assert cost_items.replace_window.await_count == 3
+
+    async def test_month_without_costs_keeps_the_stored_costs(self, synced_source):
+        task = self.make_task(synced_source)
+        client = Mock(prepare=AsyncMock(), collect=AsyncMock(return_value=[]))
+        client_class = Mock(return_value=client, default_backfill_months=12)
+        cost_items = Mock(
+            replace_window=AsyncMock(return_value=0),
+            date_range=AsyncMock(return_value=(None, None)),
+            has_rows=AsyncMock(return_value=True),
+        )
+
+        with (
+            patch("application.finops.sync.task.get_cost_client_class", return_value=client_class),
+            patch("application.finops.sync.task.CostItemCRUD", return_value=cost_items),
+            patch("application.finops.sync.task.CloudApiManager") as manager,
+            patch("application.finops.sync.task.datetime") as mocked_datetime,
+        ):
+            manager.return_value.get_cloud_credentials = AsyncMock()
+            mocked_datetime.now.return_value = datetime(2026, 11, 2, tzinfo=UTC)
+            await task.start_pipeline()
+
+        cost_items.replace_window.assert_not_awaited()
+        assert synced_source.sync_status == SyncStatus.OK
 
     async def test_make_failed_keeps_error(self, synced_source):
         task = self.make_task(synced_source)

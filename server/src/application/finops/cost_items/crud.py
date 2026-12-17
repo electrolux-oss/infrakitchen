@@ -59,6 +59,18 @@ class CostItemCRUD:
         await self.rebuild_monthly(cost_source_id, month_start(start), end)
         return len(values)
 
+    async def has_rows(self, cost_source_id: UUID, start: date, end: date) -> bool:
+        result = await self.session.execute(
+            select(FinopsCostItemDaily.id)
+            .where(
+                FinopsCostItemDaily.cost_source_id == cost_source_id,
+                FinopsCostItemDaily.usage_date >= start,
+                FinopsCostItemDaily.usage_date < end,
+            )
+            .limit(1)
+        )
+        return result.first() is not None
+
     async def rebuild_monthly(self, cost_source_id: UUID, first_month: date, end: date) -> None:
         """Sum the daily costs of the months from ``first_month`` to the month before ``end``."""
         _ = await self.session.execute(

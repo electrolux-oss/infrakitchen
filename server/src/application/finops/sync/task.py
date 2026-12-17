@@ -117,6 +117,12 @@ class FinopsSyncTask:
             await self.prepare(client, start, end)
             for chunk_start, chunk_end in month_chunks(start, end):
                 rows = await self.collect(client, chunk_start, chunk_end)
+                if not rows and await cost_items.has_rows(source.id, chunk_start, chunk_end):
+                    # the provider may no longer return a month it returned before, keep what is stored
+                    self.logger.warning(
+                        f"The provider returned no costs for {chunk_start:%Y-%m}, the stored costs are kept"
+                    )
+                    continue
                 stored = await cost_items.replace_window(source.id, chunk_start, chunk_end, rows)
                 await self.session.commit()
                 total += stored
