@@ -478,6 +478,36 @@ async def test_validate_resource_variables_patch_inherited_ignores_user_value(re
 
 
 @pytest.mark.asyncio
+async def test_validate_resource_variables_inherited_required_without_parent_value():
+    schema = [ResourceVariableSchema(name="vpc_id", type="string", required=True, inherited_from="network")]
+    resource = ResourceCreate(name="test", template_id=uuid4(), variables=[Variables(name="vpc_id", value="vpc-user")])
+
+    with pytest.raises(ValueError, match=r"Variable 'vpc_id' takes its value from network, which has no value"):
+        await validate_resource_variables_on_create(schema, resource, [])
+
+
+@pytest.mark.asyncio
+async def test_validate_resource_variables_inherited_optional_without_parent_value():
+    schema = [ResourceVariableSchema(name="vpc_id", type="string", inherited_from="network")]
+    resource = ResourceCreate(name="test", template_id=uuid4(), variables=[Variables(name="vpc_id", value="vpc-user")])
+
+    await validate_resource_variables_on_create(schema, resource, [])
+
+    assert {v.name: v.value for v in resource.variables} == {"vpc_id": None}
+
+
+@pytest.mark.asyncio
+async def test_validate_resource_variables_patch_inherited_required_without_parent_value(resource_response):
+    schema = [ResourceVariableSchema(name="vpc_id", type="string", required=True, inherited_from="network")]
+    old = resource_response
+    old.variables = [Variables(name="vpc_id", value="vpc-user")]
+    update = ResourceUpdate(variables=[Variables(name="vpc_id", value="vpc-user")])
+
+    with pytest.raises(ValueError, match=r"Variable 'vpc_id' takes its value from network, which has no value"):
+        await update_resource_variables_on_patch(schema, old, update)
+
+
+@pytest.mark.asyncio
 async def test_validate_resource_variables_patch_inherited_frozen_new_parent_value(resource_response):
     schema = [
         ResourceVariableSchema(name="vpc_id", type="string", value="vpc-new", inherited_from="network", frozen=True)

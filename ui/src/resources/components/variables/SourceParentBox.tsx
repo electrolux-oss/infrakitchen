@@ -1,5 +1,7 @@
 import { ReactNode } from "react";
 
+import { Label } from "../../../ui/Label";
+
 export interface SourceReference {
   referenceTemplateId: string;
   inputConfigName: string;
@@ -82,18 +84,23 @@ export const SourceParentBox = ({
   templateName,
   references,
   picker,
+  required = false,
   children,
 }: {
   templateName: string;
   references: GroupedReference[];
   picker: ReactNode;
+  required?: boolean;
   children?: ReactNode;
 }) => (
   <section
     aria-label={`Inputs from ${templateName}`}
     className="mb-4 rounded-surface border border-divider p-4"
   >
-    <p className="m-0 text-subtitle2 font-semibold text-fg">{templateName}</p>
+    <div className="flex items-start justify-between gap-2">
+      <p className="m-0 text-subtitle2 font-semibold text-fg">{templateName}</p>
+      {required && <Label size="small" tone="warning" label="Required" />}
+    </div>
     <p className="m-0 mt-0.5 text-caption text-fg-muted">
       {describeProvidedInputs(references)}
     </p>

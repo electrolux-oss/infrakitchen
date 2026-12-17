@@ -30,6 +30,7 @@ export interface ResourceVariableRowProps {
   /** Optional content to render instead of the default ResourceVariableInput */
   children?: ReactNode;
   inheritedVia?: string;
+  awaitingParent?: string;
   savedValue?: { value: any };
 }
 
@@ -43,11 +44,13 @@ export const ResourceVariableRow = ({
   hasDefault = false,
   children,
   inheritedVia,
+  awaitingParent,
   savedValue,
 }: ResourceVariableRowProps) => {
   const isDeleted = status === "deleted";
   const isNew = status === "new";
   const inheritedFrom = variable.inheritedFrom;
+  const parentLocked = !!inheritedFrom || !!awaitingParent;
   const configSource = inheritedFrom ? null : variable.configSource;
   const differsFromInherited = !sameValue(field.value, variable.value);
   const [unlocked, setUnlocked] = useState(
@@ -88,7 +91,7 @@ export const ResourceVariableRow = ({
       className={
         hasDefault
           ? "bg-[rgba(237,108,2,0.04)] dark:bg-[rgba(255,167,38,0.08)]"
-          : inheritedFrom || configLocked
+          : parentLocked || configLocked
             ? "bg-grey-50 dark:bg-white/5"
             : undefined
       }
@@ -125,7 +128,7 @@ export const ResourceVariableRow = ({
       <div ref={inputRef}>
         {children ?? (
           <ResourceVariableInput
-            isDisabled={isDisabled || !!inheritedFrom || configLocked}
+            isDisabled={isDisabled || parentLocked || configLocked}
             variable={variable}
             field={field}
             fieldState={fieldState}
@@ -139,6 +142,13 @@ export const ResourceVariableRow = ({
           {inheritedVia && inheritedVia !== inheritedFrom
             ? ` through ${inheritedVia}`
             : ""}
+          {variable.value == null ? ", which has no value for it yet" : ""}
+        </p>
+      )}
+      {!inheritedFrom && awaitingParent && (
+        <p className="m-0 mt-1 flex items-center gap-1 text-caption text-fg-muted">
+          <HeroLockClosedIcon fontSize="small" />
+          Read-only, set by the {awaitingParent} resource you pick
         </p>
       )}
       {parentChanged && savedValue && (
@@ -198,6 +208,7 @@ export const ResourceVariableForm = (props: {
   validationSummary?: string | null;
   validationRule?: ValidationRule | null;
   inheritedVia?: string;
+  awaitingParent?: string;
   savedValue?: { value: any };
 }) => {
   const {
@@ -208,6 +219,7 @@ export const ResourceVariableForm = (props: {
     validationSummary,
     validationRule,
     inheritedVia,
+    awaitingParent,
     savedValue,
   } = props;
   const { control } = useFormContext();
@@ -235,6 +247,7 @@ export const ResourceVariableForm = (props: {
           status={status}
           validationSummary={validationSummary}
           inheritedVia={inheritedVia}
+          awaitingParent={awaitingParent}
           savedValue={savedValue}
         />
       )}

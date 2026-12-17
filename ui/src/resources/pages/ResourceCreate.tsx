@@ -543,13 +543,19 @@ const ResourceCreatePageInner = () => {
       !sourcedInputs.has(variable.name),
   ).length;
 
-  const renderVariable = (key: string, index: number, inheritedVia?: string) =>
+  const renderVariable = (
+    key: string,
+    index: number,
+    inheritedVia?: string,
+    awaitingParent?: string,
+  ) =>
     schema?.[index] ? (
       <ResourceVariableForm
         key={key}
         index={index}
         variable={schema[index]}
         inheritedVia={inheritedVia}
+        awaitingParent={awaitingParent}
         validationSummary={
           validationRuleSummaryByVariable[schema[index].name] || null
         }
@@ -1123,6 +1129,7 @@ const ResourceCreatePageInner = () => {
                                     }
                                     filter={{ template_id: [parent.id] }}
                                     label={`Select Parent (${parent.name})`}
+                                    required
                                     multiple
                                     onChange={(selectedIds: string[]) => {
                                       setParentSelections((prev) => {
@@ -1248,6 +1255,7 @@ const ResourceCreatePageInner = () => {
                               value={parentSelections[String(parent.id)] || []}
                               filter={{ template_id: [parent.id] }}
                               label={label}
+                              required
                               multiple
                               onChange={(selectedIds: string[]) => {
                                 setParentSelections((prev) => {
@@ -1284,6 +1292,7 @@ const ResourceCreatePageInner = () => {
                                   <SourceParentBox
                                     key={parent.id}
                                     templateName={String(parent.name)}
+                                    required
                                     references={feeding(parent)}
                                     picker={renderPicker(
                                       parent,
@@ -1309,6 +1318,10 @@ const ResourceCreatePageInner = () => {
                                                 String(parent.id),
                                               ) || undefined
                                             : undefined,
+                                          parentSelections[String(parent.id)]
+                                            ?.length
+                                            ? undefined
+                                            : String(parent.name),
                                         );
                                       })}
                                   </SourceParentBox>

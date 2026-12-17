@@ -399,6 +399,14 @@ def get_resource_variable_schema(
     for ref in scv_template_references:
         refs_by_output[ref.output_config_name].append(ref)
 
+    for parent in parents:
+        for ref in scv_template_references:
+            if ref.reference_template_id != parent.template_id:
+                continue
+            variable = schema_by_name.get(ref.input_config_name)
+            if variable is not None:
+                variable.inherited_from = parent.name
+
     # Set default values from referenced parent resources.
     for parent in parents:
         if not parent.source_code_version_id:
@@ -455,6 +463,18 @@ def validate_variable_against_rules(variable_from_schema: ResourceVariableSchema
                 rule.target_type,
                 variable_from_schema.name,
             )
+
+
+def check_inherited_value_present(variable_from_schema: ResourceVariableSchema) -> None:
+    if (
+        variable_from_schema.inherited_from is not None
+        and variable_from_schema.required
+        and variable_from_schema.value is None
+    ):
+        raise ValueError(
+            f"Variable '{variable_from_schema.name}' takes its value from {variable_from_schema.inherited_from}, "
+            "which has no value for it yet."
+        )
 
 
 # check_required_variables and check_variable_type functions are used to validate the resource variables
@@ -555,6 +575,7 @@ async def validate_resource_variables_on_create(
 
         if variable.restricted or variable.inherited_from is not None:
             # If the variable is restricted, we do not allow changes and keep the original value
+            check_inherited_value_present(variable)
             validate_variable_against_rules(variable, variable.value)
             variables.append(
                 Variables(
@@ -658,6 +679,7 @@ async def update_resource_variables_on_patch(
                 and resource_variable.value != variable.value
             ):
                 raise ValueError(f"Variable '{variable.name}' is frozen and cannot take the parent's new value.")
+            check_inherited_value_present(variable)
             validate_variable_against_rules(variable, variable.value)
             variables.append(
                 Variables(
