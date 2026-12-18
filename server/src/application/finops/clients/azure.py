@@ -34,10 +34,6 @@ RETRY_AFTER_HEADERS = (
 )
 
 
-def convert_service_name(service: str) -> str:
-    return service.removeprefix("Azure").strip() or service
-
-
 def retry_delay(response: httpx.Response) -> float:
     for header in RETRY_AFTER_HEADERS:
         value = response.headers.get(header)
@@ -85,11 +81,10 @@ def transform_query_rows(pages: list[dict[str, Any]], subscription_id: str, subs
                     provider="azurerm",
                     account_id=subscription_id,
                     account_name=subscription_name,
-                    service=convert_service_name(service),
+                    service=service,
                     usage_date=usage_date,
                     # the query sums CostUSD, whatever the billing currency is
                     cost=cost,
-                    raw_service=service,
                 )
             )
     return rows

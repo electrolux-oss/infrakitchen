@@ -35,12 +35,6 @@ def parse_usage_date(value: str) -> date | None:
     return None
 
 
-def convert_service_name(sku: str) -> str:
-    """Readable SKU, e.g. "ATLAS_AWS_INSTANCE_M10" -> "AWS Instance M10"."""
-    name = sku.removeprefix("ATLAS_").replace("_", " ").strip()
-    return " ".join(word if word.isupper() and len(word) <= 3 else word.capitalize() for word in name.split())
-
-
 def parse_invoice_csv(content: str, start: date, end: date, include_credits: bool = False) -> list[CostRow]:
     rows: list[CostRow] = []
     header: list[str] | None = None
@@ -69,10 +63,9 @@ def parse_invoice_csv(content: str, start: date, end: date, include_credits: boo
                 provider="mongodb_atlas",
                 account_id=line.get("Project ID") or project,
                 account_name=project,
-                service=convert_service_name(sku),
+                service=sku,
                 usage_date=usage_date,
                 cost=cost,
-                raw_service=sku,
             )
         )
     return rows

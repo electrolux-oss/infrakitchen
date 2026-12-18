@@ -11,7 +11,6 @@ from sqlalchemy.dialects import postgresql
 
 from application.finops.clients.aws import (
     AwsCostClient,
-    convert_service_name,
     transform_cost_and_usage,
 )
 from application.finops.cost_items.schema import CostRow
@@ -85,19 +84,13 @@ class TestSyncWindow:
 
 
 class TestAwsClient:
-    def test_convert_service_name(self):
-        assert convert_service_name("Amazon Simple Storage Service") == "S3 (Simple Storage Service)"
-        assert convert_service_name("AWS Lambda") == "Lambda"
-        assert convert_service_name("Tax") == "Tax"
-
     def test_transform(self):
         rows = transform_cost_and_usage(load_fixture("aws_cost_and_usage.json"))
         assert len(rows) == 5
         first = rows[0]
         assert first.account_id == "123456789012"
         assert first.account_name == "production"
-        assert first.service == "EC2 - Instances"
-        assert first.raw_service == "Amazon Elastic Compute Cloud - Compute"
+        assert first.service == "Amazon Elastic Compute Cloud - Compute"
         assert first.usage_date == date(2026, 10, 1)
         assert first.cost == Decimal("12.3456789")
         # account names come from every page
@@ -113,7 +106,11 @@ class TestAwsClient:
         )
         rows = client.postprocess(transform_cost_and_usage(load_fixture("aws_cost_and_usage.json")))
         # zero cost and the excluded account are dropped
-        assert [row.service for row in rows] == ["EC2 - Instances", "Lambda", "Some Brand New Service"]
+        assert [row.service for row in rows] == [
+            "Amazon Elastic Compute Cloud - Compute",
+            "AWS Lambda",
+            "Some Brand New Service",
+        ]
 
     def test_account_include(self):
         client = AwsCostClient(

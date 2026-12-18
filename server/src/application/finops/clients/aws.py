@@ -16,31 +16,10 @@ from ..cost_items.schema import CostRow
 from ..cost_sources.schema import AwsCostSettings
 from .base import CostClient
 
-SERVICE_PREFIXES = ("Amazon", "AWS")
-SERVICE_ALIASES = {
-    "Elastic Compute Cloud - Compute": "EC2 - Instances",
-    "Virtual Private Cloud": "VPC (Virtual Private Cloud)",
-    "Relational Database Service": "RDS (Relational Database Service)",
-    "Simple Storage Service": "S3 (Simple Storage Service)",
-    "Managed Streaming for Apache Kafka": "MSK (Managed Streaming for Apache Kafka)",
-    "Elastic Container Service for Kubernetes": "EKS (Elastic Container Service for Kubernetes)",
-    "Elastic Container Service": "ECS (Elastic Container Service)",
-    "EC2 Container Registry (ECR)": "ECR (Elastic Container Registry)",
-    "Simple Queue Service": "SQS (Simple Queue Service)",
-    "Simple Notification Service": "SNS (Simple Notification Service)",
-    "Database Migration Service": "DMS (Database Migration Service)",
-}
+# amortized spreads upfront fees (Reserved Instances, Savings Plans) over the term, so daily costs match usage
+COST_METRIC = "AmortizedCost"
 # Cost Explorer has a single endpoint per partition
 PARTITION_REGIONS = {"aws-cn": "cn-northwest-1", "aws-us-gov": "us-gov-west-1"}
-
-
-def convert_service_name(service: str) -> str:
-    """Short service name, e.g. "Amazon Simple Storage Service" -> "S3 (Simple Storage Service)"."""
-    name = service
-    for prefix in SERVICE_PREFIXES:
-        if name.startswith(prefix):
-            name = name[len(prefix) :].strip()
-    return SERVICE_ALIASES.get(name, name)
 
 
 def account_names(pages: list[dict[str, Any]]) -> dict[str, str]:
@@ -54,7 +33,7 @@ def account_names(pages: list[dict[str, Any]]) -> dict[str, str]:
     return names
 
 
-def transform_cost_and_usage(pages: list[dict[str, Any]], metric: str = "UnblendedCost") -> list[CostRow]:
+def transform_cost_and_usage(pages: list[dict[str, Any]], metric: str = COST_METRIC) -> list[CostRow]:
     """Rows from GetCostAndUsage pages grouped by LINKED_ACCOUNT and SERVICE."""
     names = account_names(pages)
     rows: list[CostRow] = []
@@ -79,11 +58,10 @@ def transform_cost_and_usage(pages: list[dict[str, Any]], metric: str = "Unblend
                         provider="aws",
                         account_id=account_id,
                         account_name=names.get(account_id) or account_id,
-                        service=convert_service_name(service),
+                        service=service,
                         usage_date=usage_date,
                         cost=cost,
                         currency=amount.get("Unit") or "USD",
-                        raw_service=service,
                     )
                 )
     return rows
@@ -127,7 +105,7 @@ class AwsCostClient(CostClient[AwsCostSettings]):
                         {"Type": "DIMENSION", "Key": "LINKED_ACCOUNT"},
                         {"Type": "DIMENSION", "Key": "SERVICE"},
                     ],
-                    "Metrics": ["UnblendedCost"],
+                    "Metrics": [COST_METRIC],
                 }
                 if cost_filter is not None:
                     request["Filter"] = cost_filter

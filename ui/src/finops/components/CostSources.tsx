@@ -21,95 +21,66 @@ import {
   Alert,
   Button,
   Card,
-  FormControlLabel,
   IconButton,
-  Radio,
-  RadioGroup,
+  Label,
+  type LabelTone,
+  DataTable,
+  type DataTableColumn,
+  type SortModel,
   Spinner,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TextField,
   Tooltip,
 } from "../../ui";
-import { cn } from "../../utils/cn";
-import { SYNC_STATUS_LABELS, providerName } from "../constants";
 import {
+  SYNC_STATUS_LABELS,
+  COST_PROVIDERS,
+  ProviderLabel,
+  formatDateRange,
+  providerName,
+} from "../constants";
+import {
+  CLOUD_INTEGRATIONS_QUERY,
   COST_SOURCES_QUERY,
   CREATE_COST_SOURCE_MUTATION,
   DELETE_COST_SOURCE_MUTATION,
   SYNC_COST_SOURCE_MUTATION,
   UPDATE_COST_SOURCE_MUTATION,
 } from "../graphql";
-import { CostSource, SyncStatus } from "../types";
+import { CloudIntegrationOption, CostSource, SyncStatus } from "../types";
 
 import { CostSourceDialog, CostSourceFormValues } from "./CostSourceDialog";
+import { SyncDialog, type SyncRequest } from "./SyncDialog";
 
-const STATUS_CLASSES: Record<SyncStatus, string> = {
-  never: "text-fg-muted",
-  queued: "text-info",
-  in_progress: "text-info",
-  ok: "text-success",
-  error: "text-error",
+const STATUS_TONES: Record<SyncStatus, LabelTone> = {
+  never: "default",
+  queued: "info",
+  in_progress: "info",
+  ok: "success",
+  error: "error",
 };
 
 const POLL_INTERVAL_MS = 5000;
 
-const DEFAULT_BACKFILL_MONTHS: Record<string, number> = { azure: 11 };
-
-const formatMonth = (date: Date) =>
-  date.toLocaleDateString("en", { month: "long", year: "numeric" });
-
-type SyncMode = "recent" | "full" | "custom";
-
-const monthStart = (back: number) => {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth() - back, 1);
-};
-
-// mirrors the server: a source never synced is always fetched in full
-const syncedMonths = (source: CostSource, mode: SyncMode) =>
-  mode === "full" || (mode === "recent" && !source.lastSuccessAt)
-    ? (source.backfillMonths ?? DEFAULT_BACKFILL_MONTHS[source.provider] ?? 12)
-    : 1;
-
-const rangeLabel = (from: string, to: string) => {
-  const label = (value: string) =>
-    formatMonth(
-      new Date(Number(value.slice(0, 4)), Number(value.slice(5)) - 1),
-    );
-  return from === to ? label(from) : `${label(from)} to ${label(to)}`;
-};
-
-const modeRange = (source: CostSource, mode: SyncMode) => {
-  const months = syncedMonths(source, mode) + 1;
-  const range = rangeLabel(
-    toMonthValue(monthStart(months - 1)),
-    toMonthValue(new Date()),
-  );
-  return `${range} (${months} months)`;
-};
-
-const toMonthValue = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-
 export function CostSources() {
-  const { ikApi } = useConfig();
-  const { event } = useEventProvider();
+  const { ikApi, webSocketEnabled, globalConfig } = useConfig();
+  const { event, resyncVersion } = useEventProvider();
   const [sources, setSources] = useState<CostSource[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<CostSource | null>(null);
+  const [enabling, setEnabling] = useState<CloudIntegrationOption | null>(null);
+  const [integrations, setIntegrations] = useState<CloudIntegrationOption[]>(
+    [],
+  );
   const [deleting, setDeleting] = useState<CostSource | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [logsSource, setLogsSource] = useState<CostSource | null>(null);
+  const [sortModel, setSortModel] = useState<SortModel>([
+    { field: "integration", sort: "asc" },
+  ]);
   const [syncTarget, setSyncTarget] = useState<CostSource | null>(null);
-  const [mode, setMode] = useState<SyncMode>("recent");
-  const [monthFrom, setMonthFrom] = useState("");
-  const [monthTo, setMonthTo] = useState("");
+  const [availableSortModel, setAvailableSortModel] = useState<SortModel>([
+    { field: "name", sort: "asc" },
+  ]);
 
   const fetchSources = useCallback(async () => {
     try {
@@ -128,20 +99,47 @@ export function CostSources() {
     fetchSources();
   }, [fetchSources]);
 
-  // sync status changes are published as events; poll as well while a sync runs
+  useEffect(() => {
+    ikApi
+      .graphqlRequest<{ integrations: CloudIntegrationOption[] }>(
+        CLOUD_INTEGRATIONS_QUERY,
+        {
+          filter: {
+            integration_type: "cloud",
+            integration_provider: COST_PROVIDERS.map((p) => p.slug),
+          },
+        },
+      )
+      .then((response) => setIntegrations(response.integrations))
+      .catch(notifyError);
+  }, [ikApi]);
+
+  // integrations whose costs are not tracked yet
+  const available = useMemo(() => {
+    const covered = new Set(sources.map((source) => source.integrationId));
+    return integrations.filter((integration) => !covered.has(integration.id));
+  }, [sources, integrations]);
+
+  // sync status changes are published as events; reload when some may have been lost
   useEffect(() => {
     if (event?._entity_name === "finops_cost_source") fetchSources();
   }, [event, fetchSources]);
+
+  useEffect(() => {
+    if (resyncVersion > 0) fetchSources();
+  }, [resyncVersion, fetchSources]);
 
   const syncing = sources.some(
     (source) =>
       source.syncStatus === "queued" || source.syncStatus === "in_progress",
   );
+  // without the event stream the status is only known by polling
+  const eventsAvailable = !!webSocketEnabled && !!globalConfig?.websocket;
   useEffect(() => {
-    if (!syncing) return;
+    if (!syncing || eventsAvailable) return;
     const timer = setInterval(fetchSources, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [syncing, fetchSources]);
+  }, [syncing, eventsAvailable, fetchSources]);
 
   // an organization-wide AWS source also reports the member accounts other AWS sources sync
   const duplicateAccounts = useMemo(() => {
@@ -152,22 +150,15 @@ export function CostSources() {
     );
   }, [sources]);
 
-  const openSyncDialog = (source: CostSource) => {
-    setMode("recent");
-    setMonthFrom(toMonthValue(monthStart(1)));
-    setMonthTo(toMonthValue(new Date()));
-    setSyncTarget(source);
-  };
-
-  const sync = async () => {
+  const sync = async ({ full, dateFrom, dateTo }: SyncRequest) => {
     if (!syncTarget) return;
     setBusyId(syncTarget.id);
     try {
       await ikApi.graphqlRequest(SYNC_COST_SOURCE_MUTATION, {
         id: syncTarget.id,
-        full: mode === "full",
-        dateFrom: mode === "custom" ? `${monthFrom}-01` : null,
-        dateTo: mode === "custom" ? `${monthTo}-01` : null,
+        full,
+        dateFrom,
+        dateTo,
       });
       notify("Sync queued", "success");
       setSyncTarget(null);
@@ -200,6 +191,7 @@ export function CostSources() {
     }
     setDialogOpen(false);
     setEditing(null);
+    setEnabling(null);
     await fetchSources();
   };
 
@@ -217,29 +209,234 @@ export function CostSources() {
     }
   };
 
+  const columns = useMemo<DataTableColumn<CostSource>[]>(() => {
+    const byText = (a: string, b: string) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" });
+    return [
+      {
+        field: "integration",
+        headerName: "Integration",
+        flex: 1.5,
+        valueGetter: (_, row) => row.integration?.name ?? row.integrationId,
+        sortComparator: byText,
+        renderCell: ({ row: source }) => (
+          <>
+            <EntityReference
+              id={source.integrationId}
+              entityName="integration"
+              name={source.integration?.name ?? source.integrationId}
+              provider={source.provider}
+            />
+          </>
+        ),
+      },
+      {
+        field: "provider",
+        headerName: "Provider",
+        flex: 1,
+        valueGetter: (_, row) => providerName(row.provider),
+        sortComparator: byText,
+        renderCell: ({ row }) => <ProviderLabel slug={row.provider} />,
+      },
+      {
+        field: "status",
+        headerName: "Status",
+        flex: 1.5,
+        valueGetter: (_, row) =>
+          row.enabled
+            ? (SYNC_STATUS_LABELS[row.syncStatus] ?? row.syncStatus)
+            : "Paused",
+        sortComparator: byText,
+        renderCell: ({ row: source }) => (
+          <>
+            {source.enabled ? (
+              <Label
+                size="small"
+                tone={STATUS_TONES[source.syncStatus]}
+                label={
+                  SYNC_STATUS_LABELS[source.syncStatus] ?? source.syncStatus
+                }
+              />
+            ) : (
+              <Label size="small" tone="warning" label="Paused" />
+            )}
+            {source.lastError && source.syncStatus === "error" ? (
+              <Tooltip title={source.lastError}>
+                <p className="m-0 max-w-72 truncate text-caption text-fg-muted">
+                  {source.lastError}
+                </p>
+              </Tooltip>
+            ) : null}
+          </>
+        ),
+      },
+      {
+        field: "lastSyncedAt",
+        headerName: "Last sync",
+        flex: 1,
+        valueGetter: (_, row) => row.lastSyncedAt ?? "",
+        renderCell: ({ row: source }) =>
+          source.lastSyncedAt ? (
+            <RelativeTime date={source.lastSyncedAt} />
+          ) : (
+            "—"
+          ),
+      },
+      {
+        field: "nextSyncAt",
+        headerName: "Next sync",
+        flex: 1,
+        valueGetter: (_, row) => row.nextSyncAt ?? "",
+        renderCell: ({ row: source }) => {
+          if (!source.enabled) return "—";
+          // checked by the scheduler every 30 minutes, so it may be a little late
+          if (!source.nextSyncAt || new Date(source.nextSyncAt) <= new Date()) {
+            return <span className="text-fg-muted">Soon</span>;
+          }
+          return <RelativeTime date={source.nextSyncAt} />;
+        },
+      },
+      {
+        field: "dataRange",
+        headerName: "Data range",
+        flex: 1.5,
+        valueGetter: (_, row) => row.dataFrom ?? "",
+        renderCell: ({ row: source }) =>
+          source.dataFrom && source.dataTo
+            ? formatDateRange(source.dataFrom, source.dataTo)
+            : "—",
+      },
+      {
+        field: "actions",
+        headerName: "",
+        width: 210,
+        align: "right",
+        sortable: false,
+        hideable: false,
+        renderCell: ({ row: source }) => (
+          <PermissionWrapper
+            requiredPermission="api:cost"
+            permissionAction="admin"
+          >
+            <div className="flex flex-nowrap justify-end gap-1">
+              <Tooltip title="Sync">
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label="Sync"
+                    disabled={!source.enabled || busyId === source.id}
+                    onClick={() => setSyncTarget(source)}
+                  >
+                    <HeroArrowPathIcon fontSize="small" />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip title="Sync logs">
+                <IconButton
+                  size="small"
+                  aria-label="Sync logs"
+                  onClick={() => setLogsSource(source)}
+                >
+                  <HeroCommandLineIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Edit">
+                <IconButton
+                  size="small"
+                  aria-label="Edit"
+                  onClick={() => {
+                    setEditing(source);
+                    setDialogOpen(true);
+                  }}
+                >
+                  <HeroPencilSquareIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Delete">
+                <IconButton
+                  size="small"
+                  className={deleteIconButtonClass}
+                  aria-label="Delete"
+                  onClick={() => setDeleting(source)}
+                >
+                  <HeroTrashIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </div>
+          </PermissionWrapper>
+        ),
+      },
+    ];
+  }, [busyId]);
+
+  const availableColumns = useMemo<DataTableColumn<CloudIntegrationOption>[]>(
+    () => [
+      {
+        field: "name",
+        headerName: "Integration",
+        flex: 1.5,
+        sortComparator: (a: string, b: string) =>
+          a.localeCompare(b, undefined, { sensitivity: "base" }),
+        renderCell: ({ row }) => (
+          <EntityReference
+            id={row.id}
+            entityName="integration"
+            name={row.name}
+            provider={row.integrationProvider}
+          />
+        ),
+      },
+      {
+        field: "provider",
+        headerName: "Provider",
+        flex: 1,
+        valueGetter: (_, row) => providerName(row.integrationProvider),
+        renderCell: ({ row }) => (
+          <ProviderLabel slug={row.integrationProvider} />
+        ),
+      },
+      {
+        field: "status",
+        headerName: "Status",
+        flex: 1.5,
+        sortable: false,
+        renderCell: () => (
+          <Label size="small" tone="default" label="Not enabled" />
+        ),
+      },
+      {
+        field: "actions",
+        headerName: "",
+        flex: 2,
+        sortable: false,
+        hideable: false,
+        renderCell: ({ row }) => (
+          <PermissionWrapper
+            requiredPermission="api:cost"
+            permissionAction="admin"
+          >
+            <Tooltip title="Enable cost tracking">
+              <IconButton
+                size="small"
+                aria-label="Enable cost tracking"
+                onClick={() => setEnabling(row)}
+              >
+                <HeroPlusCircleIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </PermissionWrapper>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
     <div className="flex w-full flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 text-body2 text-fg-muted">
-          Cloud integrations whose costs are synced into InfraKitchen. Costs are
-          refreshed every few hours; the first sync fetches the history.
-        </p>
-        <PermissionWrapper
-          requiredPermission="api:cost"
-          permissionAction="admin"
-        >
-          <Button
-            variant="contained"
-            startIcon={<HeroPlusCircleIcon />}
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            Add cost source
-          </Button>
-        </PermissionWrapper>
-      </div>
+      <p className="m-0 text-body2 text-fg-muted">
+        Costs are synced from your cloud integrations. The first sync fetches
+        the history. Enable cost tracking for the others below.
+      </p>
 
       {duplicateAccounts ? (
         <Alert severity="warning">
@@ -249,241 +446,89 @@ export function CostSources() {
         </Alert>
       ) : null}
 
-      <Card className="min-w-0">
-        {loading ? (
+      {loading ? (
+        <Card className="min-w-0">
           <div className="flex justify-center p-4">
             <Spinner size={24} />
           </div>
-        ) : sources.length === 0 ? (
-          <p className="m-0 text-body2 text-fg-muted">
-            No cost sources yet. Add a cloud{" "}
-            <RouterLink to="/integrations">integration</RouterLink> as a cost
-            source to start syncing its costs.
-          </p>
-        ) : (
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Integration</TableCell>
-                  <TableCell>Provider</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Last sync</TableCell>
-                  <TableCell>Data range</TableCell>
-                  <TableCell align="right" aria-label="Actions" />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {sources.map((source) => (
-                  <TableRow key={source.id} hover>
-                    <TableCell>
-                      {source.integration ? (
-                        <EntityReference
-                          id={source.integrationId}
-                          entityName="integration"
-                          name={source.integration.name}
-                          provider={source.integration.integrationProvider}
-                        />
-                      ) : (
-                        source.integrationId
-                      )}
-                      {!source.enabled ? (
-                        <span className="ml-2 text-caption text-fg-muted">
-                          (paused)
-                        </span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>{providerName(source.provider)}</TableCell>
-                    <TableCell>
-                      <span className={cn(STATUS_CLASSES[source.syncStatus])}>
-                        {SYNC_STATUS_LABELS[source.syncStatus] ??
-                          source.syncStatus}
-                      </span>
-                      {source.lastError && source.syncStatus === "error" ? (
-                        <Tooltip title={source.lastError}>
-                          <p className="m-0 max-w-72 truncate text-caption text-fg-muted">
-                            {source.lastError}
-                          </p>
-                        </Tooltip>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      {source.lastSyncedAt ? (
-                        <RelativeTime date={source.lastSyncedAt} />
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {source.dataFrom && source.dataTo
-                        ? `${source.dataFrom} – ${source.dataTo}`
-                        : "—"}
-                    </TableCell>
-                    <TableCell align="right">
-                      <PermissionWrapper
-                        requiredPermission="api:cost"
-                        permissionAction="admin"
-                      >
-                        <div className="flex flex-wrap justify-end gap-1">
-                          <Tooltip title="Sync">
-                            <span>
-                              <IconButton
-                                size="small"
-                                aria-label="Sync"
-                                disabled={
-                                  !source.enabled || busyId === source.id
-                                }
-                                onClick={() => openSyncDialog(source)}
-                              >
-                                <HeroArrowPathIcon fontSize="small" />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                          <Tooltip title="Sync logs">
-                            <IconButton
-                              size="small"
-                              aria-label="Sync logs"
-                              onClick={() => setLogsSource(source)}
-                            >
-                              <HeroCommandLineIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title="Edit">
-                            <IconButton
-                              size="small"
-                              aria-label="Edit"
-                              onClick={() => {
-                                setEditing(source);
-                                setDialogOpen(true);
-                              }}
-                            >
-                              <HeroPencilSquareIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title="Delete">
-                            <IconButton
-                              size="small"
-                              className={deleteIconButtonClass}
-                              aria-label="Delete"
-                              onClick={() => setDeleting(source)}
-                            >
-                              <HeroTrashIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </div>
-                      </PermissionWrapper>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </Card>
+        </Card>
+      ) : (
+        <>
+          {sources.length === 0 ? (
+            <Card className="min-w-0">
+              <p className="m-0 text-body2 text-fg-muted">
+                No costs are tracked yet.
+                {available.length > 0
+                  ? " Enable costs for one of the integrations below."
+                  : null}
+              </p>
+            </Card>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 text-body2 font-semibold">
+                Integrations with cost tracking
+              </h3>
+              <div className="min-w-0 overflow-hidden rounded-surface border border-divider bg-paper">
+                <DataTable
+                  rows={sources}
+                  columns={columns}
+                  hideFooter
+                  density="compact"
+                  sortModel={sortModel}
+                  onSortModelChange={setSortModel}
+                  aria-label="Integrations with cost tracking"
+                />
+              </div>
+            </div>
+          )}
+
+          {available.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 text-body2 font-semibold">
+                Integrations without cost tracking
+              </h3>
+              <div className="min-w-0 overflow-hidden rounded-surface border border-divider bg-paper">
+                <DataTable
+                  rows={available}
+                  columns={availableColumns}
+                  hideFooter
+                  density="compact"
+                  sortModel={availableSortModel}
+                  onSortModelChange={setAvailableSortModel}
+                  aria-label="Integrations without cost tracking"
+                />
+              </div>
+            </div>
+          ) : sources.length === 0 ? (
+            <p className="m-0 text-body2 text-fg-muted">
+              Add an AWS, Azure, Google Cloud, MongoDB Atlas or Datadog{" "}
+              <RouterLink to="/integrations">integration</RouterLink> to track
+              its costs.
+            </p>
+          ) : null}
+        </>
+      )}
 
       <CostSourceDialog
-        open={dialogOpen}
+        open={dialogOpen || !!enabling}
         source={editing}
-        existingIntegrationIds={sources.map((source) => source.integrationId)}
+        integration={enabling}
         onClose={() => {
           setDialogOpen(false);
           setEditing(null);
+          setEnabling(null);
         }}
         onSubmit={submit}
       />
 
-      <CommonDialog
-        open={!!syncTarget}
-        onClose={() => setSyncTarget(null)}
-        title={`Sync ${syncTarget ? providerName(syncTarget.provider) : ""} costs: ${syncTarget?.integration?.name ?? ""}`}
-        content={
-          syncTarget && (
-            <div className="flex flex-col gap-3 pt-2 text-body2">
-              <RadioGroup
-                aria-label="sync-mode"
-                name="sync-mode"
-                value={mode}
-                onChange={(_, value) => setMode(value as SyncMode)}
-              >
-                <FormControlLabel
-                  control={<Radio value="recent" />}
-                  label={`Recent: ${modeRange(syncTarget, "recent")}`}
-                />
-                <FormControlLabel
-                  control={<Radio value="full" />}
-                  label={`Backfill period: ${modeRange(syncTarget, "full")}`}
-                />
-                <FormControlLabel
-                  control={<Radio value="custom" />}
-                  label="Custom: choose the months"
-                />
-              </RadioGroup>
-              {mode === "custom" && (
-                <div className="flex gap-4">
-                  <TextField
-                    label="From month"
-                    size="small"
-                    type="month"
-                    className="flex-1"
-                    value={monthFrom}
-                    onChange={(event) => setMonthFrom(event.target.value)}
-                    inputProps={{ max: monthTo || undefined }}
-                  />
-                  <TextField
-                    label="To month"
-                    size="small"
-                    type="month"
-                    className="flex-1"
-                    value={monthTo}
-                    onChange={(event) => setMonthTo(event.target.value)}
-                    inputProps={{
-                      min: monthFrom || undefined,
-                      max: toMonthValue(new Date()),
-                    }}
-                  />
-                </div>
-              )}
-              <p className="m-0">
-                {mode === "custom" ? (
-                  monthFrom && monthTo && monthFrom <= monthTo ? (
-                    <>
-                      Fetches <strong>{rangeLabel(monthFrom, monthTo)}</strong>{" "}
-                      and replaces the stored costs for these months.
-                    </>
-                  ) : (
-                    "Choose a valid range of months."
-                  )
-                ) : (
-                  "Replaces the stored costs for these months."
-                )}
-              </p>
-              {mode === "recent" && !syncTarget.lastSuccessAt && (
-                <p className="m-0 text-fg-muted">
-                  This source has never been synced, so the whole history is
-                  fetched.
-                </p>
-              )}
-              {mode !== "full" && (
-                <p className="m-0 text-fg-muted">
-                  Other months are kept as they are.
-                </p>
-              )}
-            </div>
-          )
-        }
-        actions={
-          <Button
-            variant="contained"
-            disabled={
-              mode === "custom" &&
-              (!monthFrom || !monthTo || monthFrom > monthTo)
-            }
-            onClick={sync}
-          >
-            Sync
-          </Button>
-        }
-      />
+      {syncTarget ? (
+        <SyncDialog
+          key={syncTarget.id}
+          source={syncTarget}
+          onClose={() => setSyncTarget(null)}
+          onSync={sync}
+        />
+      ) : null}
 
       <CommonDialog
         open={!!logsSource}

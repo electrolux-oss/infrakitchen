@@ -114,6 +114,11 @@ class FinopsQuery:
         return IntegrationCostSummaryType.from_pydantic(summary) if summary else None
 
     @strawberry.field(permission_classes=[IsAuthenticated])
+    async def cost_budget_years(self, info: Info) -> list[int]:
+        await check_finops_access(info, ["read"])
+        return await get_budget_service(info.context["session"]).years()
+
+    @strawberry.field(permission_classes=[IsAuthenticated])
     async def cost_budgets(self, info: Info, year: int) -> list[BudgetType]:
         await check_finops_access(info, ["read"])
         service = get_budget_service(info.context["session"])

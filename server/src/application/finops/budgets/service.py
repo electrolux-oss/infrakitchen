@@ -116,6 +116,10 @@ class BudgetService:
         response.analytics = budget_analytics(float(budget.amount), budget.year, monthly_actuals, today)
         return response
 
+    async def years(self) -> list[int]:
+        result = await self.session.execute(select(FinopsBudget.year).distinct().order_by(FinopsBudget.year.desc()))
+        return list(result.scalars().all())
+
     async def list(self, year: int, today: date) -> list[BudgetResponse]:
         result = await self.session.execute(
             select(FinopsBudget).where(FinopsBudget.year == year).order_by(FinopsBudget.name)

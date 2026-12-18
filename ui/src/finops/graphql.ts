@@ -14,6 +14,7 @@ export const COST_SOURCE_FIELDS = `
   backfillMonths
   syncStatus
   lastSyncedAt
+  nextSyncAt
   lastSuccessAt
   lastError
   dataFrom
@@ -165,6 +166,12 @@ const BUDGET_FIELDS = `
       actual
       budget
     }
+  }
+`;
+
+export const COST_BUDGET_YEARS_QUERY = `
+  query CostBudgetYears {
+    costBudgetYears
   }
 `;
 

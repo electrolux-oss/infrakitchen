@@ -11,11 +11,11 @@
         "Groups": [
           {
             "Keys": ["123456789012", "Amazon Elastic Compute Cloud - Compute"],
-            "Metrics": {"UnblendedCost": {"Amount": "12.3456789", "Unit": "USD"}}
+            "Metrics": {"AmortizedCost": {"Amount": "12.3456789", "Unit": "USD"}}
           },
           {
             "Keys": ["123456789012", "Amazon Simple Storage Service"],
-            "Metrics": {"UnblendedCost": {"Amount": "0", "Unit": "USD"}}
+            "Metrics": {"AmortizedCost": {"Amount": "0", "Unit": "USD"}}
           }
         ],
         "Estimated": false
@@ -38,15 +38,15 @@
         "Groups": [
           {
             "Keys": ["123456789012", "AWS Lambda"],
-            "Metrics": {"UnblendedCost": {"Amount": "1.5", "Unit": "USD"}}
+            "Metrics": {"AmortizedCost": {"Amount": "1.5", "Unit": "USD"}}
           },
           {
             "Keys": ["210987654321", "Amazon Relational Database Service"],
-            "Metrics": {"UnblendedCost": {"Amount": "7.25", "Unit": "USD"}}
+            "Metrics": {"AmortizedCost": {"Amount": "7.25", "Unit": "USD"}}
           },
           {
             "Keys": ["123456789012", "Some Brand New Service"],
-            "Metrics": {"UnblendedCost": {"Amount": "0.01", "Unit": "USD"}}
+            "Metrics": {"AmortizedCost": {"Amount": "0.01", "Unit": "USD"}}
           }
         ],
         "Estimated": true

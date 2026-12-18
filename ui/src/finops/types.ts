@@ -20,6 +20,7 @@ export interface CostSource {
   backfillMonths: number | null;
   syncStatus: SyncStatus;
   lastSyncedAt: string | null;
+  nextSyncAt: string | null;
   lastSuccessAt: string | null;
   lastError: string | null;
   dataFrom: string | null;

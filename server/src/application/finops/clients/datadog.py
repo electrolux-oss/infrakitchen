@@ -78,7 +78,6 @@ def spread_monthly_costs(cost_by_org: list[dict[str, Any]], start: date, end: da
                             service=product,
                             usage_date=usage_date,
                             cost=daily,
-                            raw_service=product,
                         )
                     )
     return rows

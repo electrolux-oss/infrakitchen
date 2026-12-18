@@ -19,9 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.finops.budgets.model import FinopsBudget
 from application.finops.budgets.schema import BudgetScope
-from application.finops.clients.aws import convert_service_name as aws_service_name
-from application.finops.clients.azure import convert_service_name as azure_service_name
-from application.finops.clients.mongo_atlas import convert_service_name as atlas_service_name
 from application.finops.clients import SUPPORTED_PROVIDERS, parse_settings
 from application.finops.constants import SyncStatus
 from application.finops.cost_items.crud import CostItemCRUD
@@ -122,18 +119,6 @@ def fixture_accounts(integration: Integration) -> list[FixtureAccount]:
             return []
 
 
-def display_service(provider: str, service: str) -> str:
-    match provider:
-        case "aws":
-            return aws_service_name(service)
-        case "azurerm":
-            return azure_service_name(service)
-        case "mongodb_atlas":
-            return atlas_service_name(service)
-        case _:
-            return service
-
-
 def generate_cost_rows(
     provider: str, accounts: list[FixtureAccount], start: date, end: date, seed: str, today: date
 ) -> list[CostRow]:
@@ -159,7 +144,7 @@ def generate_cost_rows(
                         provider=provider,
                         account_id=account.account_id,
                         account_name=account.account_name,
-                        service=display_service(provider, service),
+                        service=service,
                         usage_date=day,
                         cost=cost,
                     )

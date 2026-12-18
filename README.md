@@ -42,6 +42,7 @@
 | Control and security | **Authentication** | Sign in with GitHub, Google or Microsoft; service accounts and personal access tokens |
 |  | **Governance** | Role-based permissions, approval flows, audit log and notifications |
 | Operations | **Drift detection** | Scheduled checks flag changes made outside InfraKitchen |
+|  | **FinOps** | Cloud costs by service, account and provider, with budgets |
 |  | **Scalable workers** | Always-on workers, or Kubernetes workers started on demand |
 |  | **Automation** | GraphQL API and scheduled applies |
 |  | **AI agents** | AI agents manage infrastructure through an MCP server, within the user's permissions |
