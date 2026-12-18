@@ -35,6 +35,18 @@ import {
   IntegrationWithStorageCreate,
 } from "../types";
 
+const connectionTypeLabels: Record<ConnectionType, string> = {
+  [ConnectionType.TOKEN]: "Token Authentication",
+  [ConnectionType.SSH]: "SSH Key Authentication",
+  [ConnectionType.APP]: "GitHub App",
+};
+
+const connectionCredentialLabels: Record<ConnectionType, string> = {
+  [ConnectionType.TOKEN]: "token",
+  [ConnectionType.SSH]: "SSH key",
+  [ConnectionType.APP]: "App credentials",
+};
+
 const IntegrationCreatePage = () => {
   // In the global Create dialog the provider is picked there, not in the URL.
   const { provider } = useCreateParams();
@@ -84,6 +96,22 @@ const IntegrationCreatePage = () => {
       ? `${providerObject.slug}_ssh`
       : providerObject.slug;
 
+  const fieldsProviderSlug =
+    connectionType === ConnectionType.APP
+      ? `${providerObject.slug}_app`
+      : formProviderSlug;
+
+  const authMethodConfiguration = useMemo(
+    () =>
+      providerObject.slug === "github" && connectionType !== ConnectionType.SSH
+        ? {
+            github_auth_method:
+              connectionType === ConnectionType.APP ? "app" : "token",
+          }
+        : {},
+    [providerObject.slug, connectionType],
+  );
+
   const handleSave = useCallback(
     async (data: any) => {
       const isValid = await trigger();
@@ -105,6 +133,7 @@ const IntegrationCreatePage = () => {
             createStorage: data.createStorage,
             configuration: {
               ...data.configuration,
+              ...authMethodConfiguration,
               integration_provider: formProviderSlug,
             },
           },
@@ -119,7 +148,14 @@ const IntegrationCreatePage = () => {
         notifyError(error);
       }
     },
-    [ikApi, linkPrefix, trigger, navigate, formProviderSlug],
+    [
+      ikApi,
+      linkPrefix,
+      trigger,
+      navigate,
+      formProviderSlug,
+      authMethodConfiguration,
+    ],
   );
 
   const handleValidation = useCallback(async () => {
@@ -139,6 +175,7 @@ const IntegrationCreatePage = () => {
       integrationProvider: formProviderSlug,
       configuration: {
         ...configuration,
+        ...authMethodConfiguration,
         integration_provider: formProviderSlug,
       },
     };
@@ -161,7 +198,7 @@ const IntegrationCreatePage = () => {
     } catch (error: any) {
       notifyError(error);
     }
-  }, [ikApi, getValues, trigger, formProviderSlug]);
+  }, [ikApi, getValues, trigger, formProviderSlug, authMethodConfiguration]);
 
   const hasInstructions =
     (providerObject?.instructions.length ?? 0) > 0 ||
@@ -208,8 +245,13 @@ const IntegrationCreatePage = () => {
             }}
             aria-label="Authentication method"
           >
-            <Tab label="Token Authentication" value={ConnectionType.TOKEN} />
-            <Tab label="SSH Key Authentication" value={ConnectionType.SSH} />
+            {providerVariants.map((variant) => (
+              <Tab
+                key={variant.connectionType}
+                label={connectionTypeLabels[variant.connectionType!]}
+                value={variant.connectionType}
+              />
+            ))}
           </Tabs>
         </div>
       )}
@@ -265,7 +307,7 @@ const IntegrationCreatePage = () => {
           subheader={
             providerObject.type === IntegrationType.CONTAINER_REGISTRY
               ? `Provide your integration name and ${providerObject.name} registry details`
-              : `Provide your integration name and ${providerObject.name} ${connectionType === ConnectionType.SSH ? "SSH key" : "token"}`
+              : `Provide your integration name and ${providerObject.name} ${connectionCredentialLabels[connectionType]}`
           }
         />
 
@@ -319,7 +361,7 @@ const IntegrationCreatePage = () => {
             render={({ field }) => <LabelInput {...field} errors={errors} />}
           />
           {renderFieldsForProvider(
-            formProviderSlug,
+            fieldsProviderSlug,
             control as Control<any>,
             errors,
             false,

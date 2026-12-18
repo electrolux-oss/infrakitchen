@@ -1,5 +1,6 @@
 import logging
 import os
+import time
 from pathlib import Path
 from tempfile import gettempdir
 from typing import override
@@ -7,8 +8,10 @@ import asyncio
 
 import aiofiles
 import httpx
+import jwt
 
 from application.integrations.schema import (
+    GithubAppIntegrationConfig,
     GithubIntegrationConfig,
     GithubSshIntegrationConfig,
 )
@@ -33,9 +36,11 @@ class GithubAuthentication:
         if not config:
             raise ValueError("Configuration is required for GithubAuthentication")
 
-        if not isinstance(config, GithubIntegrationConfig | GithubSshIntegrationConfig):
+        if not isinstance(config, GithubIntegrationConfig | GithubSshIntegrationConfig | GithubAppIntegrationConfig):
             if "github_ssh_private_key" in config:
                 config = GithubSshIntegrationConfig.model_validate(config)
+            elif config.get("github_auth_method") == "app":
+                config = GithubAppIntegrationConfig.model_validate(config)
             else:
                 config = GithubIntegrationConfig.model_validate(config)
 
@@ -44,10 +49,21 @@ class GithubAuthentication:
         self.github_user: str | None = None
         self.github_key: EncryptedSecretStr | None = None
         self.github_pat: EncryptedSecretStr | None = None
+        self.github_app_id: str | None = None
+        self.github_app_installation_id: str | None = None
+        self.github_app_private_key: EncryptedSecretStr | None = None
+        self.github_app_token: str | None = None
+        self.github_app_permissions: dict[str, str] | None = None
 
         if isinstance(config, GithubSshIntegrationConfig):
             self.logger.info("Using SSH key for GitHub authentication...")
             self.github_ssh_key = config.github_ssh_private_key
+
+        elif isinstance(config, GithubAppIntegrationConfig):
+            self.logger.info("Using GitHub App for GitHub authentication...")
+            self.github_app_id = config.github_app_id
+            self.github_app_installation_id = config.github_app_installation_id
+            self.github_app_private_key = config.github_app_private_key
 
         elif isinstance(config, GithubIntegrationConfig):
             token_field = getattr(config, "github_token", None)
@@ -69,6 +85,10 @@ class GithubAuthentication:
         Verify credentials by calling the /user endpoint.
         Raises CloudWrongCredentials on any auth failure.
         """
+        if self.github_app_token:
+            await self.verify_app_installation()
+            return
+
         token = None
         if self.github_pat:
             token = self.github_pat.get_decrypted_value()
@@ -98,7 +118,71 @@ class GithubAuthentication:
         except Exception as e:
             raise CloudWrongCredentials(f"GitHub token validation error: {e}") from e
 
+    async def verify_app_installation(self) -> None:
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.get(
+                    "https://api.github.com/installation/repositories",
+                    params={"per_page": 1},
+                    headers={
+                        "Authorization": f"Bearer {self.github_app_token}",
+                        "Accept": "application/vnd.github+json",
+                        "X-GitHub-Api-Version": "2022-11-28",
+                    },
+                )
+        except httpx.HTTPError as e:
+            raise CloudWrongCredentials(f"GitHub App validation error: {e}") from e
+        if r.status_code != 200:
+            raise CloudWrongCredentials(f"GitHub App validation failed (status {r.status_code}).")
+        self.logger.info(f"GitHub App installation can access {r.json().get('total_count', 0)} repositories")
+
+    def github_app_jwt(self) -> str:
+        if not (self.github_app_id and self.github_app_private_key):
+            raise CloudWrongCredentials("GitHub App ID and private key are required for GitHub App authentication.")
+        now = int(time.time())
+        payload = {"iat": now - 60, "exp": now + 540, "iss": self.github_app_id}
+        try:
+            return jwt.encode(payload, self.github_app_private_key.get_decrypted_value().strip(), algorithm="RS256")
+        except (ValueError, TypeError, jwt.PyJWTError) as e:
+            raise CloudWrongCredentials(f"Invalid GitHub App private key: {e}") from e
+
+    async def create_github_app_token(self) -> str:
+        app_jwt = self.github_app_jwt()
+        url = f"https://api.github.com/app/installations/{self.github_app_installation_id}/access_tokens"
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.post(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {app_jwt}",
+                        "Accept": "application/vnd.github+json",
+                        "X-GitHub-Api-Version": "2022-11-28",
+                    },
+                )
+        except httpx.HTTPError as e:
+            raise CloudWrongCredentials(f"GitHub App token request failed: {e}") from e
+        if r.status_code == 401:
+            raise CloudWrongCredentials("GitHub rejected the App ID or private key (401 Unauthorized).")
+        if r.status_code == 404:
+            raise CloudWrongCredentials(
+                f"GitHub App installation {self.github_app_installation_id} not found for this app (404)."
+            )
+        if r.status_code != 201:
+            raise CloudWrongCredentials(f"GitHub App token request failed (status {r.status_code}): {r.text}")
+        data = r.json()
+        token = data.get("token")
+        if not token:
+            raise CloudWrongCredentials("GitHub App token response did not contain a token.")
+        self.github_app_permissions = data.get("permissions") or {}
+        return token
+
     async def authenticate_github(self) -> None:
+        if self.github_app_private_key:
+            self.logger.info("Authenticating with GitHub using a GitHub App installation token...")
+            self.github_app_token = await self.create_github_app_token()
+            self.environment_variables["GITHUB_TOKEN"] = self.github_app_token
+            return
+
         if self.github_ssh_key:
             self.logger.info("Authenticating with Github using SSH key...")
             if self.workspace_root:
@@ -144,6 +228,8 @@ class GithubProvider(IntegrationProvider, GithubAuthentication):
     def _get_git_url(self, git_url: str) -> str:
         """Get the git URL for the Github integration."""
         if "https://" in git_url:
+            if self.github_app_token:
+                return git_url.replace("https://", f"https://x-access-token:{self.github_app_token}@")
             if self.github_user and self.github_key:
                 return git_url.replace(
                     "https://", f"https://{self.github_user}:{self.github_key.get_decrypted_value()}@"
@@ -164,7 +250,7 @@ class GithubProvider(IntegrationProvider, GithubAuthentication):
 
     @override
     async def get_api_client(self) -> GithubApi:
-        return GithubApi(self.environment_variables)
+        return GithubApi(self.environment_variables, app_permissions=self.github_app_permissions)
 
     @override
     async def get_git_client(self, git_url: str, workspace_root: str, repo_name: str) -> GitClient:
@@ -181,6 +267,8 @@ class GithubProvider(IntegrationProvider, GithubAuthentication):
 
     @override
     def get_git_credentials(self) -> dict[str, str]:
+        if self.github_app_token:
+            return {"GITHUB_TOKEN": self.github_app_token}
         token = self.github_pat or self.github_key
         return {"GITHUB_TOKEN": token.get_decrypted_value()} if token else {}
 

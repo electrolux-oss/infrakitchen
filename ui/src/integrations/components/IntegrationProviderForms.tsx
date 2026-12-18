@@ -21,6 +21,166 @@ interface FormValues {
   configuration: object;
 }
 
+const GithubProviderFields = ({
+  control,
+  errors,
+  readonly,
+  fixedAuthMethod,
+}: {
+  control: Control<any>;
+  errors: FieldErrors<FormValues>;
+  readonly: boolean;
+  fixedAuthMethod?: "token" | "app";
+}) => {
+  const watchedAuthMethod = useWatch({
+    control,
+    name: "configuration.github_auth_method",
+    defaultValue: "token",
+  });
+  const authMethod = fixedAuthMethod ?? watchedAuthMethod;
+  const configErrors = errors.configuration as any;
+
+  return (
+    <>
+      {!fixedAuthMethod && (
+        <Controller
+          name="configuration.github_auth_method"
+          control={control}
+          defaultValue="token"
+          render={({ field }) => (
+            <FormControl fullWidth margin="normal">
+              <InputLabel id="github-auth-method-label">
+                Authentication Method
+              </InputLabel>
+              <Select
+                {...field}
+                labelId="github-auth-method-label"
+                label="Authentication Method"
+                disabled={readonly}
+              >
+                <MenuItem value="token">Personal Access Token</MenuItem>
+                <MenuItem value="app">GitHub App</MenuItem>
+              </Select>
+              <FormHelperText>
+                A GitHub App gets a short-lived installation token for every
+                operation, so no personal token is stored.
+              </FormHelperText>
+            </FormControl>
+          )}
+        />
+      )}
+      {authMethod === "app" ? (
+        <>
+          <Controller
+            name="configuration.github_app_id"
+            control={control}
+            defaultValue=""
+            rules={{
+              required: "GitHub App ID is required",
+              pattern: {
+                value: /^\s*\d+\s*$/,
+                message: "Use the numeric App ID",
+              },
+            }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                label="GitHub App ID"
+                fullWidth
+                margin="normal"
+                error={!!configErrors?.github_app_id}
+                helperText={
+                  configErrors?.github_app_id?.message ||
+                  "The numeric App ID from the app's General settings page (not the Client ID)"
+                }
+                required
+                readOnly={readonly}
+              />
+            )}
+          />
+          <Controller
+            name="configuration.github_app_installation_id"
+            control={control}
+            defaultValue=""
+            rules={{
+              required: "Installation ID is required",
+              pattern: {
+                value: /^\s*\d+\s*$/,
+                message: "Use the numeric installation ID",
+              },
+            }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                label="Installation ID"
+                fullWidth
+                margin="normal"
+                error={!!configErrors?.github_app_installation_id}
+                helperText={
+                  configErrors?.github_app_installation_id?.message ||
+                  "The number at the end of the installation's Configure URL, e.g. …/settings/installations/12345678"
+                }
+                required
+                readOnly={readonly}
+              />
+            )}
+          />
+          <Controller
+            name="configuration.github_app_private_key"
+            control={control}
+            defaultValue=""
+            rules={{ required: "GitHub App private key is required" }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                label="GitHub App Private Key"
+                multiline
+                minRows={4}
+                maxRows={8}
+                fullWidth
+                margin="normal"
+                error={!!configErrors?.github_app_private_key}
+                helperText={
+                  configErrors?.github_app_private_key?.message ||
+                  "Contents of the .pem file generated under Private keys; stored encrypted"
+                }
+                required
+                readOnly={readonly}
+                inputClassName="font-mono"
+              />
+            )}
+          />
+        </>
+      ) : (
+        <Controller
+          name="configuration.github_client_secret"
+          control={control}
+          defaultValue=""
+          rules={{
+            required: "GitHub Personal Access Token is required",
+          }}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="GitHub Personal Access Token"
+              fullWidth
+              margin="normal"
+              type="password"
+              error={!!configErrors?.github_client_secret}
+              helperText={
+                configErrors?.github_client_secret?.message ||
+                "The token will be securely stored and encrypted"
+              }
+              required
+              readOnly={readonly}
+            />
+          )}
+        />
+      )}
+    </>
+  );
+};
+
 const GcpProviderFields = ({
   control,
   errors,
@@ -1315,35 +1475,22 @@ export const renderFieldsForProvider = (
 
     case "github":
       return (
-        <>
-          <Controller
-            name="configuration.github_client_secret"
-            control={control}
-            defaultValue=""
-            rules={{
-              required: "GitHub Personal Access Token is required",
-            }}
-            render={({ field }) => (
-              <TextField
-                {...field}
-                label="GitHub Personal Access Token"
-                fullWidth
-                margin="normal"
-                type="password"
-                error={
-                  !!(errors.configuration as FieldErrors)?.github_client_secret
-                }
-                helperText={
-                  (errors.configuration as any)?.github_client_secret
-                    ?.message ||
-                  "The token will be securely stored and encrypted"
-                }
-                required
-                readOnly={readonly}
-              />
-            )}
-          />
-        </>
+        <GithubProviderFields
+          control={control}
+          errors={errors}
+          readonly={readonly}
+          fixedAuthMethod={isCreateMode ? "token" : undefined}
+        />
+      );
+
+    case "github_app":
+      return (
+        <GithubProviderFields
+          control={control}
+          errors={errors}
+          readonly={readonly}
+          fixedAuthMethod="app"
+        />
       );
 
     case "github_ssh":

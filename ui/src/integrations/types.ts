@@ -27,6 +27,7 @@ export enum IntegrationType {
 export enum ConnectionType {
   SSH = "ssh",
   TOKEN = "token",
+  APP = "app",
 }
 
 /**

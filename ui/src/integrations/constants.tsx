@@ -114,6 +114,42 @@ export const providers: Provider[] = [
   },
   {
     type: IntegrationType.GIT,
+    connectionType: ConnectionType.APP,
+    name: "GitHub App",
+    icon: GitHubIcon,
+    slug: "github",
+    instructions: [
+      <>
+        Go to{" "}
+        <strong>
+          Settings → Developer settings → GitHub Apps → New GitHub App
+        </strong>{" "}
+        (under your organization's settings for an org-owned app)
+      </>,
+      <>
+        Turn off <strong>Webhook → Active</strong>; no callback URL is needed
+      </>,
+      <>
+        Under <strong>Repository permissions</strong>, grant{" "}
+        <strong>Contents: Read</strong> (or <strong>Read and write</strong> with{" "}
+        <strong>Pull requests: Read and write</strong> to create pull requests)
+      </>,
+      <>
+        Create the app, note its <strong>App ID</strong>, and under{" "}
+        <strong>Private keys</strong> click{" "}
+        <strong>Generate a private key</strong>
+      </>,
+      <>
+        Click <strong>Install App</strong>, choose the repositories, and copy
+        the installation ID from the end of the installation's{" "}
+        <strong>Configure</strong> URL
+      </>,
+      "Paste the App ID, installation ID and private key below",
+    ],
+    tokenLink: "",
+  },
+  {
+    type: IntegrationType.GIT,
     connectionType: ConnectionType.SSH,
     name: "GitHub SSH",
     icon: GitHubIcon,
@@ -505,10 +541,14 @@ export const providers: Provider[] = [
 
 /**
  * Providers to pick from, sorted by name: one entry per provider, since the
- * SSH variants are a tab of the provider's setup form.
+ * SSH and app variants are tabs of the provider's setup form.
  */
 export const pickableProviders: Provider[] = providers
-  .filter((provider) => provider.connectionType !== ConnectionType.SSH)
+  .filter(
+    (provider) =>
+      provider.connectionType !== ConnectionType.SSH &&
+      provider.connectionType !== ConnectionType.APP,
+  )
   .sort((a, b) => a.name.localeCompare(b.name));
 
 /** Display name of each integration type, in the order types are listed. */
