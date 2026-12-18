@@ -42,6 +42,17 @@ export interface ResourceCreate {
   projectId: string | null;
 }
 
+export interface DependencySource {
+  kind: "project" | "resource";
+  name: string;
+}
+
+export interface InheritedTag {
+  name: string;
+  value: any;
+  source: DependencySource;
+}
+
 export interface ResourceVariableSchema {
   name: string;
   type: string;
@@ -49,6 +60,9 @@ export interface ResourceVariableSchema {
   options: string[];
   required: boolean;
   restricted: boolean;
+  inheritedFrom?: string | null;
+  configSource?: DependencySource | null;
+  inheritedTags?: InheritedTag[];
   sensitive: boolean;
   frozen: boolean;
   unique: boolean;

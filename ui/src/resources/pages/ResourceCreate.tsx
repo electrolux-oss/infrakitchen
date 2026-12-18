@@ -33,12 +33,19 @@ import { MarkdownViewer } from "../../common/components/viewers/MarkdownViewer";
 import { useConfig } from "../../common/context/ConfigContext";
 import CreatePageContainer from "../../common/CreatePageContainer";
 import { notify, notifyError } from "../../common/hooks/useNotification";
-import { HeroLockClosedIcon, HeroLockOpenIcon } from "../../icons";
+import {
+  HeroChevronDownIcon,
+  HeroLockClosedIcon,
+  HeroLockOpenIcon,
+} from "../../icons";
 import { GqlTemplateShort } from "../../templates/graphql";
 import { ToolSelect } from "../../tools";
 import { IkEntity } from "../../types";
 import { ValidationRule } from "../../types";
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Button,
   IconButton,
@@ -57,7 +64,17 @@ import {
 import { WorkerTemplateSelect } from "../../worker_templates/components/WorkerTemplateSelect";
 import { useCanSelectWorkerTemplate } from "../../worker_templates/hooks/useCanSelectWorkerTemplate";
 import { ResourceVariableForm } from "../components/variables/ResourceVariablesForm";
-import { GqlResource, RESOURCE_VARIABLE_SCHEMA_QUERY } from "../graphql";
+import {
+  groupReferencesByParent,
+  SourceParentBox,
+  SourceReference,
+  TemplateAncestor,
+} from "../components/variables/SourceParentBox";
+import {
+  GqlResource,
+  RESOURCE_TEMPLATE_INPUT_SOURCES_QUERY,
+  RESOURCE_VARIABLE_SCHEMA_QUERY,
+} from "../graphql";
 import { CREATE_RESOURCE_MUTATION } from "../graphql/mutations";
 import { ResourceCreate, ResourceVariableSchema } from "../types";
 import {
@@ -67,6 +84,9 @@ import {
 import { buildValidationRuleMaps } from "../utils/validationRules";
 
 const CLONE_NAME_SUFFIX = "-copy";
+
+const sameIds = (a: string[], b: string[]) =>
+  a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 const toCloneDefaults = (source: GqlResource): Partial<ResourceCreate> => ({
   name: `${source.name}${CLONE_NAME_SUFFIX}`,
@@ -104,6 +124,7 @@ const ResourceCreatePageInner = () => {
     setValue,
     getValues,
     handleSubmit,
+    clearErrors,
   } = useFormContext<ResourceCreate>();
 
   const { fields } = useFieldArray({
@@ -160,6 +181,7 @@ const ResourceCreatePageInner = () => {
   const dependencyConfigSectionRef = useRef<HTMLDivElement>(null);
   const templateConfigSectionRef = useRef<HTMLDivElement>(null);
   const inputVariablesSectionRef = useRef<HTMLDivElement>(null);
+  const infrastructureSectionRef = useRef<HTMLDivElement>(null);
 
   const scrollToErrorSection = useCallback(
     (submitErrors: Record<string, any>) => {
@@ -179,12 +201,25 @@ const ResourceCreatePageInner = () => {
         templateId: resourceDefinitionSectionRef,
         name: resourceDefinitionSectionRef,
         description: resourceDefinitionSectionRef,
+        projectId: resourceDefinitionSectionRef,
+        labels: resourceDefinitionSectionRef,
+        integrationIds: infrastructureSectionRef,
+        secretIds: infrastructureSectionRef,
+        storageId: infrastructureSectionRef,
+        storagePath: infrastructureSectionRef,
+        workspaceId: infrastructureSectionRef,
+        toolId: infrastructureSectionRef,
+        workerTemplateId: infrastructureSectionRef,
         dependencyTags: dependencyTagsSectionRef,
         dependencyConfig: dependencyConfigSectionRef,
       };
 
       if (rootField === "variables") {
-        scrollTo(inputVariablesSectionRef);
+        scrollTo(
+          inputVariablesSectionRef.current
+            ? inputVariablesSectionRef
+            : templateConfigSectionRef,
+        );
         return;
       }
 
@@ -393,8 +428,9 @@ const ResourceCreatePageInner = () => {
     if (parentsTemplateRef.current === watchedTemplateId) return;
     parentsTemplateRef.current = watchedTemplateId;
     setParentSelections({});
-    setValue("parents", [], { shouldValidate: true });
-  }, [watchedTemplateId, setValue]);
+    setValue("parents", []);
+    clearErrors("parents");
+  }, [watchedTemplateId, setValue, clearErrors]);
 
   useEffect(() => {
     if (watchedTemplate) {
@@ -429,6 +465,104 @@ const ResourceCreatePageInner = () => {
     );
   }, [watchedParentIds, parentCandidates]);
 
+  const [inputSources, setInputSources] = useState<{
+    references: SourceReference[];
+    ancestors: TemplateAncestor[];
+  }>({ references: [], ancestors: [] });
+  useEffect(() => {
+    if (!watchedTemplateId || watchedTemplate?.abstract !== false) {
+      setInputSources({ references: [], ancestors: [] });
+      return;
+    }
+    let cancelled = false;
+    ikApi
+      .graphqlRequest<{
+        templatePorts: {
+          template: { id: string };
+          references: SourceReference[];
+          ancestors: TemplateAncestor[];
+        }[];
+      }>(RESOURCE_TEMPLATE_INPUT_SOURCES_QUERY, {
+        templateIds: [watchedTemplateId],
+      })
+      .then(({ templatePorts }) => {
+        if (cancelled) return;
+        const ports = templatePorts.find(
+          (item) => String(item.template.id) === String(watchedTemplateId),
+        );
+        setInputSources({
+          references: ports?.references ?? [],
+          ancestors: ports?.ancestors ?? [],
+        });
+      })
+      .catch(notifyError);
+    return () => {
+      cancelled = true;
+    };
+  }, [ikApi, watchedTemplateId, watchedTemplate?.abstract]);
+
+  const referencesByParent = useMemo(
+    () =>
+      groupReferencesByParent(
+        inputSources.references,
+        inputSources.ancestors,
+        ((watchedTemplate?.parents ?? []) as IkEntity[]).map((parent) =>
+          String(parent.id),
+        ),
+        schema ? new Set(schema.map((v) => v.name)) : null,
+      ),
+    [inputSources, schema, watchedTemplate?.parents],
+  );
+
+  const selectedParentNames = (parentTemplateId: string) => {
+    const candidates = (buffer[parentTemplateId] as IkEntity[]) || [];
+    return (parentSelections[parentTemplateId] ?? [])
+      .map(
+        (id) =>
+          candidates.find((candidate) => String(candidate.id) === String(id))
+            ?.name,
+      )
+      .filter(Boolean)
+      .join(", ");
+  };
+
+  const sourcedInputs = useMemo(
+    () =>
+      new Set(
+        Object.values(referencesByParent)
+          .flat()
+          .map((reference) => reference.inputConfigName),
+      ),
+    [referencesByParent],
+  );
+
+  const otherInputCount = (schema ?? []).filter(
+    (variable) =>
+      !variable.restricted &&
+      !variable.sensitive &&
+      !sourcedInputs.has(variable.name),
+  ).length;
+
+  const renderVariable = (
+    key: string,
+    index: number,
+    inheritedVia?: string,
+    awaitingParent?: string,
+  ) =>
+    schema?.[index] ? (
+      <ResourceVariableForm
+        key={key}
+        index={index}
+        variable={schema[index]}
+        inheritedVia={inheritedVia}
+        awaitingParent={awaitingParent}
+        validationSummary={
+          validationRuleSummaryByVariable[schema[index].name] || null
+        }
+        validationRule={validationRuleByVariable[schema[index].name] || null}
+      />
+    ) : null;
+
   // Integrations, workspaces and secrets of every selected parent can be picked
   // without write access (the backend exempts them), so they stay visible in the pickers.
   const { parentIntegrationIds, parentWorkspaceIds, parentSecretIds } =
@@ -462,39 +596,49 @@ const ResourceCreatePageInner = () => {
       };
     }, [watchedParentIds, parentCandidates]);
 
+  const parentConflicts = useMemo(() => {
+    const selected = new Set(watchedParentIds.map(String));
+    const chosen = (
+      parentCandidates as Array<
+        IkEntity & {
+          integrationIds?: Array<{ id: string }>;
+          storage?: { id: string } | null;
+          workspace?: { id: string } | null;
+        }
+      >
+    ).filter((parent) => selected.has(String(parent.id)));
+    const differs = (key: (parent: (typeof chosen)[number]) => string) =>
+      new Set(chosen.map(key).filter(Boolean)).size > 1;
+    return [
+      differs((parent) =>
+        (parent.integrationIds ?? [])
+          .map((integration) => String(integration.id))
+          .sort()
+          .join(),
+      ) && "integrations",
+      differs((parent) => String(parent.storage?.id ?? "")) && "storage",
+      differs((parent) => String(parent.workspace?.id ?? "")) && "workspace",
+    ].filter((conflict): conflict is string => !!conflict);
+  }, [watchedParentIds, parentCandidates]);
+
   const inherited = useMemo(() => {
     const parent = resolvedLastParent as
       | (IkEntity & {
           integrationIds?: Array<{ id: string }>;
           storage?: { id: string } | null;
           workspace?: { id: string } | null;
-          project?: {
-            id: string;
-            name?: string;
-            workspace?: { id: string; name?: string } | null;
-          } | null;
-          projectId?: string | null;
         })
       | null;
     const integrationIds =
       parent?.integrationIds?.map((i: { id: string }) => i.id) || [];
-    const project =
-      parent?.project?.id || parent?.projectId
-        ? {
-            id: parent?.project?.id || parent?.projectId || "",
-            name: parent?.project?.name,
-            workspace: parent?.project?.workspace || null,
-          }
-        : null;
     return {
+      parentName: parent?.name ? String(parent.name) : null,
       integration: integrationIds.length > 0,
       storage: Boolean(parent?.storage?.id),
       workspace: Boolean(parent?.workspace?.id),
-      project: project,
       integrationIds,
       storageId: parent?.storage?.id || null,
       workspaceId: parent?.workspace?.id || null,
-      projectId: project?.id || null,
     };
   }, [resolvedLastParent]);
 
@@ -506,6 +650,11 @@ const ResourceCreatePageInner = () => {
   );
   const lastAppliedProjectWorkspaceIdRef = useRef<string | null>(null);
   const lastHandledProjectIdRef = useRef<string | null>(null);
+  const parentFilledValuesRef = useRef<{
+    integrationIds: string[];
+    storageId: string | null;
+    workspaceId: string | null;
+  }>({ integrationIds: [], storageId: null, workspaceId: null });
   useEffect(() => {
     if (!resolvedLastParent) {
       // Keep the ref while the selected parent is still loading.
@@ -515,39 +664,65 @@ const ResourceCreatePageInner = () => {
     const parentId = String((resolvedLastParent as IkEntity).id);
     if (lastAppliedParentIdRef.current === parentId) return;
     lastAppliedParentIdRef.current = parentId;
-    if (inherited.integration) {
+    const filled = parentFilledValuesRef.current;
+    const currentIntegrationIds = (getValues("integrationIds") ?? []).map(
+      String,
+    );
+    if (
+      inherited.integration &&
+      (currentIntegrationIds.length === 0 ||
+        sameIds(currentIntegrationIds, filled.integrationIds))
+    ) {
       setValue("integrationIds", inherited.integrationIds);
+      filled.integrationIds = inherited.integrationIds.map(String);
     }
-    if (inherited.storage) {
+    const currentStorageId = getValues("storageId");
+    if (
+      inherited.storage &&
+      (!currentStorageId || currentStorageId === filled.storageId)
+    ) {
       setValue("storageId", inherited.storageId);
+      filled.storageId = inherited.storageId;
     }
-    if (inherited.workspace) {
+    const currentWorkspaceId = getValues("workspaceId");
+    if (
+      inherited.workspace &&
+      (!currentWorkspaceId ||
+        currentWorkspaceId === filled.workspaceId ||
+        currentWorkspaceId === lastAppliedProjectWorkspaceIdRef.current)
+    ) {
       setValue("workspaceId", inherited.workspaceId);
+      filled.workspaceId = inherited.workspaceId;
     }
-    if (inherited.projectId) {
-      setValue("projectId", inherited.projectId);
-      setBuffer((prev: Record<string, IkEntity | IkEntity[]>) => {
-        const currentProjects = Array.isArray(prev.projects)
-          ? prev.projects
-          : [];
-        if (
-          currentProjects.some((project) => project.id === inherited.projectId)
-        ) {
-          return prev;
-        }
-        return {
-          ...prev,
-          projects: [
-            ...currentProjects,
-            inherited.project as unknown as IkEntity,
-          ],
-        };
-      });
-    }
-  }, [resolvedLastParent, inherited, setValue, watchedParentIds.length]);
+  }, [
+    resolvedLastParent,
+    inherited,
+    setValue,
+    getValues,
+    watchedParentIds.length,
+  ]);
 
   // undefined until the workspace picker has loaded its options
   const availableWorkspaces = buffer.workspaces as IkEntity[] | undefined;
+
+  const watchedWorkspaceId = watch("workspaceId");
+  const inheritedHint = (matches: boolean) =>
+    matches && inherited.parentName
+      ? `Inherited from ${inherited.parentName}. `
+      : "";
+  const integrationsHint = inheritedHint(
+    inherited.integration &&
+      sameIds(
+        (watchedIntegrationIds ?? []).map(String),
+        inherited.integrationIds.map(String),
+      ),
+  );
+  const storageHint = inheritedHint(
+    inherited.storage && watchedStorage === inherited.storageId,
+  );
+  const workspaceHint = inheritedHint(
+    inherited.workspace && watchedWorkspaceId === inherited.workspaceId,
+  );
 
   // Prefill the workspace from the project only when the project changes,
   // so the user can still clear or replace it afterwards.
@@ -688,6 +863,64 @@ const ResourceCreatePageInner = () => {
       });
   }, [ikApi, watchedTemplateId]);
 
+  const dependencyConfigurationSection = (
+    <div className="w-full">
+      <DependencyConfigurationFields
+        control={control}
+        errors={errors}
+        dependencyTagsName="dependencyTags"
+        dependencyConfigName="dependencyConfig"
+        dependencyTagsRules={{
+          validate: {
+            requiredFields: (value) => validateTagEntries(value),
+          },
+        }}
+        dependencyConfigRules={{
+          validate: {
+            requiredFields: (value) => validateTagEntries(value),
+            requiredConfigVars: (value) => {
+              const required =
+                watchedTemplate?.configuration
+                  ?.required_configuration_variables;
+              if (!required || required.length === 0) return true;
+              const dependencyConfigValue = Array.isArray(value)
+                ? (value as Array<{ name: string }>)
+                : [];
+              const inheritedProjectConfig = Array.isArray(
+                selectedProject?.dependencyConfig,
+              )
+                ? selectedProject.dependencyConfig
+                    .filter(
+                      (entry: {
+                        inherited_by_children?: boolean;
+                        value?: unknown;
+                      }) =>
+                        entry.inherited_by_children &&
+                        entry.value !== null &&
+                        entry.value !== undefined,
+                    )
+                    .map((entry: { name: string }) => entry.name)
+                : [];
+              const provided = new Set([
+                ...dependencyConfigValue.map((v) => v.name),
+                ...inheritedProjectConfig,
+              ]);
+              const missing = required.filter(
+                (name: string) => !provided.has(name),
+              );
+              if (missing.length > 0) {
+                return `Missing required config variable(s): ${missing.join(", ")}`;
+              }
+              return true;
+            },
+          },
+        }}
+        dependencyTagsSectionRef={dependencyTagsSectionRef}
+        dependencyConfigSectionRef={dependencyConfigSectionRef}
+      />
+    </div>
+  );
+
   return (
     <CreatePageContainer
       title={
@@ -805,183 +1038,190 @@ const ResourceCreatePageInner = () => {
                     />
                   )}
                 />
+                <Controller
+                  name="projectId"
+                  control={control}
+                  render={({ field }) => (
+                    <ReferenceInput
+                      {...field}
+                      ikApi={ikApi}
+                      entity_name="projects"
+                      buffer={buffer}
+                      fields={[
+                        "name",
+                        "workspace.id",
+                        "workspace.name",
+                        "workspaceId",
+                      ]}
+                      showFields={["name"]}
+                      setBuffer={setBuffer}
+                      error={false}
+                      helpertext={
+                        watchedTemplate?.abstract === false
+                          ? "Assign this resource to a project. The workspace follows the project if not set."
+                          : "Assign this resource to a project."
+                      }
+                      value={field.value}
+                      label="Select Project"
+                      onChange={(value: any) => field.onChange(value)}
+                    />
+                  )}
+                />
+                <Controller
+                  name="labels"
+                  control={control}
+                  defaultValue={[]}
+                  render={({ field }) => (
+                    <LabelInput errors={errors} {...field} />
+                  )}
+                />
               </div>
             </PropertyCard>
           </div>
 
-          <div className="w-full">
-            <DependencyConfigurationFields
-              control={control}
-              errors={errors}
-              dependencyTagsName="dependencyTags"
-              dependencyConfigName="dependencyConfig"
-              dependencyTagsRules={{
-                validate: {
-                  requiredFields: (value) => validateTagEntries(value),
-                },
-              }}
-              dependencyConfigRules={{
-                validate: {
-                  requiredFields: (value) => validateTagEntries(value),
-                  requiredConfigVars: (value) => {
-                    const required =
-                      watchedTemplate?.configuration
-                        ?.required_configuration_variables;
-                    if (!required || required.length === 0) return true;
-                    const dependencyConfigValue = Array.isArray(value)
-                      ? (value as Array<{ name: string }>)
-                      : [];
-                    const inheritedProjectConfig = Array.isArray(
-                      selectedProject?.dependencyConfig,
-                    )
-                      ? selectedProject.dependencyConfig
-                          .filter(
-                            (entry: {
-                              inherited_by_children?: boolean;
-                              value?: unknown;
-                            }) =>
-                              entry.inherited_by_children &&
-                              entry.value !== null &&
-                              entry.value !== undefined,
-                          )
-                          .map((entry: { name: string }) => entry.name)
-                      : [];
-                    const provided = new Set([
-                      ...dependencyConfigValue.map((v) => v.name),
-                      ...inheritedProjectConfig,
-                    ]);
-                    const missing = required.filter(
-                      (name: string) => !provided.has(name),
-                    );
-                    if (missing.length > 0) {
-                      return `Missing required config variable(s): ${missing.join(", ")}`;
-                    }
-                    return true;
-                  },
-                },
-              }}
-              dependencyTagsSectionRef={dependencyTagsSectionRef}
-              dependencyConfigSectionRef={dependencyConfigSectionRef}
-            />
-          </div>
-          {watchedTemplate?.abstract === true && (
-            <div className="w-full" ref={templateConfigSectionRef}>
-              <PropertyCard title="Template Configuration">
-                <div>
-                  {watchedTemplate && watchedTemplate.parents?.length > 0 && (
-                    <>
+          {watchedTemplate?.abstract === true &&
+            watchedTemplate.parents?.length > 0 && (
+              <div className="w-full" ref={templateConfigSectionRef}>
+                <PropertyCard title="Parents">
+                  <div>
+                    {watchedTemplate && watchedTemplate.parents?.length > 0 && (
+                      <>
+                        <Controller
+                          name="parents"
+                          control={control}
+                          rules={{ required: "*Required" }}
+                          render={({ field }) => (
+                            <>
+                              {watchedTemplate.parents.map(
+                                (parent: IkEntity) => (
+                                  <ArrayReferenceInput
+                                    key={parent.id}
+                                    ikApi={ikApi}
+                                    buffer={buffer}
+                                    fields={[
+                                      "name",
+                                      "template.id",
+                                      "template.name",
+                                      "integrationIds.id",
+                                      "integrationIds.name",
+                                      "storage.id",
+                                      "storage.name",
+                                      "workspace.id",
+                                      "workspace.name",
+                                      "project.id",
+                                      "project.name",
+                                      "secretIds.id",
+                                      "secretIds.name",
+                                      "id",
+                                    ]}
+                                    setBuffer={setBuffer}
+                                    showFields={["template.name", "name"]}
+                                    entity_name="resources"
+                                    bufferKey={String(parent.id)}
+                                    error={!!errors.parents}
+                                    helpertext={
+                                      errors.parents
+                                        ? errors.parents.message
+                                        : `Select Parent for Resource ${watchedTemplate.name} (only resources based on ${parent.name} templates will be shown)`
+                                    }
+                                    value={
+                                      parentSelections[String(parent.id)] || []
+                                    }
+                                    filter={{ template_id: [parent.id] }}
+                                    label={`Select Parent (${parent.name})`}
+                                    required
+                                    multiple
+                                    onChange={(selectedIds: string[]) => {
+                                      setParentSelections((prev) => {
+                                        const next = {
+                                          ...prev,
+                                          [String(parent.id)]: selectedIds,
+                                        };
+                                        const merged =
+                                          Object.values(next).flat();
+                                        field.onChange(merged);
+                                        return next;
+                                      });
+                                    }}
+                                  />
+                                ),
+                              )}
+                            </>
+                          )}
+                        />
+                      </>
+                    )}
+                  </div>
+                </PropertyCard>
+              </div>
+            )}
+
+          {watchedTemplate?.abstract === false && (
+            <>
+              <div className="w-full" ref={templateConfigSectionRef}>
+                <PropertyCard title="Template Configuration">
+                  <div className="mb-4">
+                    <Controller
+                      name="sourceCodeVersionId"
+                      control={control}
+                      rules={{
+                        validate: {
+                          required: (value) => {
+                            if (!value) return "*Required";
+                          },
+                        },
+                      }}
+                      render={({ field }) => (
+                        <ReferenceInput
+                          {...field}
+                          ikApi={ikApi}
+                          entity_name="source_code_versions"
+                          fields={[
+                            "identifier",
+                            "status",
+                            "lifecycleState",
+                            "breakingChanges",
+                          ]}
+                          buffer={buffer}
+                          setBuffer={setBuffer}
+                          getOptionDisabled={(option: any) =>
+                            option.status !== ENTITY_STATUS.DONE
+                          }
+                          error={!!errors.sourceCodeVersionId}
+                          helpertext={
+                            errors.sourceCodeVersionId
+                              ? errors.sourceCodeVersionId.message
+                              : "The version decides which inputs the resource has."
+                          }
+                          filter={filter_template}
+                          sort={["index", "DESC"]}
+                          value={field.value}
+                          label="Template Version"
+                          required
+                          disabled={!watchedTemplateId}
+                        />
+                      )}
+                    />
+                    {isDeprecatedSourceCodeVersion ? (
+                      <Alert className="mt-2" severity="warning">
+                        This template version is deprecated. Prefer an active or
+                        preview version unless you intentionally need the
+                        deprecated one.
+                      </Alert>
+                    ) : null}
+                  </div>
+                  <div>
+                    {watchedTemplate && watchedTemplate.parents?.length > 0 && (
                       <Controller
                         name="parents"
                         control={control}
                         rules={{ required: "*Required" }}
-                        render={({ field }) => (
-                          <>
-                            {watchedTemplate.parents.map((parent: IkEntity) => (
-                              <ArrayReferenceInput
-                                key={parent.id}
-                                ikApi={ikApi}
-                                buffer={buffer}
-                                fields={[
-                                  "name",
-                                  "template.id",
-                                  "template.name",
-                                  "integrationIds.id",
-                                  "integrationIds.name",
-                                  "storage.id",
-                                  "storage.name",
-                                  "workspace.id",
-                                  "workspace.name",
-                                  "project.id",
-                                  "project.name",
-                                  "secretIds.id",
-                                  "secretIds.name",
-                                  "id",
-                                ]}
-                                setBuffer={setBuffer}
-                                showFields={["template.name", "name"]}
-                                entity_name="resources"
-                                bufferKey={String(parent.id)}
-                                error={!!errors.parents}
-                                helpertext={
-                                  errors.parents
-                                    ? errors.parents.message
-                                    : `Select Parent for Resource ${watchedTemplate.name} (only resources based on ${parent.name} templates will be shown)`
-                                }
-                                value={
-                                  parentSelections[String(parent.id)] || []
-                                }
-                                filter={{ template_id: [parent.id] }}
-                                label={`Select Parent (${parent.name})`}
-                                multiple
-                                onChange={(selectedIds: string[]) => {
-                                  setParentSelections((prev) => {
-                                    const next = {
-                                      ...prev,
-                                      [String(parent.id)]: selectedIds,
-                                    };
-                                    const merged = Object.values(next).flat();
-                                    field.onChange(merged);
-                                    return next;
-                                  });
-                                }}
-                              />
-                            ))}
-                          </>
-                        )}
-                      />
-                      <Controller
-                        name="labels"
-                        control={control}
-                        defaultValue={[]}
-                        render={({ field }) => (
-                          <LabelInput errors={errors} {...field} />
-                        )}
-                      />
-
-                      <Controller
-                        name="projectId"
-                        control={control}
-                        render={({ field }) => (
-                          <ReferenceInput
-                            {...field}
-                            ikApi={ikApi}
-                            entity_name="projects"
-                            buffer={buffer}
-                            fields={[
-                              "name",
-                              "workspace.id",
-                              "workspace.name",
-                              "workspaceId",
-                            ]}
-                            showFields={["name"]}
-                            setBuffer={setBuffer}
-                            error={false}
-                            helpertext="Assign this resource to a project."
-                            value={field.value}
-                            label="Select Project"
-                            onChange={(value: any) => field.onChange(value)}
-                          />
-                        )}
-                      />
-                    </>
-                  )}
-                </div>
-              </PropertyCard>
-            </div>
-          )}
-
-          {watchedTemplate?.abstract === false && (
-            <div className="w-full" ref={templateConfigSectionRef}>
-              <PropertyCard title="Template Configuration">
-                <div>
-                  {watchedTemplate && watchedTemplate.parents?.length > 0 && (
-                    <Controller
-                      name="parents"
-                      control={control}
-                      rules={{ required: "*Required" }}
-                      render={({ field }) => (
-                        <>
-                          {watchedTemplate.parents.map((parent: IkEntity) => (
+                        render={({ field }) => {
+                          const renderPicker = (
+                            parent: IkEntity,
+                            label: string,
+                            helpertext: string,
+                          ) => (
                             <ArrayReferenceInput
                               key={parent.id}
                               ikApi={ikApi}
@@ -1010,11 +1250,12 @@ const ResourceCreatePageInner = () => {
                               helpertext={
                                 errors.parents
                                   ? errors.parents.message
-                                  : `Select Parent for Resource "${watchedTemplate.name}" (only resources based on ${parent.name} templates will be shown)`
+                                  : helpertext
                               }
                               value={parentSelections[String(parent.id)] || []}
                               filter={{ template_id: [parent.id] }}
-                              label={`Select Parent (${parent.name})`}
+                              label={label}
+                              required
                               multiple
                               onChange={(selectedIds: string[]) => {
                                 setParentSelections((prev) => {
@@ -1028,327 +1269,315 @@ const ResourceCreatePageInner = () => {
                                 });
                               }}
                             />
-                          ))}
-                          {watchedParentIds.length > 1 && (
-                            <Alert className="mt-2" severity="warning">
-                              Multiple parents selected. Integration, storage,
-                              and workspace will be taken from the last selected
-                              parent. Please make sure this is the intended
-                              configuration, as it may cause issues with
-                              Terraform state management if different parents
-                              have different integrations or storages.
-                            </Alert>
-                          )}
-                        </>
-                      )}
-                    />
-                  )}
-
-                  <Controller
-                    name="labels"
-                    control={control}
-                    defaultValue={[]}
-                    render={({ field }) => (
-                      <LabelInput errors={errors} {...field} />
-                    )}
-                  />
-
-                  <Controller
-                    name="integrationIds"
-                    control={control}
-                    rules={{
-                      validate: {
-                        required: (value: string[]) => {
-                          if (integrationRequired && value.length === 0)
-                            return "*Required";
-                        },
-                      },
-                    }}
-                    render={({ field }) => (
-                      <ArrayReferenceInput
-                        {...field}
-                        ikApi={ikApi}
-                        entity_name="integrations"
-                        filter={{
-                          integration_type: "cloud",
-                          integration_provider__not_eq: "postgresql",
+                          );
+                          const parents = watchedTemplate.parents as IkEntity[];
+                          const feeding = (parent: IkEntity) =>
+                            referencesByParent[String(parent.id)] ?? [];
+                          return (
+                            <>
+                              {parents
+                                .filter(
+                                  (parent) => feeding(parent).length === 0,
+                                )
+                                .map((parent) =>
+                                  renderPicker(
+                                    parent,
+                                    `Select Parent (${parent.name})`,
+                                    `Only resources based on ${parent.name} templates are shown.`,
+                                  ),
+                                )}
+                              {parents
+                                .filter((parent) => feeding(parent).length > 0)
+                                .map((parent) => (
+                                  <SourceParentBox
+                                    key={parent.id}
+                                    templateName={String(parent.name)}
+                                    required
+                                    references={feeding(parent)}
+                                    picker={renderPicker(
+                                      parent,
+                                      "Resource",
+                                      `Only ${parent.name} resources are shown.`,
+                                    )}
+                                  >
+                                    {Array.isArray(schema) &&
+                                      fields.map((input, index) => {
+                                        const reference = schema[index]
+                                          ? feeding(parent).find(
+                                              (item) =>
+                                                item.inputConfigName ===
+                                                schema[index].name,
+                                            )
+                                          : undefined;
+                                        if (!reference) return null;
+                                        return renderVariable(
+                                          input.id,
+                                          index,
+                                          reference.sourceTemplateName
+                                            ? selectedParentNames(
+                                                String(parent.id),
+                                              ) || undefined
+                                            : undefined,
+                                          parentSelections[String(parent.id)]
+                                            ?.length
+                                            ? undefined
+                                            : String(parent.name),
+                                        );
+                                      })}
+                                  </SourceParentBox>
+                                ))}
+                              {parentConflicts.length > 0 && (
+                                <Alert className="mt-2" severity="warning">
+                                  The selected parents use different{" "}
+                                  {parentConflicts.join(", ")}. Check the
+                                  Infrastructure section below before creating
+                                  the resource.
+                                </Alert>
+                              )}
+                            </>
+                          );
                         }}
-                        showFields={["integrationProvider", "name"]}
-                        buffer={buffer}
-                        setBuffer={setBuffer}
-                        error={!!errors.integrationIds}
-                        access="write"
-                        includeIds={parentIntegrationIds}
-                        helpertext={
-                          errors.integrationIds
-                            ? (errors.integrationIds as any).message
-                            : parentIntegrationIds.length > 0
-                              ? "Integrations of the selected parents are available, plus others you have write access to."
-                              : "Only integrations you have write access to are shown"
-                        }
-                        value={field.value}
-                        label={`Cloud Integrations. ${
-                          integrationRequired
-                            ? `Only ${allowedIntegrationTypes.join(", ")} integrations are allowed for this template.`
-                            : ""
-                        }`}
-                        required={integrationRequired}
-                        multiple
-                        fullWidth
                       />
                     )}
-                  />
+                  </div>
 
-                  <Controller
-                    name="secretIds"
-                    control={control}
-                    render={({ field }) => (
-                      <ArrayReferenceInput
-                        {...field}
-                        ikApi={ikApi}
-                        entity_name="secrets"
-                        showFields={["name", "secretProvider"]}
-                        buffer={buffer}
-                        setBuffer={setBuffer}
-                        error={!!errors.secretIds}
-                        access="write"
-                        includeIds={parentSecretIds}
-                        helpertext={
-                          errors.secretIds
-                            ? (errors.secretIds as any).message
-                            : parentSecretIds.length > 0
-                              ? "Secrets of the selected parents are available, plus others you have write access to."
-                              : "Only secrets you have write access to are shown"
-                        }
-                        value={field.value}
-                        label="Select Secrets"
-                        multiple
-                        fullWidth
-                      />
-                    )}
-                  />
+                  {Array.isArray(schema) && otherInputCount > 0 && (
+                    <div className="mt-4" ref={inputVariablesSectionRef}>
+                      <BaseCard
+                        name="Input Variables"
+                        chip={String(otherInputCount)}
+                        chipColor="default"
+                      >
+                        <div className="col-span-full">
+                          {fields.map((input, index) =>
+                            schema[index] &&
+                            !sourcedInputs.has(schema[index].name)
+                              ? renderVariable(input.id, index)
+                              : null,
+                          )}
+                        </div>
+                      </BaseCard>
+                    </div>
+                  )}
+                  {isLoading && <GradientCircularProgress />}
+                </PropertyCard>
+              </div>
 
-                  <Controller
-                    name="storageId"
-                    control={control}
-                    rules={{ required: "*Required" }}
-                    render={({ field }) => (
-                      <ReferenceInput
-                        {...field}
-                        ikApi={ikApi}
-                        entity_name="storages"
-                        buffer={buffer}
-                        showFields={["name", "storageProvider"]}
-                        fields={["name", "storageProvider", "state"]}
-                        getOptionDisabled={(option: any) =>
-                          option.state !== "PROVISIONED"
-                        }
-                        setBuffer={setBuffer}
-                        error={!!errors.storageId}
-                        helpertext={
-                          errors.storageId ? errors.storageId.message : ""
-                        }
-                        filter={filter_storage}
-                        value={field.value}
-                        label="Select Storage for storing TF state"
-                        required
-                      />
-                    )}
-                  />
-
-                  {watchedStorage && (
+              <div className="w-full" ref={infrastructureSectionRef}>
+                <PropertyCard title="Infrastructure">
+                  <div>
                     <Controller
-                      name="storagePath"
+                      name="integrationIds"
                       control={control}
                       rules={{
                         validate: {
-                          required: (value) => {
-                            if (!value) return "*Required";
+                          required: (value: string[]) => {
+                            if (integrationRequired && value.length === 0)
+                              return "*Required";
                           },
                         },
                       }}
                       render={({ field }) => (
-                        <TextField
+                        <ArrayReferenceInput
                           {...field}
-                          error={!!errors.storagePath}
-                          fullWidth
-                          margin="normal"
-                          label="Storage Path"
-                          helperText={
-                            errors.storagePath
-                              ? errors.storagePath.message
-                              : "By default InfraKitchen uses `service-catalog/{template}/{resource_name}/terraform.tfstate` as the path. You can specify another path if needed (e.g., for migration), but note that this is a frozen field that you can not update later on. If you edit this field, make sure the path is unique within the selected storage."
+                          ikApi={ikApi}
+                          entity_name="integrations"
+                          filter={{
+                            integration_type: "cloud",
+                            integration_provider__not_eq: "postgresql",
+                          }}
+                          showFields={["integrationProvider", "name"]}
+                          buffer={buffer}
+                          setBuffer={setBuffer}
+                          error={!!errors.integrationIds}
+                          access="write"
+                          includeIds={parentIntegrationIds}
+                          helpertext={
+                            errors.integrationIds
+                              ? (errors.integrationIds as any).message
+                              : integrationsHint +
+                                (parentIntegrationIds.length > 0
+                                  ? "Integrations of the selected parents are available, plus others you have write access to."
+                                  : "Only integrations you have write access to are shown")
                           }
+                          value={field.value}
+                          label={`Cloud Integrations. ${
+                            integrationRequired
+                              ? `Only ${allowedIntegrationTypes.join(", ")} integrations are allowed for this template.`
+                              : ""
+                          }`}
+                          required={integrationRequired}
+                          multiple
+                          fullWidth
                         />
                       )}
                     />
-                  )}
 
-                  {watchedStorage && (
                     <Controller
-                      name="toolId"
+                      name="secretIds"
                       control={control}
                       render={({ field }) => (
-                        <ToolSelect
+                        <ArrayReferenceInput
+                          {...field}
+                          ikApi={ikApi}
+                          entity_name="secrets"
+                          showFields={["name", "secretProvider"]}
+                          buffer={buffer}
+                          setBuffer={setBuffer}
+                          error={!!errors.secretIds}
+                          access="write"
+                          includeIds={parentSecretIds}
+                          helpertext={
+                            errors.secretIds
+                              ? (errors.secretIds as any).message
+                              : parentSecretIds.length > 0
+                                ? "Secrets of the selected parents are available, plus others you have write access to."
+                                : "Only secrets you have write access to are shown"
+                          }
                           value={field.value}
-                          onChange={field.onChange}
+                          label="Select Secrets"
+                          multiple
+                          fullWidth
                         />
                       )}
                     />
-                  )}
 
-                  {watchedStorage && (
                     <Controller
-                      name="workerTemplateId"
+                      name="storageId"
                       control={control}
+                      rules={{ required: "*Required" }}
                       render={({ field }) => (
-                        <WorkerTemplateSelect
+                        <ReferenceInput
+                          {...field}
+                          ikApi={ikApi}
+                          entity_name="storages"
+                          buffer={buffer}
+                          showFields={["name", "storageProvider"]}
+                          fields={["name", "storageProvider", "state"]}
+                          getOptionDisabled={(option: any) =>
+                            option.state !== "PROVISIONED"
+                          }
+                          setBuffer={setBuffer}
+                          error={!!errors.storageId}
+                          helpertext={
+                            errors.storageId
+                              ? errors.storageId.message
+                              : storageHint.trim()
+                          }
+                          filter={filter_storage}
                           value={field.value}
-                          onChange={field.onChange}
+                          label="Select Storage for storing TF state"
+                          required
                         />
                       )}
                     />
-                  )}
 
-                  <Controller
-                    name="projectId"
-                    control={control}
-                    render={({ field }) => (
-                      <ReferenceInput
-                        {...field}
-                        ikApi={ikApi}
-                        entity_name="projects"
-                        buffer={buffer}
-                        fields={[
-                          "name",
-                          "workspace.id",
-                          "workspace.name",
-                          "workspaceId",
-                        ]}
-                        showFields={["name"]}
-                        setBuffer={setBuffer}
-                        error={false}
-                        helpertext="Assign this resource to a project. Workspace will be inherited from the project if not set."
-                        value={field.value}
-                        label="Select Project"
-                        onChange={(value: any) => field.onChange(value)}
-                      />
-                    )}
-                  />
-
-                  <Controller
-                    name="workspaceId"
-                    control={control}
-                    render={({ field }) => (
-                      <ReferenceInput
-                        {...field}
-                        ikApi={ikApi}
-                        entity_name="workspaces"
-                        buffer={buffer}
-                        showFields={["name", "workspaceProvider"]}
-                        setBuffer={setBuffer}
-                        error={!!errors.workspaceId}
-                        access="write"
-                        includeIds={parentWorkspaceIds}
-                        helpertext={
-                          errors.workspaceId
-                            ? errors.workspaceId.message
-                            : parentWorkspaceIds.length > 0
-                              ? "Workspaces of the selected parents are available, plus others you have write access to."
-                              : "Only workspaces you have write access to are shown"
-                        }
-                        value={field.value}
-                        label="Select Workspace"
-                      />
-                    )}
-                  />
-                </div>
-
-                <div>
-                  <Controller
-                    name="sourceCodeVersionId"
-                    control={control}
-                    rules={{
-                      validate: {
-                        required: (value) => {
-                          if (!value) return "*Required";
-                        },
-                      },
-                    }}
-                    render={({ field }) => (
-                      <ReferenceInput
-                        {...field}
-                        ikApi={ikApi}
-                        entity_name="source_code_versions"
-                        fields={[
-                          "identifier",
-                          "status",
-                          "lifecycleState",
-                          "breakingChanges",
-                        ]}
-                        buffer={buffer}
-                        setBuffer={setBuffer}
-                        getOptionDisabled={(option: any) =>
-                          option.status !== ENTITY_STATUS.DONE
-                        }
-                        error={!!errors.sourceCodeVersionId}
-                        helpertext={
-                          errors.sourceCodeVersionId
-                            ? errors.sourceCodeVersionId.message
-                            : ""
-                        }
-                        filter={filter_template}
-                        sort={["index", "DESC"]}
-                        value={field.value}
-                        label="Template Version"
-                        required
-                        disabled={!watchedTemplateId}
-                      />
-                    )}
-                  />
-                  {isDeprecatedSourceCodeVersion ? (
-                    <Alert className="mt-2" severity="warning">
-                      This template version is deprecated. Prefer an active or
-                      preview version unless you intentionally need the
-                      deprecated one.
-                    </Alert>
-                  ) : null}
-                </div>
-
-                {Array.isArray(schema) && schema.length > 0 && (
-                  <div className="mt-4" ref={inputVariablesSectionRef}>
-                    <BaseCard
-                      name="Input Variables"
-                      chip={String(schema?.length || 0)}
-                      chipColor="default"
-                    >
-                      <div className="col-span-full">
-                        {fields.map((field, index) =>
-                          schema && schema[index] ? (
-                            <ResourceVariableForm
-                              key={field.id}
-                              index={index}
-                              variable={schema[index]}
-                              validationSummary={
-                                validationRuleSummaryByVariable[
-                                  schema[index].name
-                                ] || null
-                              }
-                              validationRule={
-                                validationRuleByVariable[schema[index].name] ||
-                                null
-                              }
-                            />
-                          ) : null,
+                    {watchedStorage && (
+                      <Controller
+                        name="storagePath"
+                        control={control}
+                        rules={{
+                          validate: {
+                            required: (value) => {
+                              if (!value) return "*Required";
+                            },
+                          },
+                        }}
+                        render={({ field }) => (
+                          <TextField
+                            {...field}
+                            error={!!errors.storagePath}
+                            fullWidth
+                            margin="normal"
+                            label="Storage Path"
+                            helperText={
+                              errors.storagePath
+                                ? errors.storagePath.message
+                                : "By default InfraKitchen uses `service-catalog/{template}/{resource_name}/terraform.tfstate` as the path. You can specify another path if needed (e.g., for migration), but note that this is a frozen field that you can not update later on. If you edit this field, make sure the path is unique within the selected storage."
+                            }
+                          />
                         )}
-                      </div>
-                    </BaseCard>
+                      />
+                    )}
+
+                    <Controller
+                      name="workspaceId"
+                      control={control}
+                      render={({ field }) => (
+                        <ReferenceInput
+                          {...field}
+                          ikApi={ikApi}
+                          entity_name="workspaces"
+                          buffer={buffer}
+                          showFields={["name", "workspaceProvider"]}
+                          setBuffer={setBuffer}
+                          error={!!errors.workspaceId}
+                          access="write"
+                          includeIds={parentWorkspaceIds}
+                          helpertext={
+                            errors.workspaceId
+                              ? errors.workspaceId.message
+                              : workspaceHint +
+                                (parentWorkspaceIds.length > 0
+                                  ? "Workspaces of the selected parents are available, plus others you have write access to."
+                                  : "Only workspaces you have write access to are shown")
+                          }
+                          value={field.value}
+                          label="Select Workspace"
+                        />
+                      )}
+                    />
+
+                    <Accordion
+                      standalone
+                      className="mt-4"
+                      defaultExpanded={Boolean(
+                        getValues("toolId") || getValues("workerTemplateId"),
+                      )}
+                    >
+                      <AccordionSummary
+                        expandIcon={<HeroChevronDownIcon fontSize="small" />}
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-subtitle2 font-semibold">
+                            Advanced
+                          </span>
+                          <span className="text-caption text-fg-muted">
+                            IaC tool and worker template. The global defaults
+                            are used unless you pick one.
+                          </span>
+                        </div>
+                      </AccordionSummary>
+                      <AccordionDetails>
+                        <Controller
+                          name="toolId"
+                          control={control}
+                          render={({ field }) => (
+                            <ToolSelect
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          )}
+                        />
+                        <Controller
+                          name="workerTemplateId"
+                          control={control}
+                          render={({ field }) => (
+                            <WorkerTemplateSelect
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          )}
+                        />
+                      </AccordionDetails>
+                    </Accordion>
                   </div>
-                )}
-                {isLoading && <GradientCircularProgress />}
-              </PropertyCard>
-            </div>
+                </PropertyCard>
+              </div>
+            </>
           )}
+
+          {dependencyConfigurationSection}
         </div>
       </div>
     </CreatePageContainer>

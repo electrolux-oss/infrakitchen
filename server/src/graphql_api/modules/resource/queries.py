@@ -21,6 +21,8 @@ from graphql_api.helpers import (
     parse_sort,
 )
 from graphql_api.modules.resource.types import (
+    DependencySourceType,
+    InheritedTagType,
     ResourceDownloadType,
     ResourceType,
     ResourceVariableSchemaType,
@@ -207,6 +209,20 @@ class ResourceQuery:
                 unique=item.unique,
                 sensitive=item.sensitive,
                 restricted=item.restricted,
+                inherited_from=item.inherited_from,
+                config_source=(
+                    DependencySourceType(kind=item.config_source.kind, name=item.config_source.name)
+                    if item.config_source
+                    else None
+                ),
+                inherited_tags=[
+                    InheritedTagType(
+                        name=tag.name,
+                        value=tag.value,
+                        source=DependencySourceType(kind=tag.source.kind, name=tag.source.name),
+                    )
+                    for tag in item.inherited_tags
+                ],
                 value=item.value,
                 index=item.index,
                 validation_rules=[ValidationRuleResponseType.from_pydantic(rule) for rule in item.validation_rules],

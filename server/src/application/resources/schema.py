@@ -264,6 +264,17 @@ class ResourceWithConfigs(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class DependencySource(BaseModel):
+    kind: Literal["project", "resource"]
+    name: str
+
+
+class InheritedTag(BaseModel):
+    name: str
+    value: Any
+    source: DependencySource
+
+
 class ResourceVariableSchema(BaseModel):
     """
     Used for getting resource with configs to setup new children resources
@@ -278,6 +289,9 @@ class ResourceVariableSchema(BaseModel):
     unique: bool = Field(default=False)
     sensitive: bool = Field(default=False)
     restricted: bool = Field(default=False)
+    inherited_from: str | None = Field(default=None)
+    config_source: DependencySource | None = Field(default=None)
+    inherited_tags: list[InheritedTag] = Field(default_factory=list)
     value: Any | None = Field(default=None)
     index: int = Field(default=0)
     validation_rules: list[ValidationRuleResponse] = Field(default_factory=list)
