@@ -63,6 +63,7 @@ class ResourceUpdateInput:
     dependency_tags: Maybe[JSON | None] = None
     dependency_config: Maybe[JSON | None] = None
     labels: Maybe[list[str] | None] = None
+    parents: Maybe[list[uuid.UUID] | None] = None
     workspace_id: Maybe[uuid.UUID | None] = None
     project_id: Maybe[uuid.UUID | None] = None
 

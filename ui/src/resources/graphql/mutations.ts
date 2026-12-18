@@ -50,6 +50,7 @@ export type ResourceUpdateFieldInput = Partial<{
   dependencyTags: object[];
   dependencyConfig: object[];
   labels: string[];
+  parents: string[];
   workspaceId: string | null;
   projectId: string | null;
 }>;
