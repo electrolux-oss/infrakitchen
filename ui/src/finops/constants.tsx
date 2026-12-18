@@ -162,3 +162,14 @@ export function formatDateRangeWithDays(from: string, to: string): string {
   const days = Math.round(ms / 86_400_000) + 1;
   return `${formatDateRange(from, to)} (${days} ${days === 1 ? "day" : "days"})`;
 }
+
+/** Provider name with its icon. */
+export function ProviderLabel({ slug }: { slug: string | null | undefined }) {
+  const Icon = COST_PROVIDERS.find((p) => p.slug === slug)?.icon;
+  return (
+    <span className="flex items-center gap-2">
+      {Icon ? <Icon width="18" height="18" /> : null}
+      {providerName(slug)}
+    </span>
+  );
+}

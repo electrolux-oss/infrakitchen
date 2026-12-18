@@ -22,36 +22,40 @@ import {
   Button,
   Card,
   IconButton,
+  Label,
+  type LabelTone,
   DataTable,
   type DataTableColumn,
   type SortModel,
   Spinner,
   Tooltip,
 } from "../../ui";
-import { cn } from "../../utils/cn";
 import {
   SYNC_STATUS_LABELS,
+  COST_PROVIDERS,
+  ProviderLabel,
   formatDateRange,
   providerName,
 } from "../constants";
 import {
+  CLOUD_INTEGRATIONS_QUERY,
   COST_SOURCES_QUERY,
   CREATE_COST_SOURCE_MUTATION,
   DELETE_COST_SOURCE_MUTATION,
   SYNC_COST_SOURCE_MUTATION,
   UPDATE_COST_SOURCE_MUTATION,
 } from "../graphql";
-import { CostSource, SyncStatus } from "../types";
+import { CloudIntegrationOption, CostSource, SyncStatus } from "../types";
 
 import { CostSourceDialog, CostSourceFormValues } from "./CostSourceDialog";
 import { SyncDialog, type SyncRequest } from "./SyncDialog";
 
-const STATUS_CLASSES: Record<SyncStatus, string> = {
-  never: "text-fg-muted",
-  queued: "text-info",
-  in_progress: "text-info",
-  ok: "text-success",
-  error: "text-error",
+const STATUS_TONES: Record<SyncStatus, LabelTone> = {
+  never: "default",
+  queued: "info",
+  in_progress: "info",
+  ok: "success",
+  error: "error",
 };
 
 const POLL_INTERVAL_MS = 5000;
@@ -63,6 +67,10 @@ export function CostSources() {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<CostSource | null>(null);
+  const [enabling, setEnabling] = useState<CloudIntegrationOption | null>(null);
+  const [integrations, setIntegrations] = useState<CloudIntegrationOption[]>(
+    [],
+  );
   const [deleting, setDeleting] = useState<CostSource | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [logsSource, setLogsSource] = useState<CostSource | null>(null);
@@ -70,6 +78,9 @@ export function CostSources() {
     { field: "integration", sort: "asc" },
   ]);
   const [syncTarget, setSyncTarget] = useState<CostSource | null>(null);
+  const [availableSortModel, setAvailableSortModel] = useState<SortModel>([
+    { field: "name", sort: "asc" },
+  ]);
 
   const fetchSources = useCallback(async () => {
     try {
@@ -87,6 +98,27 @@ export function CostSources() {
   useEffect(() => {
     fetchSources();
   }, [fetchSources]);
+
+  useEffect(() => {
+    ikApi
+      .graphqlRequest<{ integrations: CloudIntegrationOption[] }>(
+        CLOUD_INTEGRATIONS_QUERY,
+        {
+          filter: {
+            integration_type: "cloud",
+            integration_provider: COST_PROVIDERS.map((p) => p.slug),
+          },
+        },
+      )
+      .then((response) => setIntegrations(response.integrations))
+      .catch(notifyError);
+  }, [ikApi]);
+
+  // integrations whose costs are not tracked yet
+  const available = useMemo(() => {
+    const covered = new Set(sources.map((source) => source.integrationId));
+    return integrations.filter((integration) => !covered.has(integration.id));
+  }, [sources, integrations]);
 
   // sync status changes are published as events; reload when some may have been lost
   useEffect(() => {
@@ -159,6 +191,7 @@ export function CostSources() {
     }
     setDialogOpen(false);
     setEditing(null);
+    setEnabling(null);
     await fetchSources();
   };
 
@@ -188,19 +221,12 @@ export function CostSources() {
         sortComparator: byText,
         renderCell: ({ row: source }) => (
           <>
-            {source.integration ? (
-              <EntityReference
-                id={source.integrationId}
-                entityName="integration"
-                name={source.integration.name}
-                provider={source.integration.integrationProvider}
-              />
-            ) : (
-              source.integrationId
-            )}
-            {!source.enabled ? (
-              <span className="ml-2 text-caption text-fg-muted">(paused)</span>
-            ) : null}
+            <EntityReference
+              id={source.integrationId}
+              entityName="integration"
+              name={source.integration?.name ?? source.integrationId}
+              provider={source.provider}
+            />
           </>
         ),
       },
@@ -210,19 +236,30 @@ export function CostSources() {
         flex: 1,
         valueGetter: (_, row) => providerName(row.provider),
         sortComparator: byText,
+        renderCell: ({ row }) => <ProviderLabel slug={row.provider} />,
       },
       {
         field: "status",
         headerName: "Status",
         flex: 1.5,
         valueGetter: (_, row) =>
-          SYNC_STATUS_LABELS[row.syncStatus] ?? row.syncStatus,
+          row.enabled
+            ? (SYNC_STATUS_LABELS[row.syncStatus] ?? row.syncStatus)
+            : "Paused",
         sortComparator: byText,
         renderCell: ({ row: source }) => (
           <>
-            <span className={cn(STATUS_CLASSES[source.syncStatus])}>
-              {SYNC_STATUS_LABELS[source.syncStatus] ?? source.syncStatus}
-            </span>
+            {source.enabled ? (
+              <Label
+                size="small"
+                tone={STATUS_TONES[source.syncStatus]}
+                label={
+                  SYNC_STATUS_LABELS[source.syncStatus] ?? source.syncStatus
+                }
+              />
+            ) : (
+              <Label size="small" tone="warning" label="Paused" />
+            )}
             {source.lastError && source.syncStatus === "error" ? (
               <Tooltip title={source.lastError}>
                 <p className="m-0 max-w-72 truncate text-caption text-fg-muted">
@@ -244,6 +281,20 @@ export function CostSources() {
           ) : (
             "—"
           ),
+      },
+      {
+        field: "nextSyncAt",
+        headerName: "Next sync",
+        flex: 1,
+        valueGetter: (_, row) => row.nextSyncAt ?? "",
+        renderCell: ({ row: source }) => {
+          if (!source.enabled) return "—";
+          // checked by the scheduler every 30 minutes, so it may be a little late
+          if (!source.nextSyncAt || new Date(source.nextSyncAt) <= new Date()) {
+            return <span className="text-fg-muted">Soon</span>;
+          }
+          return <RelativeTime date={source.nextSyncAt} />;
+        },
       },
       {
         field: "dataRange",
@@ -318,29 +369,74 @@ export function CostSources() {
     ];
   }, [busyId]);
 
+  const availableColumns = useMemo<DataTableColumn<CloudIntegrationOption>[]>(
+    () => [
+      {
+        field: "name",
+        headerName: "Integration",
+        flex: 1.5,
+        sortComparator: (a: string, b: string) =>
+          a.localeCompare(b, undefined, { sensitivity: "base" }),
+        renderCell: ({ row }) => (
+          <EntityReference
+            id={row.id}
+            entityName="integration"
+            name={row.name}
+            provider={row.integrationProvider}
+          />
+        ),
+      },
+      {
+        field: "provider",
+        headerName: "Provider",
+        flex: 1,
+        valueGetter: (_, row) => providerName(row.integrationProvider),
+        renderCell: ({ row }) => (
+          <ProviderLabel slug={row.integrationProvider} />
+        ),
+      },
+      {
+        field: "status",
+        headerName: "Status",
+        flex: 1.5,
+        sortable: false,
+        renderCell: () => (
+          <Label size="small" tone="default" label="Not enabled" />
+        ),
+      },
+      {
+        field: "actions",
+        headerName: "",
+        flex: 2,
+        sortable: false,
+        hideable: false,
+        renderCell: ({ row }) => (
+          <PermissionWrapper
+            requiredPermission="api:cost"
+            permissionAction="admin"
+          >
+            <Tooltip title="Enable cost tracking">
+              <IconButton
+                size="small"
+                aria-label="Enable cost tracking"
+                onClick={() => setEnabling(row)}
+              >
+                <HeroPlusCircleIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </PermissionWrapper>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
     <div className="flex w-full flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 text-body2 text-fg-muted">
-          Cloud integrations whose costs are synced into InfraKitchen. Costs are
-          refreshed every few hours; the first sync fetches the history.
-        </p>
-        <PermissionWrapper
-          requiredPermission="api:cost"
-          permissionAction="admin"
-        >
-          <Button
-            variant="contained"
-            startIcon={<HeroPlusCircleIcon />}
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            Add cost source
-          </Button>
-        </PermissionWrapper>
-      </div>
+      <p className="m-0 text-body2 text-fg-muted">
+        Costs are synced from your cloud integrations. The first sync fetches
+        the history. Enable cost tracking for the others below.
+      </p>
 
       {duplicateAccounts ? (
         <Alert severity="warning">
@@ -356,35 +452,71 @@ export function CostSources() {
             <Spinner size={24} />
           </div>
         </Card>
-      ) : sources.length === 0 ? (
-        <Card className="min-w-0">
-          <p className="m-0 text-body2 text-fg-muted">
-            No cost sources yet. Add a cloud{" "}
-            <RouterLink to="/integrations">integration</RouterLink> as a cost
-            source to start syncing its costs.
-          </p>
-        </Card>
       ) : (
-        <div className="min-w-0 overflow-hidden rounded-surface border border-divider bg-paper">
-          <DataTable
-            rows={sources}
-            columns={columns}
-            hideFooter
-            density="compact"
-            sortModel={sortModel}
-            onSortModelChange={setSortModel}
-            aria-label="Cost sources"
-          />
-        </div>
+        <>
+          {sources.length === 0 ? (
+            <Card className="min-w-0">
+              <p className="m-0 text-body2 text-fg-muted">
+                No costs are tracked yet.
+                {available.length > 0
+                  ? " Enable costs for one of the integrations below."
+                  : null}
+              </p>
+            </Card>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 text-body2 font-semibold">
+                Integrations with cost tracking
+              </h3>
+              <div className="min-w-0 overflow-hidden rounded-surface border border-divider bg-paper">
+                <DataTable
+                  rows={sources}
+                  columns={columns}
+                  hideFooter
+                  density="compact"
+                  sortModel={sortModel}
+                  onSortModelChange={setSortModel}
+                  aria-label="Integrations with cost tracking"
+                />
+              </div>
+            </div>
+          )}
+
+          {available.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 text-body2 font-semibold">
+                Integrations without cost tracking
+              </h3>
+              <div className="min-w-0 overflow-hidden rounded-surface border border-divider bg-paper">
+                <DataTable
+                  rows={available}
+                  columns={availableColumns}
+                  hideFooter
+                  density="compact"
+                  sortModel={availableSortModel}
+                  onSortModelChange={setAvailableSortModel}
+                  aria-label="Integrations without cost tracking"
+                />
+              </div>
+            </div>
+          ) : sources.length === 0 ? (
+            <p className="m-0 text-body2 text-fg-muted">
+              Add an AWS, Azure, Google Cloud, MongoDB Atlas or Datadog{" "}
+              <RouterLink to="/integrations">integration</RouterLink> to track
+              its costs.
+            </p>
+          ) : null}
+        </>
       )}
 
       <CostSourceDialog
-        open={dialogOpen}
+        open={dialogOpen || !!enabling}
         source={editing}
-        existingIntegrationIds={sources.map((source) => source.integrationId)}
+        integration={enabling}
         onClose={() => {
           setDialogOpen(false);
           setEditing(null);
+          setEnabling(null);
         }}
         onSubmit={submit}
       />

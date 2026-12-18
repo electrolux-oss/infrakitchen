@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { useConfig } from "../../common";
 import { CommonDialog } from "../../common/components/dialogs";
+import { EntityReference } from "../../common/components/fields/CommonField";
 import { notifyError } from "../../common/hooks/useNotification";
 import { HeroChevronDownIcon } from "../../icons";
 import {
@@ -15,12 +15,9 @@ import {
 } from "../../ui";
 import { cn } from "../../utils/cn";
 import {
-  COST_PROVIDERS,
   DEFAULT_BACKFILL_MONTHS,
   FALLBACK_BACKFILL_MONTHS,
-  providerName,
 } from "../constants";
-import { CLOUD_INTEGRATIONS_QUERY } from "../graphql";
 import { CloudIntegrationOption, CostSource } from "../types";
 
 export interface CostSourceFormValues {
@@ -194,22 +191,17 @@ function GcpSettings({ settings, onChange }: SettingsProps) {
 export function CostSourceDialog({
   open,
   source,
-  existingIntegrationIds,
+  integration,
   onClose,
   onSubmit,
 }: {
   open: boolean;
-  /** Edits this source, creates a new one when null. */
+  /** Edits this source, creates one for `integration` when null. */
   source: CostSource | null;
-  existingIntegrationIds: string[];
+  integration: CloudIntegrationOption | null;
   onClose: () => void;
   onSubmit: (values: CostSourceFormValues) => Promise<void>;
 }) {
-  const { ikApi } = useConfig();
-  const [integrations, setIntegrations] = useState<CloudIntegrationOption[]>(
-    [],
-  );
-  const [integrationId, setIntegrationId] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [settings, setSettings] = useState<Record<string, any>>({});
   const [include, setInclude] = useState("");
@@ -220,45 +212,22 @@ export function CostSourceDialog({
 
   useEffect(() => {
     if (!open) return;
-    setIntegrationId(source?.integrationId ?? "");
     setEnabled(source?.enabled ?? true);
     setSettings(source?.settings ?? {});
     setInclude((source?.accountInclude ?? []).join("\n"));
     setExclude((source?.accountExclude ?? []).join("\n"));
     setBackfill(source?.backfillMonths ? String(source.backfillMonths) : "");
     setAdvancedOpen(
-      !!source?.accountInclude?.length || !!source?.accountExclude?.length,
+      !!source?.accountInclude?.length ||
+        !!source?.accountExclude?.length ||
+        !!source?.backfillMonths,
     );
   }, [open, source]);
 
-  useEffect(() => {
-    if (!open || source) return;
-    ikApi
-      .graphqlRequest<{ integrations: CloudIntegrationOption[] }>(
-        CLOUD_INTEGRATIONS_QUERY,
-        {
-          filter: {
-            integration_type: "cloud",
-            integration_provider: COST_PROVIDERS.map((p) => p.slug),
-          },
-        },
-      )
-      .then((response) => setIntegrations(response.integrations))
-      .catch(notifyError);
-  }, [ikApi, open, source]);
-
-  const available = useMemo(
-    () =>
-      integrations.filter(
-        (integration) => !existingIntegrationIds.includes(integration.id),
-      ),
-    [integrations, existingIntegrationIds],
-  );
-
-  const provider = source
-    ? source.provider
-    : (integrations.find((i) => i.id === integrationId)?.integrationProvider ??
-      "");
+  const integrationId = source?.integrationId ?? integration?.id ?? "";
+  const provider = source?.provider ?? integration?.integrationProvider ?? "";
+  const integrationName =
+    source?.integration?.name ?? integration?.name ?? integrationId;
 
   const resyncNeeded =
     !!source?.lastSuccessAt &&
@@ -291,41 +260,21 @@ export function CostSourceDialog({
     <CommonDialog
       open={open}
       onClose={onClose}
-      title={source ? "Edit cost source" : "Add cost source"}
+      title={source ? "Edit cost source" : "Enable cost tracking"}
       content={
         <div className="flex flex-col gap-6 pt-2">
-          {source ? (
-            <TextField
-              label="Integration"
-              size="small"
-              value={`${source.integration?.name ?? source.integrationId} (${providerName(source.provider)})`}
-              disabled
-            />
-          ) : (
-            <TextField
-              select
-              label="Cloud integration"
-              size="small"
-              required
-              value={integrationId}
-              onChange={(event) => {
-                setIntegrationId(event.target.value);
-                setSettings({});
-              }}
-              helperText={
-                available.length === 0
-                  ? "Every supported cloud integration is already a cost source."
-                  : "Costs are fetched with this integration's credentials."
-              }
-            >
-              {available.map((integration) => (
-                <MenuItem key={integration.id} value={integration.id}>
-                  {integration.name} (
-                  {providerName(integration.integrationProvider)})
-                </MenuItem>
-              ))}
-            </TextField>
-          )}
+          <div className="flex flex-col gap-1.5 pb-2">
+            <span className="text-caption text-fg-muted">Integration</span>
+            <div>
+              <EntityReference
+                id={integrationId}
+                entityName="integration"
+                name={integrationName}
+                provider={provider}
+                disableLink
+              />
+            </div>
+          </div>
 
           {provider === "aws" ? (
             <AwsSettings settings={settings} onChange={setSettings} />
@@ -370,6 +319,30 @@ export function CostSourceDialog({
             </div>
             <Collapse in={advancedOpen} unmountOnExit>
               <div className="-mx-1 flex flex-col gap-6 px-1 pt-4">
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-end gap-2">
+                    <TextField
+                      label="History to fetch"
+                      size="small"
+                      type="number"
+                      className="w-32"
+                      value={backfill}
+                      onChange={(event) => setBackfill(event.target.value)}
+                      placeholder={String(
+                        DEFAULT_BACKFILL_MONTHS[provider] ??
+                          FALLBACK_BACKFILL_MONTHS,
+                      )}
+                      inputProps={{ min: 1, max: 36 }}
+                    />
+                    <span className="pb-2 text-body2 text-fg-muted">
+                      months
+                    </span>
+                  </div>
+                  <p className="m-0 pl-2 text-caption text-fg-muted">
+                    How far back the first sync and the backfill period option
+                    go.
+                  </p>
+                </div>
                 <TextField
                   label="Include accounts"
                   size="small"
@@ -389,26 +362,6 @@ export function CostSourceDialog({
                 />
               </div>
             </Collapse>
-          </div>
-          <div className="flex flex-col gap-1">
-            <div className="flex items-end gap-2">
-              <TextField
-                label="History to fetch"
-                size="small"
-                type="number"
-                className="w-32"
-                value={backfill}
-                onChange={(event) => setBackfill(event.target.value)}
-                placeholder={String(
-                  DEFAULT_BACKFILL_MONTHS[provider] ?? FALLBACK_BACKFILL_MONTHS,
-                )}
-                inputProps={{ min: 1, max: 36 }}
-              />
-              <span className="pb-2 text-body2 text-fg-muted">months</span>
-            </div>
-            <p className="m-0 pl-2 text-caption text-fg-muted">
-              How far back the first sync and the backfill period option go.
-            </p>
           </div>
           <SwitchField
             checked={enabled}
@@ -430,9 +383,9 @@ export function CostSourceDialog({
             variant="contained"
             onClick={submit}
             loading={saving}
-            disabled={!source && !integrationId}
+            disabled={!integrationId}
           >
-            {source ? "Save" : "Add"}
+            {source ? "Save" : "Enable"}
           </Button>
         </>
       }

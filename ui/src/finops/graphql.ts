@@ -14,6 +14,7 @@ export const COST_SOURCE_FIELDS = `
   backfillMonths
   syncStatus
   lastSyncedAt
+  nextSyncAt
   lastSuccessAt
   lastError
   dataFrom

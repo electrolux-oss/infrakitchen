@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import { ProviderIcon } from "../../icons/Icons";
 import {
   Table,
   TableBody,
@@ -14,7 +13,7 @@ import {
   DEFAULT_TOP_N,
   OTHERS_COLOR,
   formatCurrency,
-  providerName,
+  ProviderLabel,
 } from "../constants";
 import { CostReport } from "../types";
 
@@ -72,10 +71,7 @@ export function CostTable({ report }: { report: CostReport }) {
                   </TableCell>
                   {showProvider ? (
                     <TableCell>
-                      <span className="flex items-center gap-2">
-                        <ProviderIcon provider={item.provider ?? undefined} />
-                        {providerName(item.provider)}
-                      </span>
+                      <ProviderLabel slug={item.provider} />
                     </TableCell>
                   ) : null}
                   <TableCell>

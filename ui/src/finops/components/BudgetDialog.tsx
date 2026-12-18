@@ -4,7 +4,7 @@ import { useConfig } from "../../common";
 import { CommonDialog } from "../../common/components/dialogs";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import { Button, MenuItem, TextField } from "../../ui";
-import { COST_PROVIDERS, providerName } from "../constants";
+import { COST_PROVIDERS, ProviderLabel, providerName } from "../constants";
 import { CREATE_BUDGET_MUTATION, UPDATE_BUDGET_MUTATION } from "../graphql";
 import { Budget, BudgetScope, CostSource } from "../types";
 
@@ -148,7 +148,7 @@ export function BudgetDialog({
             >
               {COST_PROVIDERS.map((provider) => (
                 <MenuItem key={provider.slug} value={provider.slug}>
-                  {provider.name}
+                  <ProviderLabel slug={provider.slug} />
                 </MenuItem>
               ))}
             </TextField>

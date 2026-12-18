@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import Enum
 from typing import cast
 
@@ -17,6 +17,7 @@ from application.finops.reports.schema import (
     CostSeries,
     IntegrationCostSummary,
 )
+from core.config import Settings
 
 
 @strawberry.enum(name="CostGroupBy")
@@ -40,6 +41,13 @@ class CostSourceIntegrationType:
     integration_provider: str
 
 
+def next_sync_at(source: CostSourceResponse) -> datetime | None:
+    """When the scheduler syncs the source again; None for a paused or a never synced source."""
+    if not source.enabled or source.last_synced_at is None:
+        return None
+    return source.last_synced_at + timedelta(hours=Settings().FINOPS_SYNC_INTERVAL_HOURS)
+
+
 @strawberry.type
 class CostSourceType:
     id: uuid.UUID
@@ -53,6 +61,7 @@ class CostSourceType:
     backfill_months: int | None
     sync_status: str
     last_synced_at: datetime | None
+    next_sync_at: datetime | None
     last_success_at: datetime | None
     last_error: str | None
     data_from: date | None
@@ -83,6 +92,7 @@ class CostSourceType:
             backfill_months=source.backfill_months,
             sync_status=str(source.sync_status),
             last_synced_at=source.last_synced_at,
+            next_sync_at=next_sync_at(source),
             last_success_at=source.last_success_at,
             last_error=source.last_error,
             data_from=source.data_from,
