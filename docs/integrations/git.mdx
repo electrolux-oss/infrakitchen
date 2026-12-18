@@ -49,6 +49,35 @@ In InfraKitchen, open the setup page at `/integrations/github/setup` and fill in
 
 Click <kbd>Test Connection</kbd> to validate the token and granted permissions before saving.
 
+### GitHub App (Alternative Connection Method)
+
+You create and manage the App yourself:
+
+1. Follow GitHub's official guide to [register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app). For an organization-owned App, register it under the organization's settings. Turn off **Webhook → Active**; no callback URL is needed.
+2. Under **Repository permissions**, grant the permissions you need:
+
+   | Permission        | Level          | Description                                                                      |
+   | ----------------- | -------------- | -------------------------------------------------------------------------------- |
+   | **Contents**      | Read           | Allows InfraKitchen to read repository files and configurations                  |
+   | **Metadata**      | Read           | Required for InfraKitchen to identify and index repositories                     |
+   | **Contents**      | Read and write | Only for [Workspaces](../../concepts/workspace): allows pushing generated code   |
+   | **Pull requests** | Read and write | Only for [Workspaces](../../concepts/workspace): allows opening pull requests    |
+
+3. Create the App and note its **App ID**. Under **Private keys**, click **Generate a private key** to download a `.pem` file.
+4. Click **Install App** and choose the repositories InfraKitchen may access. Copy the installation ID from the end of the installation's **Configure** URL (e.g., `12345678` in `.../settings/installations/12345678`).
+
+Then open `/integrations/github/setup`, select the **GitHub App** tab, and fill in the following fields along with the integration's name, description, and labels:
+
+| Field                      | Description                                                                 |
+| -------------------------- | --------------------------------------------------------------------------- |
+| **GitHub App ID**          | The numeric ID shown on the App's settings page                             |
+| **Installation ID**        | The numeric ID from the installation's URL                                  |
+| **GitHub App Private Key** | The full contents of the `.pem` file, including the `BEGIN` and `END` lines |
+
+Click <kbd>Test Connection</kbd> to validate the credentials before saving.
+
+If you change the App's permissions later, the new permissions must be approved on the installation before they take effect.
+
 ### GitHub SSH (Alternative Connection Method)
 
 InfraKitchen can also use **SSH** to connect to your GitHub repositories. This typically involves generating an SSH key pair and adding the public key to your GitHub account settings, which is an alternative to using an API Token for repository access.
