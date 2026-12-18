@@ -9,6 +9,11 @@ export type GqlWorkflowAction = "create" | "destroy" | "plan" | "apply";
 
 export interface GqlWorkflowStep {
   id: string;
+  /** Blueprint node of the step; null when not created from a blueprint node */
+  nodeId?: string | null;
+  /** Name of the blueprint node, e.g. "Redis (2)"; null when not created from a blueprint node */
+  nodeLabel?: string | null;
+  resourceName?: string | null;
   template: GqlTemplateShort;
   resource: GqlResourceShort;
   position: number;

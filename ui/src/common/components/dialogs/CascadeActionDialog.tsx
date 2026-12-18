@@ -60,9 +60,9 @@ interface CascadeActionDialogProps {
   entityName: string;
   /**
    * Receives the resources the user deselected (always empty for destroy) and
-   * the templates of the selected resources, parents first.
+   * the selected resources, parents first.
    */
-  onConfirm: (excludeIds: string[], templateIds: string[]) => void;
+  onConfirm: (excludeIds: string[], resources: SelectedResource[]) => void;
   loading: boolean;
 }
 
@@ -72,16 +72,81 @@ function flattenTree(node: GqlResourceTreeNode): GqlResourceTreeNode[] {
   return [node, ...(node.children ?? []).flatMap(flattenTree)];
 }
 
-/** Unique templates of the selected resources, in tree (parent-first) order. */
-function selectedTemplateIds(
-  tree: GqlResourceTreeNode | null,
+export interface SelectedResource {
+  id: string;
+  templateId: string;
+  /** Resources above it in the tree, on any path */
+  ancestorIds: string[];
+}
+
+interface TreeEntry {
+  templateId: string;
+  /** Resources above it in the tree, on any path */
+  ancestors: Set<string>;
+}
+
+/** Each resource of the tree once, in tree order. */
+function treeEntries(tree: GqlResourceTreeNode | null): Map<string, TreeEntry> {
+  const byId = new Map<string, TreeEntry>();
+  const walk = (node: GqlResourceTreeNode, ancestors: string[]) => {
+    const entry = byId.get(node.id) ?? {
+      templateId: node.templateId,
+      ancestors: new Set<string>(),
+    };
+    ancestors.forEach((id) => entry.ancestors.add(id));
+    byId.set(node.id, entry);
+    for (const child of node.children ?? []) {
+      walk(child, [...ancestors, node.id]);
+    }
+  };
+  if (tree) walk(tree, []);
+  return byId;
+}
+
+/** The selected resources, each once, in tree (parent-first) order. */
+function selectedResources(
+  entries: Map<string, TreeEntry>,
   excluded: Set<string>,
-): string[] {
-  if (!tree) return [];
-  const ids = flattenTree(tree)
-    .filter((node) => !excluded.has(node.id))
-    .map((node) => node.templateId);
-  return [...new Set(ids)];
+): SelectedResource[] {
+  return [...entries]
+    .filter(([id]) => !excluded.has(id))
+    .map(([id, { templateId, ancestors }]) => ({
+      id,
+      templateId,
+      ancestorIds: [...ancestors],
+    }));
+}
+
+/**
+ * Toggles a resource of a blueprint selection and keeps the tree whole: an
+ * unticked resource takes the resources below it out with it, and a ticked
+ * one brings back the resources above and below it. A resource stays out
+ * while any resource above it is out, such as a child with another parent
+ * that is still unticked.
+ */
+function toggleSubtree(
+  entries: Map<string, TreeEntry>,
+  excluded: Set<string>,
+  resourceId: string,
+  selected: boolean,
+): Set<string> {
+  const below = [...entries]
+    .filter(([, { ancestors }]) => ancestors.has(resourceId))
+    .map(([id]) => id);
+  const above = selected ? [...(entries.get(resourceId)?.ancestors ?? [])] : [];
+  const next = new Set(excluded);
+  for (const id of [resourceId, ...below, ...above]) {
+    if (selected) next.delete(id);
+    else next.add(id);
+  }
+  return new Set(
+    [...entries]
+      .filter(
+        ([id, { ancestors }]) =>
+          next.has(id) || [...ancestors].some((a) => next.has(a)),
+      )
+      .map(([id]) => id),
+  );
 }
 
 function errorMessage(error: unknown): string {
@@ -274,8 +339,14 @@ export const CascadeActionDialog = ({
     };
   }, [open, entityId, ikApi, mode, excludeKey]);
 
+  const entries = treeEntries(tree);
+
   const toggle = (resourceId: string, selected: boolean) =>
     setExcluded((current) => {
+      if (mode === "blueprint") {
+        return toggleSubtree(entries, current, resourceId, selected);
+      }
+      // Plan and apply can run children without their parent
       const next = new Set(current);
       if (selected) next.delete(resourceId);
       else next.add(resourceId);
@@ -304,19 +375,12 @@ export const CascadeActionDialog = ({
         : "Not reviewed yet: the plan uses the last approved configuration",
     onToggle: mode === "destroy" ? undefined : toggle,
   };
-  const templateIds = selectedTemplateIds(tree, excluded);
-  const selectedCount = tree
-    ? new Set(
-        flattenTree(tree)
-          .map((node) => node.id)
-          .filter((id) => !excluded.has(id)),
-      ).size
-    : 0;
+  const resources = selectedResources(entries, excluded);
   const count =
     mode === "destroy"
       ? (tree ? flattenTree(tree) : []).length
       : mode === "blueprint"
-        ? templateIds.length
+        ? resources.length
         : (preview ?? []).filter((node) => node.included).length;
 
   const canConfirm =
@@ -326,10 +390,7 @@ export const CascadeActionDialog = ({
         ? !treeLoading && count > 0
         : !treeLoading && !previewLoading && !previewError && count > 0;
 
-  const heading =
-    mode === "blueprint"
-      ? `${count} template${count === 1 ? "" : "s"} from ${selectedCount} resource${selectedCount === 1 ? "" : "s"} will be ${text.verb}`
-      : `${count} resource${count === 1 ? "" : "s"} will be ${text.verb}`;
+  const heading = `${count} resource${count === 1 ? "" : "s"} will be ${text.verb}`;
 
   return (
     <CommonDialog
@@ -366,8 +427,9 @@ export const CascadeActionDialog = ({
             <Alert severity="info" icon={<HeroInformationCircleIcon />}>
               Creates a blueprint from the templates of{" "}
               <strong>{entityName}</strong> and the resources that depend on it.
-              Resources sharing a template add it once. Untick resources to
-              leave their templates out.
+              Each resource adds its own copy of its template. Untick a resource
+              to leave it out together with the resources that depend on it;
+              ticking a resource also ticks the resources it depends on.
             </Alert>
           )}
 
@@ -423,7 +485,7 @@ export const CascadeActionDialog = ({
           color={mode === "plan" || mode === "blueprint" ? "primary" : "error"}
           disabled={loading || !canConfirm}
           onClick={() =>
-            onConfirm(mode === "destroy" ? [] : excludeIds, templateIds)
+            onConfirm(mode === "destroy" ? [] : excludeIds, resources)
           }
         >
           {loading ? text.busy : text.button}

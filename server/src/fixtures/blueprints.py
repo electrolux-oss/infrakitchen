@@ -5,14 +5,23 @@ from lorem import get_sentence
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.blueprints.dependencies import get_blueprint_service
-from application.blueprints.schema import BlueprintConfiguration, BlueprintConstant, BlueprintCreate
+from application.blueprints.schema import BlueprintConfiguration, BlueprintConstant, BlueprintCreate, BlueprintNode
 from application.templates.dependencies import get_template_service
 from application.workflows.schema import WiringRule
 from core.users.model import UserDTO
 from fixtures.catalog import TEMPLATES_BY_KEY
 
 
+def template_key(node: str) -> str:
+    """
+    Blueprint nodes are named by template key. Further copies of a template add a suffix after a colon,
+    such as "redis:sessions": the first copy uses the template id as node id, the others a new one.
+    """
+    return node.split(":", 1)[0]
+
+
 class WiringFixture(TypedDict):
+    # Node keys
     source_template: str
     source_output: str
     target_template: str
@@ -36,7 +45,10 @@ class ConstantWiringFixture(TypedDict):
 class BlueprintFixture(TypedDict):
     name: str
     description: str
+    # Node keys, see template_key
     templates: list[str]
+    # Names of nodes by node key; the others are named after their template
+    node_labels: NotRequired[dict[str, str]]
     external_templates: NotRequired[list[str]]
     wiring: NotRequired[list[WiringFixture]]
     constants: NotRequired[list[ConstantFixture]]
@@ -46,7 +58,7 @@ class BlueprintFixture(TypedDict):
 
 def config_wires(source_template: str, target_templates: list[str]) -> list[WiringFixture]:
     """Wire each required dependency config of the source to the same named input of the targets."""
-    source = TEMPLATES_BY_KEY[source_template]
+    source = TEMPLATES_BY_KEY[template_key(source_template)]
     return [
         {
             "source_template": source_template,
@@ -57,8 +69,20 @@ def config_wires(source_template: str, target_templates: list[str]) -> list[Wiri
         }
         for config in source.required_configuration_variables
         for target in target_templates
-        if config in {v.name for v in TEMPLATES_BY_KEY[target].variables}
+        if config in {v.name for v in TEMPLATES_BY_KEY[template_key(target)].variables}
     ]
+
+
+def output_wires(source: str, target: str, outputs: dict[str, str]) -> list[WiringFixture]:
+    """Wire outputs of the source node to inputs of the target node, given as {output: variable}."""
+    return [
+        {"source_template": source, "source_output": output, "target_template": target, "target_variable": variable}
+        for output, variable in outputs.items()
+    ]
+
+
+def vpc_wires(vpc: str, target: str) -> list[WiringFixture]:
+    return output_wires(vpc, target, {"vpc_id": "vpc_id", "vpc_owner_id": "account"})
 
 
 # vpc -> eks, rds and redis; eks -> namespace -> service account -> credentials for rds and redis;
@@ -74,6 +98,9 @@ PLATFORM_TEMPLATES = [
     "redis_iam",
     "rds_postgres_credentials",
 ]
+
+
+CACHE_TEMPLATES = ["vpc", "redis", "redis:sessions", "vpc:secondary", "redis:secondary"]
 
 
 blueprint_fixtures: list[BlueprintFixture] = [
@@ -274,61 +301,127 @@ blueprint_fixtures: list[BlueprintFixture] = [
         ],
         "labels": ["vpc", "eks", "rds", "redis", "service_account", "iam_credentials"],
     },
+    {
+        "name": "Isolated Caches",
+        "description": get_sentence(),
+        # The same template used more than once: the primary VPC holds a cache and a sessions Redis,
+        # the secondary VPC its own Redis. Each Redis copy gets its parent from the VPC copy wired into it.
+        "templates": CACHE_TEMPLATES,
+        "node_labels": {
+            "redis:sessions": "Sessions Redis",
+            "vpc:secondary": "Secondary VPC",
+            "redis:secondary": "Secondary Redis",
+        },
+        "external_templates": ["environment"],
+        "wiring": [
+            *vpc_wires("vpc", "redis"),
+            *vpc_wires("vpc", "redis:sessions"),
+            *vpc_wires("vpc:secondary", "redis:secondary"),
+            *config_wires("environment", CACHE_TEMPLATES),
+        ],
+        "constants": [
+            {"name": "primary_name", "type": "string"},
+            {"name": "secondary_name", "type": "string"},
+            {"name": "sessions_name", "type": "string"},
+            {"name": "user_prefix", "type": "string"},
+        ],
+        # Copies sharing a parent need different names: the two Redis copies of the primary VPC
+        # and the two VPCs of the environment each get their own name constant
+        "constant_wiring": [
+            {"constant": "primary_name", "target_template": "vpc", "target_variable": "name"},
+            {"constant": "primary_name", "target_template": "redis", "target_variable": "name"},
+            {"constant": "sessions_name", "target_template": "redis:sessions", "target_variable": "name"},
+            {"constant": "secondary_name", "target_template": "vpc:secondary", "target_variable": "name"},
+            {"constant": "secondary_name", "target_template": "redis:secondary", "target_variable": "name"},
+            *[
+                ConstantWiringFixture(constant="user_prefix", target_template=redis, target_variable="user_prefix")
+                for redis in ["redis", "redis:sessions", "redis:secondary"]
+            ],
+        ],
+        "labels": ["vpc", "redis"],
+    },
 ]
+
+
+def build_blueprint(fixture: BlueprintFixture, template_ids: dict[str, uuid.UUID]) -> BlueprintCreate:
+    def template_id(key: str) -> uuid.UUID:
+        tid = template_ids.get(template_key(key))
+        if tid is None:
+            raise ValueError(f"Template '{key}' not found for blueprint fixtures")
+        return tid
+
+    # The first copy of a template uses the template id as node id, further copies a new one
+    node_ids: dict[str, uuid.UUID] = {}
+    for key in fixture["templates"]:
+        tid = template_id(key)
+        node_ids[key] = tid if tid not in node_ids.values() else uuid.uuid4()
+
+    def node_id(key: str) -> uuid.UUID:
+        if key not in node_ids:
+            raise ValueError(f"Node '{key}' is not part of blueprint '{fixture['name']}'")
+        return node_ids[key]
+
+    def source_node_id(key: str) -> uuid.UUID:
+        # External templates are wired by template id
+        return node_ids.get(key) or template_id(key)
+
+    constants = {
+        c["name"]: BlueprintConstant(id=uuid.uuid4(), name=c["name"], type=c.get("type", "string"))
+        for c in fixture.get("constants", [])
+    }
+
+    return BlueprintCreate(
+        name=fixture["name"],
+        description=fixture["description"],
+        nodes=[
+            BlueprintNode(
+                node_id=node_id(key), template_id=template_id(key), label=fixture.get("node_labels", {}).get(key)
+            )
+            for key in fixture["templates"]
+        ],
+        external_template_ids=[template_id(t) for t in fixture.get("external_templates", [])],
+        wiring=[
+            WiringRule(
+                source_template_id=template_id(w["source_template"]),
+                source_node_id=source_node_id(w["source_template"]),
+                source_output=w["source_output"],
+                target_template_id=template_id(w["target_template"]),
+                target_node_id=node_id(w["target_template"]),
+                target_variable=w["target_variable"],
+                source_type=w.get("source_type", "output"),
+                target_type=w.get("target_type", "variable"),
+            )
+            for w in fixture.get("wiring", [])
+        ],
+        configuration=BlueprintConfiguration(
+            constants=list(constants.values()),
+            constant_wires=[
+                # Constant wires use the constant id as source template and its name as output
+                WiringRule(
+                    source_template_id=constants[cw["constant"]].id,
+                    source_node_id=constants[cw["constant"]].id,
+                    source_output=cw["constant"],
+                    target_template_id=template_id(cw["target_template"]),
+                    target_node_id=node_id(cw["target_template"]),
+                    target_variable=cw["target_variable"],
+                    target_type=cw.get("target_type", "variable"),
+                )
+                for cw in fixture.get("constant_wiring", [])
+            ],
+        ),
+        labels=fixture["labels"],
+    )
 
 
 async def insert_blueprints(session: AsyncSession, user: UserDTO):
     blueprint_service = get_blueprint_service(session=session)
     template_service = get_template_service(session=session)
 
-    templates_by_key = {t.template: t for t in await template_service.get_all()}
-
-    def template_id(key: str):
-        template = templates_by_key.get(key)
-        if template is None:
-            raise ValueError(f"Template '{key}' not found for blueprint fixtures")
-        return template.id
+    template_ids = {t.template: t.id for t in await template_service.get_all()}
 
     for fixture in blueprint_fixtures:
         if await blueprint_service.get_all(filter={"name": fixture["name"]}):
             continue
 
-        constants = {
-            c["name"]: BlueprintConstant(id=uuid.uuid4(), name=c["name"], type=c.get("type", "string"))
-            for c in fixture.get("constants", [])
-        }
-
-        blueprint = BlueprintCreate(
-            name=fixture["name"],
-            description=fixture["description"],
-            template_ids=[template_id(t) for t in fixture["templates"]],
-            external_template_ids=[template_id(t) for t in fixture.get("external_templates", [])],
-            wiring=[
-                WiringRule(
-                    source_template_id=template_id(w["source_template"]),
-                    source_output=w["source_output"],
-                    target_template_id=template_id(w["target_template"]),
-                    target_variable=w["target_variable"],
-                    source_type=w.get("source_type", "output"),
-                    target_type=w.get("target_type", "variable"),
-                )
-                for w in fixture.get("wiring", [])
-            ],
-            configuration=BlueprintConfiguration(
-                constants=list(constants.values()),
-                constant_wires=[
-                    # Constant wires use the constant id as source template and its name as output
-                    WiringRule(
-                        source_template_id=constants[cw["constant"]].id,
-                        source_output=cw["constant"],
-                        target_template_id=template_id(cw["target_template"]),
-                        target_variable=cw["target_variable"],
-                        target_type=cw.get("target_type", "variable"),
-                    )
-                    for cw in fixture.get("constant_wiring", [])
-                ],
-            ),
-            labels=fixture["labels"],
-        )
-        _ = await blueprint_service.create_blueprint(blueprint, user)
+        _ = await blueprint_service.create_blueprint(build_blueprint(fixture, template_ids), user)
         await session.commit()

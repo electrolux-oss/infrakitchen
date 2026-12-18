@@ -62,6 +62,8 @@ export interface WiringEditorHandlers {
   /** Wires the user drew or removed on the canvas. */
   onWiringEdit: (edit: { added: WiringRule[]; removed: string[] }) => void;
   onNodeRemove: (spec: NodeSpec) => void;
+  /** The user renamed a template node; an empty name resets it. */
+  onNodeRename: (spec: NodeSpec, name: string) => void;
   onConstantChange: (
     constantId: string,
     patch: { name?: string; defaultValue?: string },
@@ -523,6 +525,10 @@ export function WiringFlow({
       removeNode: (id) => {
         const spec = specByIdRef.current.get(id);
         if (spec) handlersRef.current.onNodeRemove(spec);
+      },
+      renameNode: (id, name) => {
+        const spec = specByIdRef.current.get(id);
+        if (spec) handlersRef.current.onNodeRename(spec, name);
       },
       toggleExpanded: (id) =>
         setNodes((ns) =>

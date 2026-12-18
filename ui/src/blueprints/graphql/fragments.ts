@@ -30,12 +30,21 @@ export const BLUEPRINT_LIST_FIELDS = `
   updatedAt
 `;
 
+const BLUEPRINT_NODE_FIELDS = `
+  nodes {
+    nodeId
+    templateId
+    label
+  }
+`;
+
 export const BLUEPRINT_FIELDS = `
   id
   name
   description
   entityName
   ${buildNestedSelection(BLUEPRINT_GRAPHQL_FIELDS.relations.templates, TEMPLATE_SHORT_FIELDS)}
+  ${BLUEPRINT_NODE_FIELDS}
   ${buildNestedSelection(BLUEPRINT_GRAPHQL_FIELDS.relations.externalTemplates, TEMPLATE_SHORT_FIELDS)}
   wiring
   defaultVariables
@@ -85,6 +94,7 @@ export const BLUEPRINT_USE_FIELDS = `
     }
   `,
   )}
+  ${BLUEPRINT_NODE_FIELDS}
   ${buildNestedSelection(BLUEPRINT_GRAPHQL_FIELDS.relations.externalTemplates, TEMPLATE_SHORT_FIELDS)}
   wiring
   configuration

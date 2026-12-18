@@ -59,7 +59,7 @@ Each blueprint in InfraKitchen contains the following core properties:
 | **Description**       | Detailed information about the blueprint            | Markdown supported                         |
 | **Templates**         | Ordered list of templates included in the blueprint | At least one required                      |
 | **Wiring Rules**      | Output → input mappings between templates           | Defines the dependency graph               |
-| **Default Variables** | Pre-configured variable values per template         | Keyed by template ID                       |
+| **Default Variables** | Pre-configured variable values per template         | Keyed by node ID                           |
 | **Configuration**     | General blueprint settings                          | Integration defaults, workspace, etc.      |
 | **Labels**            | Tags for organizing and filtering                   | E.g., `production`, `networking`, `data`   |
 | **Status**            | Current blueprint status                            | `enabled` or `disabled`                    |
@@ -122,9 +122,9 @@ To turn infrastructure you already run into a blueprint, open a resource and cho
 
 The Create Blueprint page then opens with:
 
-- The templates of the selected resources, in parent → child order. Resources that share a template add it once.
+- One copy of a template per selected resource, in parent → child order. Two VPCs become two VPC copies.
 - Parent templates that are not in the selection pinned as external inputs.
-- Wiring generated from the templates' references, as when you add templates by hand.
+- Wiring generated from the templates' references, as when you add templates by hand. When a referenced template has several copies, each copy is wired from the one its resource sits under.
 - A suggested name (`<resource> blueprint`).
 
 Variable values are not copied from the resources, and nothing is saved until you click <kbd>Save</kbd>. Requires write permission on blueprints.
@@ -147,9 +147,18 @@ Use direct Resource creation for:
 
 Wiring rules are the core mechanism that makes blueprints powerful. They define how the output of one template's resource automatically feeds into the input variable of another template's resource.
 
+### Using a Template More Than Once
+
+A blueprint can hold several copies of a template, for example two VPCs that each get their own Redis. Add the template to the canvas again; copies are shown as `Redis`, `Redis (2)`, and so on, in canvas order. Each copy is a **node** with its own ID: the first copy of a template uses the template ID, further copies get a new one.
+
+- **Name the copies.** Click the pencil on a node, or double-click its title, to give it a label such as `Sessions Redis`. The label is shown on the canvas, the run page, the workflow and in error messages; clear it to go back to the numbered name. Names must be unique within the blueprint.
+- **Wires connect copies**, so `VPC (2) → Redis (2)` feeds only the second Redis.
+- **Parents follow the wires.** When the parent template of a copy appears more than once, the copy's parent is the copy wired into it. Wire exactly one of them: saving the blueprint fails with an error naming the copy otherwise. A copy therefore cannot take outputs from two copies of its parent template.
+- **Each copy needs its own resource name.** See [Resource Names](#resource-names).
+
 ### Wiring Rule Structure
 
-Each wiring rule contains four fields:
+Each wiring rule contains these fields:
 
 | Field                  | Description                                    |
 | :--------------------- | :--------------------------------------------- |
@@ -157,6 +166,8 @@ Each wiring rule contains four fields:
 | **Source Output**      | Name of the output variable on the source      |
 | **Target Template ID** | Template whose resource consumes the value     |
 | **Target Variable**   | Name of the input variable on the target       |
+| **Source Node ID**     | Copy of the source template; defaults to the source template ID |
+| **Target Node ID**     | Copy of the target template; defaults to the target template ID |
 
 ### Example
 
@@ -227,18 +238,32 @@ At execution time, you can customize the workflow with:
 
 | Option                        | Description                                           |
 | :---------------------------- | :---------------------------------------------------- |
-| **Variable Overrides**        | Override default variables per template               |
+| **Variable Overrides**        | Override default variables per node                   |
 | **Integration IDs**           | Cloud credentials shared across all resources         |
 | **Secret IDs**                | Sensitive data shared across all resources             |
 | **Storage ID**                | Backend for OpenTofu/Terraform state                   |
-| **Template Version Overrides** | Use specific code versions per template           |
+| **Template Version Overrides** | Use specific code versions per node              |
 | **Parent Overrides**          | Specify parent resources for templates with external parents |
+| **Name Overrides**            | Resource name per node, replacing the template naming convention |
+
+Overrides are keyed by node ID. For a template used once that is the template ID.
+
+### Resource Names
+
+The run page shows a **Resource Name** for each node, prefilled with the template's naming convention. Variables in braces, such as `{name}`, are filled in when the resource is created. Edit the name to give a copy a different one; a template without a naming convention needs a name here. A name with unbalanced braces or invalid placeholders is rejected before the workflow is created.
+
+Before the workflow is created, the blueprint is checked:
+
+- Two copies of a template whose names come out the same are rejected, for example two Redis copies under the same VPC with the same `name`. Change a variable or the name of one of them.
+- A name that is fully known up front and already used by a resource of the template is rejected.
+
+When a name depends on values only known during the run, such as a parent's output, the clash is caught when the resource is created and the step fails with the duplicate name.
 
 ### What Happens During Execution
 
 1. **Topological sort** — templates are ordered by their wiring dependencies
 2. **Variable merge** — for each step: blueprint defaults → wired outputs → runtime overrides
-3. **Workflow creation** — a workflow is created with one step per template
+3. **Workflow creation** — a workflow is created with one step per node (copy of a template)
 4. **Blueprint link** — the workflow is associated with the originating blueprint
 5. **Execution** — the workflow processes steps in dependency order
 

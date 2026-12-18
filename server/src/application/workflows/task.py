@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 import logging
@@ -12,6 +13,7 @@ from application.resources.schema import ResourceCreate, Variables
 from application.resources.service import ResourceService
 from application.source_code_versions.service import SourceCodeVersionService
 from application.templates.service import TemplateService
+from application.workflows.functions import resolve_parent_nodes, step_key
 from application.workflows.model import Workflow, WorkflowStep
 from application.workflows.schema import WiringRule, WorkflowResponse, WorkflowStepResponse
 from application.workflows.service import WorkflowService
@@ -84,7 +86,8 @@ class WorkflowTask:
             if not template:
                 raise CannotProceed(f"Template {step.template_id} not found for step {step.id}")
 
-            if not template.configuration.naming_convention:
+            name_pattern = step.resource_name or template.configuration.naming_convention
+            if not name_pattern:
                 raise CannotProceed(f"Template {template.id} does not have a naming convention defined")
 
             # Parents outside the workflow are selected explicitly, the others are created by earlier steps
@@ -92,10 +95,10 @@ class WorkflowTask:
             selected_parent_templates = {r.template_id for r in step.parent_resource_ids}
             parent_resources += [
                 stp.resource_id
-                for stp in self.workflow_instance.steps
-                if stp.template_id in [parent.id for parent in template.parents]
-                and stp.template_id not in selected_parent_templates
-                and stp.resource_id is not None
+                for stp in self._parent_steps(
+                    step, [parent.id for parent in template.parents if parent.id not in selected_parent_templates]
+                )
+                if stp.resource_id is not None
             ]
 
             # Resolve wired variables and dependency config from upstream resources
@@ -109,11 +112,9 @@ class WorkflowTask:
                 flag_modified(step, "resolved_dependency_config")
                 self.logger.info(f"Resolved wired dependency config for step {step.id}: {list(wired_config.keys())}")
 
-            storage_path = (
-                f"service-catalog/{template.template}/{template.configuration.naming_convention}/terraform.tfstate"
-            )
+            storage_path = f"service-catalog/{template.template}/{name_pattern}/terraform.tfstate"
             resource = ResourceCreate(
-                name=template.configuration.naming_convention,
+                name=name_pattern,
                 template_id=step.template_id,
                 source_code_version_id=step.source_code_version_id,
                 parents=parent_resources,
@@ -367,9 +368,31 @@ class WorkflowTask:
         # The commit above already flushed; write what was buffered after it now
         await self.event_sender.flush()
 
-    def _external_parent_resource_id(self, template_id: UUID) -> UUID | None:
-        """The resource selected as parent from outside the workflow for ``template_id``, if any."""
-        for stp in self.workflow_instance.steps:
+    def _parent_steps(self, step: WorkflowStep, parent_template_ids: list[UUID]) -> list[WorkflowStep]:
+        """
+        Steps creating the parents of ``step``. When a parent template has several copies,
+        the parent is the copy wired into this step.
+        """
+        steps_by_node = {step_key(stp): stp for stp in self.workflow_instance.steps}
+        nodes_by_template: dict[UUID, list[UUID]] = defaultdict(list)
+        for node_id, stp in steps_by_node.items():
+            nodes_by_template[stp.template_id].append(node_id)
+        wiring = [WiringRule.model_validate(w) for w in self.workflow_instance.wiring_snapshot]
+
+        parents, ambiguous = resolve_parent_nodes(step_key(step), parent_template_ids, nodes_by_template, wiring)
+        if ambiguous:
+            raise CannotProceed(
+                f"Step '{step.node_label or step.id}' is wired from several or none of the copies of its parent "
+                f"template {ambiguous[0]}, so its parent is unknown"
+            )
+        return [steps_by_node[node_id] for node_id in parents.values()]
+
+    def _external_parent_resource_id(self, step: WorkflowStep, template_id: UUID) -> UUID | None:
+        """
+        The resource selected outside the workflow for ``template_id``: the parent selected for ``step``,
+        else the one selected for another step, e.g. when ``step`` only reads outputs of the template.
+        """
+        for stp in [step, *self.workflow_instance.steps]:
             for parent in stp.parent_resource_ids:
                 if parent.template_id == template_id:
                     return parent.id
@@ -391,7 +414,7 @@ class WorkflowTask:
 
     async def _resolve_wired_variables(self, step: WorkflowStep) -> tuple[dict[str, Any], dict[str, Any]]:
         """
-        Resolve the wires targeting this step's template into input variables and dependency config.
+        Resolve the wires targeting this step's blueprint node into input variables and dependency config.
 
         The source of a wire is an output or a dependency config value of:
         - a completed step of the workflow, read from its resource;
@@ -401,18 +424,18 @@ class WorkflowTask:
         """
         wired_vars: dict[str, Any] = {}
         wired_config: dict[str, Any] = {}
-        template_id_str = step.template_id
+        node_id = step_key(step)
         # workflow_pydantic is a snapshot from the task start, so an upstream step completed
         # earlier in this same task would still look unfinished there; use the current state
         workflow = WorkflowResponse.model_validate(self.workflow_instance)
-        step_by_template: dict[UUID, WorkflowStepResponse] = {s.template_id: s for s in workflow.steps}
+        step_by_node: dict[UUID, WorkflowStepResponse] = {step_key(s): s for s in workflow.steps}
 
         for rule in workflow.wiring_snapshot:
-            if rule.target_template_id != template_id_str:
+            if rule.target_node != node_id:
                 continue
 
             target = wired_config if rule.target_type == "dependency_config" else wired_vars
-            source_step = step_by_template.get(rule.source_template_id)
+            source_step = step_by_node.get(rule.source_node)
 
             if source_step:
                 if source_step.resource_id and source_step.status == ModelStatus.DONE:
@@ -421,7 +444,7 @@ class WorkflowTask:
                         target[rule.target_variable] = value
                 continue
 
-            if external_resource_id := self._external_parent_resource_id(rule.source_template_id):
+            if external_resource_id := self._external_parent_resource_id(step, rule.source_template_id):
                 found, value = await self._source_value(external_resource_id, rule)
                 if found:
                     target[rule.target_variable] = value
@@ -430,11 +453,11 @@ class WorkflowTask:
             # Constant block: infer the value from another completed step it is wired to
             for other_rule in workflow.wiring_snapshot:
                 if (
-                    other_rule.source_template_id == rule.source_template_id
+                    other_rule.source_node == rule.source_node
                     and other_rule.source_output == rule.source_output
-                    and other_rule.target_template_id != template_id_str
+                    and other_rule.target_node != node_id
                 ):
-                    other_step = step_by_template.get(other_rule.target_template_id)
+                    other_step = step_by_node.get(other_rule.target_node)
                     if other_step and other_step.status == ModelStatus.DONE:
                         other_values = (
                             other_step.resolved_dependency_config

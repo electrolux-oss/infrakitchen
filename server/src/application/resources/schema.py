@@ -20,7 +20,7 @@ from core.constants.model import ModelState, ModelStatus
 from core.users.schema import UserShort
 from ..storages.schema import StorageShort
 
-_PATTERN_PLACEHOLDER_RE = re.compile(r"\{([^}]*)\}")
+PATTERN_PLACEHOLDER_RE = re.compile(r"\{([^}]*)\}")
 _IDENTIFIER_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 
 
@@ -31,7 +31,7 @@ def _validate_string_with_pattern(value: str) -> str:
     if value.count("{") != value.count("}"):
         raise ValueError("Invalid name pattern: mismatched braces.")
 
-    placeholders = _PATTERN_PLACEHOLDER_RE.findall(value)
+    placeholders = PATTERN_PLACEHOLDER_RE.findall(value)
     if not placeholders:
         raise ValueError("Invalid name pattern: found '{' but no valid placeholders.")
     for placeholder in placeholders:

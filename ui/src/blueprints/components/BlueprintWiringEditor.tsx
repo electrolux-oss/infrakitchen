@@ -10,6 +10,12 @@ import { notify, notifyError } from "../../common/hooks/useNotification";
 import { Button } from "../../ui";
 import { GqlBlueprint, UPDATE_BLUEPRINT_MUTATION } from "../graphql";
 import { useBlueprintForm } from "../hooks/useBlueprintForm";
+import {
+  fromNodeWiring,
+  toNodeTemplates,
+  toNodes,
+  toNodeWiring,
+} from "../nodes";
 import { BlueprintUpdateRequest } from "../types";
 
 interface BlueprintWiringEditorProps {
@@ -35,7 +41,6 @@ export const BlueprintWiringEditor = ({
       defaultValues: {
         name: "",
         description: "",
-        templateIds: [],
         externalTemplateIds: [],
         wiring: [],
         defaultVariables: {},
@@ -54,17 +59,17 @@ export const BlueprintWiringEditor = ({
   useEffect(() => {
     const constantWires: WiringRule[] =
       blueprint.configuration?.constant_wires || [];
+    const nodeTemplates = toNodeTemplates(blueprint.nodes, blueprint.templates);
     reset({
       name: blueprint.name,
       description: blueprint.description || "",
-      templateIds: blueprint.templates.map((t) => t.id),
-      wiring: [...blueprint.wiring, ...constantWires],
+      wiring: toNodeWiring([...blueprint.wiring, ...constantWires]),
       defaultVariables: blueprint.defaultVariables || {},
       configuration: blueprint.configuration,
       labels: blueprint.labels || [],
     });
 
-    form.setSelectedTemplates(blueprint.templates);
+    form.setSelectedTemplates(nodeTemplates);
 
     const extTemplates = blueprint.externalTemplates || [];
     if (extTemplates.length > 0) {
@@ -108,14 +113,17 @@ export const BlueprintWiringEditor = ({
       const input = {
         name: data.name,
         description: data.description,
-        templateIds: data.templateIds,
+        nodes: toNodes(form.selectedTemplates),
         externalTemplateIds: form.externalTemplates.map((t) => t.id),
-        wiring: templateWiring,
+        wiring: fromNodeWiring(templateWiring, form.selectedTemplates),
         defaultVariables: data.defaultVariables,
         configuration: {
           ...data.configuration,
           constants: form.constants,
-          constant_wires: constantWiring,
+          constant_wires: fromNodeWiring(
+            constantWiring,
+            form.selectedTemplates,
+          ),
         },
         labels: data.labels,
       };
@@ -144,6 +152,7 @@ export const BlueprintWiringEditor = ({
       blueprint.id,
       form.externalTemplates,
       form.constants,
+      form.selectedTemplates,
       refreshEntity,
       onClose,
     ],
@@ -161,6 +170,7 @@ export const BlueprintWiringEditor = ({
         templatePorts={form.templatePorts}
         onTemplateAdd={form.handleTemplateAdd}
         onTemplateRemove={form.handleTemplateRemove}
+        onTemplateRename={form.handleTemplateRename}
         externalTemplates={form.externalTemplates}
         onExternalTemplateAdd={form.handleExternalTemplateAdd}
         onExternalTemplateRemove={form.handleExternalTemplateRemove}

@@ -157,6 +157,11 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
           p.onExternalTemplateRemove(spec.entityId);
         } else p.onConstantRemove(spec.entityId);
       },
+      onNodeRename: (spec, name) => {
+        if (spec.kind === "template") {
+          propsRef.current.onTemplateRename?.(spec.entityId, name);
+        }
+      },
       onConstantChange: (id, patch) => {
         const p = propsRef.current;
         if (patch.name !== undefined) p.onConstantUpdate(id, patch.name);
@@ -263,10 +268,6 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
     await editor.fit();
   };
 
-  const selectedIds = useMemo(
-    () => new Set(selectedTemplates.map((t) => t.id)),
-    [selectedTemplates],
-  );
   const externalTemplateIds = useMemo(
     () => new Set(externalTemplates.map((t) => t.id)),
     [externalTemplates],
@@ -324,9 +325,9 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
     if (rawTemplate) {
       const template = parse<GenericTemplate>(rawTemplate);
       if (!template) return;
-      if (selectedIds.has(template.id)) return;
-      dropAt(nodeIdOf("template", template.id));
-      onTemplateAdd(template);
+      // A template can be added again as another copy, under a new node id
+      const nodeId = onTemplateAdd(template);
+      dropAt(nodeIdOf("template", nodeId ?? template.id));
       return;
     }
     const rawExternal = e.dataTransfer.getData(DRAG_TYPE_EXTERNAL);
@@ -401,7 +402,6 @@ function WiringCanvasInner(props: WiringCanvasEditorProps) {
       )}
     >
       <Library
-        selectedIds={selectedIds}
         externalTemplateIds={externalTemplateIds}
         missingParentTemplates={missingParentTemplates}
         onTemplateAdd={libraryAdd.template}

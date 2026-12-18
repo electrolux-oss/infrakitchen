@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import (
@@ -12,7 +12,7 @@ from core.database import (
 )
 from core.utils.model_tools import is_valid_uuid
 
-from .model import Blueprint, blueprint_templates
+from .model import Blueprint, BlueprintNode
 from .query_options import build_blueprint_query_options
 
 
@@ -55,79 +55,69 @@ class BlueprintCRUD:
         return result.scalar_one()
 
     async def create(self, data: dict[str, Any]) -> Blueprint:
-        template_ids = data.pop("template_ids", [])
+        _ = data.pop("template_ids", None)
+        nodes = data.pop("nodes", None) or []
         external_template_ids = data.pop("external_template_ids", [])
         blueprint = Blueprint(**data)
         self.session.add(blueprint)
         await self.session.flush()
 
-        # Insert internal template association rows with position
-        for position, template_id in enumerate(template_ids):
-            await self.session.execute(
-                blueprint_templates.insert().values(
-                    blueprint_id=blueprint.id,
-                    template_id=template_id,
-                    position=position,
-                    is_external=False,
-                )
-            )
-        # Insert external template association rows
-        for position, template_id in enumerate(external_template_ids):
-            await self.session.execute(
-                blueprint_templates.insert().values(
-                    blueprint_id=blueprint.id,
-                    template_id=template_id,
-                    position=position,
-                    is_external=True,
-                )
-            )
+        await self._insert_nodes(blueprint.id, nodes, external_template_ids)
         await self.session.flush()
-        # Re-fetch with selectinload so the templates relationship is populated
+        # Re-fetch with selectinload so the node relationships are populated
         result = await self.get_by_id(blueprint.id)
         if result is None:
             raise ValueError("Failed to create blueprint")
         return result
 
+    async def _insert_nodes(
+        self, blueprint_id: UUID, nodes: list[dict[str, Any]], external_template_ids: list[UUID]
+    ) -> None:
+        """Insert the nodes in order, then the external templates, each its own node."""
+        rows = [
+            {
+                "blueprint_id": blueprint_id,
+                "node_id": node["node_id"],
+                "template_id": node["template_id"],
+                "label": node.get("label"),
+                "position": position,
+                "is_external": False,
+            }
+            for position, node in enumerate(nodes)
+        ] + [
+            {
+                "blueprint_id": blueprint_id,
+                "node_id": template_id,
+                "template_id": template_id,
+                "label": None,
+                "position": position,
+                "is_external": True,
+            }
+            for position, template_id in enumerate(external_template_ids)
+        ]
+        if rows:
+            await self.session.execute(insert(BlueprintNode), rows)
+
     async def update(self, blueprint_id: str | UUID, data: dict[str, Any]) -> Blueprint | None:
+        """``nodes`` and ``external_template_ids`` replace the node rows, so they are given together."""
         blueprint = await self.get_by_id(blueprint_id)
         if blueprint is None:
             return None
 
-        template_ids = data.pop("template_ids", None)
+        _ = data.pop("template_ids", None)
+        nodes = data.pop("nodes", None)
         external_template_ids = data.pop("external_template_ids", None)
+        if (nodes is None) != (external_template_ids is None):
+            raise ValueError("Blueprint nodes and external template ids must be updated together")
         for key, value in data.items():
             if hasattr(blueprint, key):
                 setattr(blueprint, key, value)
 
-        if template_ids is not None or external_template_ids is not None:
-            # Replace all template associations
-            await self.session.execute(
-                blueprint_templates.delete().where(blueprint_templates.c.blueprint_id == blueprint.id)
-            )
-            # Re-insert internal templates
-            for position, template_id in enumerate(template_ids or [t.id for t in blueprint.templates]):
-                await self.session.execute(
-                    blueprint_templates.insert().values(
-                        blueprint_id=blueprint.id,
-                        template_id=template_id,
-                        position=position,
-                        is_external=False,
-                    )
-                )
-            # Re-insert external templates
-            for position, template_id in enumerate(
-                external_template_ids
-                if external_template_ids is not None
-                else [t.id for t in blueprint.external_templates]
-            ):
-                await self.session.execute(
-                    blueprint_templates.insert().values(
-                        blueprint_id=blueprint.id,
-                        template_id=template_id,
-                        position=position,
-                        is_external=True,
-                    )
-                )
+        if nodes is not None and external_template_ids is not None:
+            await self.session.execute(delete(BlueprintNode).where(BlueprintNode.blueprint_id == blueprint.id))
+            await self._insert_nodes(blueprint.id, nodes, external_template_ids)
+            # The loaded collections still hold the deleted rows; load them again below
+            self.session.expire(blueprint, ["nodes", "external_nodes"])
 
         await self.session.flush()
         return await self.get_by_id(blueprint_id)

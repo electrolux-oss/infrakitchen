@@ -13,7 +13,7 @@ def _make_task(steps):
     from application.workflows.task import WorkflowTask
 
     task = WorkflowTask.__new__(WorkflowTask)
-    task.workflow_instance = Mock(steps=steps)
+    task.workflow_instance = Mock(steps=steps, wiring_snapshot=[])
     task.template_service = Mock()
     task.resource_service = Mock()
     task.resource_service.create = AsyncMock(return_value=Mock(id=uuid4()))
@@ -35,6 +35,8 @@ def _make_step(template_id, resource_id=None, parent_resources=None):
     return Mock(
         id=uuid4(),
         template_id=template_id,
+        node_id=None,
+        resource_name=None,
         resource_id=resource_id,
         status=ModelStatus.PENDING,
         parent_resource_ids=parent_resources or [],
@@ -69,6 +71,71 @@ async def test_combines_selected_parents_with_parents_created_by_earlier_steps()
 
     resource = _created_resource(task)
     assert resource.parents == [external_parent.id, upstream_step.resource_id]
+
+
+@pytest.mark.asyncio
+async def test_copy_of_a_template_gets_the_parent_copy_wired_into_it_and_its_own_name():
+    vpc_template_id, redis_template_id = uuid4(), uuid4()
+    vpc_a = _make_step(vpc_template_id, resource_id=uuid4())
+    vpc_b = _make_step(vpc_template_id, resource_id=uuid4())
+    vpc_b.node_id = uuid4()
+    step = _make_step(redis_template_id)
+    step.node_id = uuid4()
+    step.resource_name = "redis-second"
+
+    task = _make_task([vpc_a, vpc_b, step])
+    task.workflow_instance.wiring_snapshot = [
+        {
+            "source_template_id": str(vpc_template_id),
+            "source_node_id": str(vpc_b.node_id),
+            "source_output": "vpc_id",
+            "target_template_id": str(redis_template_id),
+            "target_node_id": str(step.node_id),
+            "target_variable": "vpc_id",
+        }
+    ]
+    task.template_service.get_by_id = AsyncMock(
+        return_value=Mock(
+            id=redis_template_id,
+            template="redis",
+            abstract=False,
+            configuration=Mock(naming_convention="redis-{name}"),
+            parents=[Mock(id=vpc_template_id)],
+        )
+    )
+
+    await task.manage_resource(step)
+
+    resource = _created_resource(task)
+    assert resource.parents == [vpc_b.resource_id]
+    assert resource.name == "redis-second"
+    assert resource.storage_path == "service-catalog/redis/redis-second/terraform.tfstate"
+
+
+@pytest.mark.asyncio
+async def test_copy_with_unknown_parent_copy_cannot_proceed():
+    from core.errors import CannotProceed
+
+    vpc_template_id, redis_template_id = uuid4(), uuid4()
+    vpc_a = _make_step(vpc_template_id, resource_id=uuid4())
+    vpc_b = _make_step(vpc_template_id, resource_id=uuid4())
+    vpc_b.node_id = uuid4()
+    step = _make_step(redis_template_id)
+
+    task = _make_task([vpc_a, vpc_b, step])
+    task.template_service.get_by_id = AsyncMock(
+        return_value=Mock(
+            id=redis_template_id,
+            template="redis",
+            abstract=False,
+            configuration=Mock(naming_convention="redis-{name}"),
+            parents=[Mock(id=vpc_template_id)],
+        )
+    )
+
+    with pytest.raises(CannotProceed, match="parent is unknown"):
+        await task.manage_resource(step)
+    cast(AsyncMock, task.resource_service.create).assert_not_awaited()
 
 
 @pytest.mark.asyncio

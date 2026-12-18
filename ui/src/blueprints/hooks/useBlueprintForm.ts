@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import { useConfig } from "../../common";
+import { SelectedResource } from "../../common/components/dialogs/CascadeActionDialog";
 import { WiringRule } from "../../common/components/viewers/Wiring/types";
 import { TemplatePorts } from "../../common/components/viewers/Wiring/WiringCanvas.types";
 import { notify, notifyError } from "../../common/hooks/useNotification";
@@ -8,6 +15,7 @@ import { TEMPLATE_PORTS_QUERY } from "../../source_code_versions/graphql";
 import { GqlTemplate, GqlTemplateShort } from "../../templates/graphql";
 import { IkEntity } from "../../types";
 import { randomUUID } from "../../utils/uuid";
+import { NodeTemplate, newNodeId, withNodeNames } from "../nodes";
 import { ConstantBlock, ConstantType, ExternalTemplate } from "../types";
 
 export interface MissingParentInfo {
@@ -52,9 +60,20 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
   const [buffer, setBuffer] = useState<Record<string, IkEntity | IkEntity[]>>(
     {},
   );
-  const [selectedTemplates, setSelectedTemplates] = useState<
-    GqlTemplateShort[]
+  // One entry per copy of a template, `id` being the node id
+  const [nodeTemplates, setNodeTemplates] = useState<
+    NodeTemplate<GqlTemplateShort>[]
   >([]);
+  const selectedTemplates = nodeTemplates;
+  // Names follow the order of the copies, so they stay as the run page and
+  // the server show them when copies are added, removed or sorted
+  const setSelectedTemplates = useCallback(
+    (next: SetStateAction<NodeTemplate<GqlTemplateShort>[]>) =>
+      setNodeTemplates((prev) =>
+        withNodeNames(typeof next === "function" ? next(prev) : next),
+      ),
+    [],
+  );
   const [templatePorts, setTemplatePorts] = useState<
     Record<string, TemplatePorts>
   >({});
@@ -120,6 +139,10 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
         extraSourceIds?: Set<string>;
         /** If true, skip auto-wiring (edit page restores wiring from saved data) */
         skipAutoWire?: boolean;
+        /** Nodes the wires connect; required for auto-wiring */
+        nodes?: NodeTemplate<GqlTemplateShort>[];
+        /** Nodes above each node, to pick which copy of a source to wire */
+        nodeAncestors?: Record<string, Set<string>>;
       },
     ) => {
       if (templateIds.length === 0) return;
@@ -136,37 +159,45 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
 
         applyPortsResponse(resp);
 
-        // Auto-wire from references (unless skipAutoWire)
-        if (!opts?.skipAutoWire) {
-          const selectedIds = new Set(templateIds);
-          const validSourceIds = new Set([
-            ...selectedIds,
-            ...(opts?.extraSourceIds || []),
-          ]);
+        // Auto-wire from references (unless skipAutoWire). A reference to a
+        // template with several copies is wired from the copy above the
+        // target, else left for the user to wire.
+        if (!opts?.skipAutoWire && opts?.nodes) {
+          const nodes = opts.nodes;
+          const sourceNodeOf = (templateId: string, targetId: string) => {
+            const copies = nodes.filter((n) => n.templateId === templateId);
+            if (copies.length === 1) return copies[0].id;
+            if (copies.length === 0 && opts.extraSourceIds?.has(templateId)) {
+              return templateId;
+            }
+            const above = copies.filter((n) =>
+              opts.nodeAncestors?.[targetId]?.has(n.id),
+            );
+            return above.length === 1 ? above[0].id : null;
+          };
 
           const unique: WiringRule[] = [];
           const uniqueKeys = new Set<string>();
           for (const item of resp.templatePorts) {
             for (const ref of item.references) {
-              if (
-                !validSourceIds.has(ref.referenceTemplateId) ||
-                !selectedIds.has(ref.templateId)
-              ) {
-                continue;
-              }
+              for (const target of nodes) {
+                if (target.templateId !== ref.templateId) continue;
+                const source = sourceNodeOf(ref.referenceTemplateId, target.id);
+                if (!source) continue;
 
-              const key = `${ref.referenceTemplateId}|${ref.outputConfigName}|${ref.templateId}|${ref.inputConfigName}`;
-              if (uniqueKeys.has(key)) {
-                continue;
-              }
-              uniqueKeys.add(key);
+                const key = `${source}|${ref.outputConfigName}|${target.id}|${ref.inputConfigName}`;
+                if (uniqueKeys.has(key)) {
+                  continue;
+                }
+                uniqueKeys.add(key);
 
-              unique.push({
-                source_template_id: ref.referenceTemplateId,
-                source_output: ref.outputConfigName,
-                target_template_id: ref.templateId,
-                target_variable: ref.inputConfigName,
-              });
+                unique.push({
+                  source_template_id: source,
+                  source_output: ref.outputConfigName,
+                  target_template_id: target.id,
+                  target_variable: ref.inputConfigName,
+                });
+              }
             }
           }
 
@@ -204,19 +235,21 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
 
   const refreshAutoWiring = useCallback(
     (
-      templates: GqlTemplateShort[],
+      templates: NodeTemplate<GqlTemplateShort>[],
       externals: ExternalTemplate[],
       clearWhenNotApplicable = false,
+      nodeAncestors?: Record<string, Set<string>>,
     ) => {
       const canFetch =
         templates.length >= 2 ||
         (templates.length === 1 && externals.length > 0);
 
       if (canFetch) {
-        fetchBatchPorts(
-          templates.map((t) => t.id),
-          { extraSourceIds: buildExtraSourceIds(externals) },
-        );
+        fetchBatchPorts([...new Set(templates.map((t) => t.templateId))], {
+          extraSourceIds: buildExtraSourceIds(externals),
+          nodes: templates,
+          nodeAncestors,
+        });
         return;
       }
 
@@ -230,22 +263,21 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
   // Sync ports & parents when selectedTemplates changes
   useEffect(() => {
     const missing = selectedTemplates.filter(
-      (t) => !templatePorts[t.id] || !templateParents[t.id],
+      (t) => !templatePorts[t.templateId] || !templateParents[t.templateId],
     );
     if (missing.length > 0) {
-      fetchBatchPorts(
-        missing.map((t) => t.id),
-        { skipAutoWire: true },
-      );
+      fetchBatchPorts([...new Set(missing.map((t) => t.templateId))], {
+        skipAutoWire: true,
+      });
     }
   }, [selectedTemplates, templatePorts, templateParents, fetchBatchPorts]);
 
   const missingParents: Record<string, MissingParentInfo[]> = useMemo(() => {
-    const selectedIds = new Set(selectedTemplates.map((t) => t.id));
+    const selectedIds = new Set(selectedTemplates.map((t) => t.templateId));
     const result: Record<string, MissingParentInfo[]> = {};
 
     for (const t of selectedTemplates) {
-      const parents = templateParents[t.id] || [];
+      const parents = templateParents[t.templateId] || [];
       const missing = parents.filter((p) => !selectedIds.has(p.id));
       if (missing.length > 0) {
         result[t.id] = missing.map((p) => ({
@@ -358,29 +390,6 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
     [],
   );
 
-  const handleTemplateIdsChange = useCallback(
-    (ids: string[]) => {
-      const templateEntities = (buffer["templates"] as IkEntity[]) || [];
-      const selectedById = new Map(selectedTemplates.map((t) => [t.id, t]));
-      const entityById = new Map(templateEntities.map((t) => [t.id, t]));
-
-      const selected: GqlTemplateShort[] = [];
-      for (const id of ids) {
-        const candidate = selectedById.get(id) || entityById.get(id);
-        if (candidate) {
-          selected.push(candidate as GqlTemplateShort);
-        }
-      }
-
-      setSelectedTemplates(selected);
-
-      refreshAutoWiring(selected, externalTemplates, true);
-
-      return ids;
-    },
-    [buffer, selectedTemplates, refreshAutoWiring, externalTemplates],
-  );
-
   // Sort by parent->child hierarchy (topological sort)
   const sortByHierarchy = useCallback(() => {
     const ids = selectedTemplates.map((t) => t.id);
@@ -396,9 +405,11 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
     }
 
     for (const t of selectedTemplates) {
-      const parents = templateParents[t.id] || [];
-      for (const p of parents) {
-        if (idSet.has(p.id)) {
+      const parents = new Set(
+        (templateParents[t.templateId] || []).map((p) => p.id),
+      );
+      for (const p of selectedTemplates) {
+        if (parents.has(p.templateId) && idSet.has(p.id)) {
           childrenOf.get(p.id)!.add(t.id);
           inDegree.set(t.id, (inDegree.get(t.id) || 0) + 1);
         }
@@ -407,7 +418,7 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
 
     // Kahn's algorithm
     const queue = ids.filter((id) => (inDegree.get(id) || 0) === 0);
-    const sorted: GqlTemplateShort[] = [];
+    const sorted: NodeTemplate<GqlTemplateShort>[] = [];
 
     while (queue.length > 0) {
       const id = queue.shift()!;
@@ -431,12 +442,8 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
 
     if (!isSameOrder) {
       setSelectedTemplates(sorted);
-      setValue(
-        "templateIds",
-        sorted.map((t) => t.id),
-      );
     }
-  }, [selectedTemplates, templateParents, setValue]);
+  }, [selectedTemplates, templateParents, setSelectedTemplates]);
 
   // Auto-sort by hierarchy when parent info arrives
   useEffect(() => {
@@ -447,11 +454,12 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templateParents]);
 
-  // Fill the form with these templates (e.g. from a resource tree selection).
+  // Fill the form from a resource tree selection, one copy per resource.
   // Parents that are not in the list are pinned as external templates, then
   // wiring is generated from template references as when adding by hand.
   const prefillTemplates = useCallback(
-    async (templateIds: string[]) => {
+    async (resources: SelectedResource[]) => {
+      const templateIds = [...new Set(resources.map((r) => r.templateId))];
       if (templateIds.length === 0) return;
       let resp: BatchTemplatePortsResponse;
       try {
@@ -467,21 +475,36 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
       const byId = new Map(
         resp.templatePorts.map((item) => [item.template.id, item.template]),
       );
-      const selected: GqlTemplateShort[] = templateIds.flatMap((id) => {
-        const template = byId.get(id);
-        return template
-          ? [
-              {
-                id: template.id,
-                name: template.name,
-                abstract: template.abstract,
-                cloudResourceTypes: null,
-                entityName: "template",
-              },
-            ]
-          : [];
-      });
-      const selectedIds = new Set(selected.map((t) => t.id));
+      const selected: NodeTemplate<GqlTemplateShort>[] = [];
+      const nodeOfResource = new Map<string, string>();
+      for (const resource of resources) {
+        const template = byId.get(resource.templateId);
+        if (!template) continue;
+        const id = newNodeId(
+          template.id,
+          selected.map((t) => t.id),
+        );
+        nodeOfResource.set(resource.id, id);
+        selected.push({
+          id,
+          templateId: template.id,
+          templateName: template.name,
+          name: template.name,
+          abstract: template.abstract,
+          cloudResourceTypes: null,
+          entityName: "template",
+        });
+      }
+      const nodeAncestors: Record<string, Set<string>> = {};
+      for (const resource of resources) {
+        const id = nodeOfResource.get(resource.id);
+        if (!id) continue;
+        nodeAncestors[id] = new Set(
+          resource.ancestorIds.flatMap((a) => nodeOfResource.get(a) ?? []),
+        );
+      }
+
+      const selectedIds = new Set(selected.map((t) => t.templateId));
       const externals = new Map<string, ExternalTemplate>();
       for (const id of selectedIds) {
         for (const parent of byId.get(id)?.parents ?? []) {
@@ -496,83 +519,120 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
       }
 
       setSelectedTemplates(selected);
-      setValue(
-        "templateIds",
-        selected.map((t) => t.id),
-      );
       setExternalTemplates([...externals.values()]);
-      refreshAutoWiring(selected, [...externals.values()]);
+      refreshAutoWiring(
+        selected,
+        [...externals.values()],
+        false,
+        nodeAncestors,
+      );
     },
-    [ikApi, applyPortsResponse, setValue, refreshAutoWiring],
+    [ikApi, applyPortsResponse, setSelectedTemplates, refreshAutoWiring],
   );
 
   // Add a single template (from canvas sidebar / drop)
   const handleTemplateAdd = useCallback(
     (template: GqlTemplateShort & { namingConvention?: string | null }) => {
-      if (selectedTemplates.some((t) => t.id === template.id)) return;
-
-      // Blueprint runs fail on templates without a naming convention; warn but still add
+      // Without a naming convention the resource name must be typed on each run
       if (
         template.namingConvention !== undefined &&
         !template.namingConvention
       ) {
         notify(
-          `Template "${template.name}" has no naming convention. Set one on the template before running this blueprint.`,
+          `Template "${template.name}" has no naming convention. Set one on the template, or enter a resource name when running this blueprint.`,
           "warning",
         );
       }
 
-      const newSelected = [...selectedTemplates, template];
+      const node: NodeTemplate<GqlTemplateShort> = {
+        ...template,
+        id: newNodeId(
+          template.id,
+          selectedTemplates.map((t) => t.id),
+        ),
+        templateId: template.id,
+        templateName: template.name,
+        label: null,
+      };
+      const newSelected = [...selectedTemplates, node];
       setSelectedTemplates(newSelected);
-      setValue(
-        "templateIds",
-        newSelected.map((t) => t.id),
-      );
 
       refreshAutoWiring(newSelected, externalTemplates);
+      return node.id;
     },
-    [selectedTemplates, setValue, externalTemplates, refreshAutoWiring],
+    [
+      selectedTemplates,
+      setSelectedTemplates,
+      externalTemplates,
+      refreshAutoWiring,
+    ],
   );
 
   const handleTemplateRemove = useCallback(
-    (templateId: string) => {
-      const currentIds: string[] = watch("templateIds") || [];
-      const newIds = currentIds.filter((id) => id !== templateId);
-      setValue("templateIds", newIds);
-
+    (nodeId: string) => {
       const wiring: WiringRule[] = watch("wiring") || [];
       const newWiring = wiring.filter(
         (w) =>
-          w.source_template_id !== templateId &&
-          w.target_template_id !== templateId,
+          w.source_template_id !== nodeId && w.target_template_id !== nodeId,
       );
       setValue("wiring", newWiring);
 
-      setSelectedTemplates((prev) => prev.filter((t) => t.id !== templateId));
-
-      setTemplatePorts((prev) => {
-        const updated = { ...prev };
-        delete updated[templateId];
-        return updated;
-      });
+      setSelectedTemplates((prev) => prev.filter((t) => t.id !== nodeId));
     },
-    [watch, setValue],
+    [watch, setValue, setSelectedTemplates],
   );
+
+  // Clearing the name, or leaving the numbered one, goes back to the numbered name
+  const handleTemplateRename = useCallback(
+    (nodeId: string, name: string) => {
+      const withLabel = (label: string | null) =>
+        withNodeNames(
+          selectedTemplates.map((t) => (t.id === nodeId ? { ...t, label } : t)),
+        );
+      const numbered = withLabel(null).find((t) => t.id === nodeId)?.name;
+      const trimmed = name.trim();
+      const label = trimmed && trimmed !== numbered ? trimmed : null;
+
+      const renamed = withLabel(label);
+      const taken = renamed.some(
+        (t) => t.id !== nodeId && t.name === (label ?? numbered),
+      );
+      if (taken) {
+        notify(
+          `Another template on the canvas is already named "${label ?? numbered}".`,
+          "warning",
+        );
+        return;
+      }
+      setSelectedTemplates(renamed);
+    },
+    [selectedTemplates, setSelectedTemplates],
+  );
+
+  // Ports per node id, as the canvas looks them up; external templates by template id
+  const nodePorts = useMemo(() => {
+    const result = { ...templatePorts };
+    for (const t of selectedTemplates) {
+      const ports = templatePorts[t.templateId];
+      if (ports) result[t.id] = ports;
+    }
+    return result;
+  }, [templatePorts, selectedTemplates]);
 
   return {
     buffer,
     setBuffer,
     selectedTemplates,
     setSelectedTemplates,
-    templatePorts,
+    templatePorts: nodePorts,
     currentWiring,
     missingParents,
     missingParentTemplates,
     fetchBatchPorts,
     prefillTemplates,
     handleTemplateAdd,
-    handleTemplateIdsChange,
     handleTemplateRemove,
+    handleTemplateRename,
     externalTemplates,
     setExternalTemplates,
     handleExternalTemplateAdd,

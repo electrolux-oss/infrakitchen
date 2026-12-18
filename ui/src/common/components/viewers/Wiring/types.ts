@@ -10,6 +10,10 @@ export interface WiringRule {
   source_type?: WiringSourceType;
   /** Target is an input variable (default) or a required dependency config of the target template */
   target_type?: WiringTargetType;
+  /** Blueprint node of the source when the template appears more than once; defaults to the template id */
+  source_node_id?: string;
+  /** Blueprint node of the target; defaults to the template id */
+  target_node_id?: string;
 }
 
 export interface GenericTemplate {
@@ -20,6 +24,10 @@ export interface GenericTemplate {
   cloudResourceTypes: string[] | null;
   /** Unset when unknown; null or "" when the template has no naming convention. */
   namingConvention?: string | null;
+  /** Blueprint nodes: the name the user gave the node, shown as `name`. */
+  label?: string | null;
+  /** Blueprint nodes: the template's own name. */
+  templateName?: string;
 }
 
 export interface GenericStep {

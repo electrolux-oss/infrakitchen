@@ -2,6 +2,7 @@ import { GqlTemplateShort } from "../../templates/graphql";
 import { GqlUserShort } from "../../users/graphql";
 import { GqlValidationRule } from "../../validation_rules/graphql";
 import { GqlWorkflow } from "../../workflows/graphql";
+import { GqlBlueprintNode } from "../nodes";
 
 interface GqlTemplateWithParents extends GqlTemplateShort {
   configuration: Record<string, any> | null;
@@ -14,6 +15,7 @@ export interface GqlBlueprint {
   entityName: string;
   description: string | null;
   templates: GqlTemplateShort[];
+  nodes?: GqlBlueprintNode[] | null;
   externalTemplates: GqlTemplateShort[] | null;
   wiring: any;
   defaultVariables: any;
@@ -37,6 +39,7 @@ export interface GqlBlueprintUse {
   id: string;
   name: string;
   templates: GqlTemplateWithParents[];
+  nodes: GqlBlueprintNode[] | null;
   externalTemplates: GqlTemplateShort[] | null;
   wiring: any;
   configuration: any;
