@@ -266,4 +266,4 @@ async def get_super_admin_user_ids() -> set[str]:
 async def get_user_actions(requester: UserDTO | None) -> list[str]:
     if await user_is_super_admin(requester) is False:
         return []
-    return [ModelActions.EDIT, ModelActions.DELETE]
+    return [ModelActions.EDIT, ModelActions.DELETE, ModelActions.REMOVE_ACCESS]

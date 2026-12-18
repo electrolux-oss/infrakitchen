@@ -1,0 +1,101 @@
+---
+title: User Management
+description: Deactivate users, remove their access, and how deactivated users appear across InfraKitchen.
+---
+
+## Overview
+
+Super admins manage users from the **Users** page. Three actions take a user out of
+InfraKitchen, each with a different scope:
+
+| Action | Where | What it does | Reversible |
+| :----- | :---- | :----------- | :--------- |
+| **Deactivate** | User sidebar, **Deactivated** field | Blocks sign-in and every API, token and MCP request of the user. Nothing is removed. | Yes, turn the flag off again |
+| **Remove access** | User page, **Settings** tab | Deletes the user's policies and role assignments, project and service ownerships, notification subscriptions and personal access tokens. The account is kept. | No |
+| **Delete** | User page, **Settings** tab | Permanently deletes a service account together with its personal data. Only available for service accounts. | No |
+
+Deactivating is usually the first step when someone leaves. Use **Remove access** afterwards
+to clean up what the user still holds, or on its own to strip an active user back to no
+permissions.
+
+## Deactivated users
+
+Deactivating a user keeps every existing assignment, so you can reactivate the account without
+losing anything. Across the UI:
+
+- **User pickers hide deactivated users.** Owner pickers on projects and services, role and
+  policy assignment, and the linked-account picker only offer active users, so a deactivated
+  user can't be given new access.
+- **Approvers skip deactivated users.** Approval notifications are only sent to active
+  approvers; when none is active they go to the super admins.
+- **Owner lists keep deactivated owners, greyed out.** On projects, services and the resources
+  and executors of a project, a deactivated owner is shown with a greyed-out avatar and a
+  **Deactivated** tooltip. While editing the owners it is shown as `name (deactivated)`;
+  saving keeps it unless you remove it.
+
+## Remove access
+
+**Remove access** is available to super admins on the **Settings** tab of any user other than
+themselves. Confirm it by typing the user's identifier. It deletes:
+
+| Category | Removed rows |
+| :------- | :----------- |
+| `policies` | Policies and role assignments of the user (`casbin_rules` rows whose subject is the user) |
+| `project_owners` | Project ownerships |
+| `service_owners` | Service ownerships |
+| `subscriptions` | Notification subscriptions |
+| `personal_access_tokens` | Personal access tokens |
+
+The account, its notification preferences, its activity history and the entities it created
+are kept. Access policies are reloaded right away, so any session, token or MCP client of the
+user loses its permissions immediately.
+
+### Linked accounts
+
+Linked accounts share the access of their primary account, so **Remove access** always applies
+to the whole account group: the primary account and every secondary account linked to it,
+whichever of them you start from. You can't remove the access of an account that is linked to
+your own.
+
+### Audit log
+
+Each run writes a `remove_access` entry to the [Audit Logs](activity/audit) of the user. Its
+metadata lists the affected accounts and, for every category, how many rows were removed and
+their identifiers:
+
+```json
+{
+  "account_ids": ["<primary-user-id>", "<linked-user-id>"],
+  "removed": {
+    "policies": { "count": 2, "ids": ["g, user:<id>, infra", "p, user:<id>, project:<id>, admin"] },
+    "project_owners": { "count": 1, "ids": ["<project-id>"] },
+    "service_owners": { "count": 0, "ids": [] },
+    "subscriptions": { "count": 1, "ids": ["resource:*"] },
+    "personal_access_tokens": { "count": 1, "ids": ["<token-id>"] }
+  }
+}
+```
+
+Subscriptions are recorded as `<entity_type>:<entity_id>`, with `*` for subscriptions to every
+entity of a type. Running **Remove access** again is safe: it succeeds and records zero
+removals.
+
+### GraphQL
+
+```graphql
+mutation RemoveUserAccess($id: UUID!) {
+  removeUserAccess(id: $id) {
+    accountIds
+    removed { category count ids }
+  }
+}
+```
+
+The mutation requires super admin. The `remove_access` action is listed in `userActions`
+for super admins, except on their own account.
+
+:::note[MCP OAuth clients]
+MCP OAuth tokens aren't stored per user, so **Remove access** doesn't revoke them. They stop
+granting anything as soon as the user's policies are gone. To also block sign-in and token
+refresh, deactivate the user. See [MCP](mcp).
+:::

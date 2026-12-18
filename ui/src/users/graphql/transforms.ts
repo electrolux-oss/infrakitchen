@@ -13,6 +13,9 @@ type GqlUserShortFieldTypes = {
 
 export type GqlUserShort = Pick<GqlUserShortFieldTypes, UserGraphqlShortField>;
 
+/** Owner of a project or service, see `USER_OWNER_FIELDS`. */
+export type GqlUserOwner = GqlUserShort & { deactivated?: boolean };
+
 type GqlUserBaseFieldTypes = {
   id: string;
   identifier: string;

@@ -11,6 +11,7 @@ import { EditableDescriptionField } from "../../common/components/editors/Editab
 import { EditableNameField } from "../../common/components/editors/EditableNameField";
 import { EditableTagsField } from "../../common/components/editors/EditableTagsField";
 import { MultiSelectEditor } from "../../common/components/editors/MultiSelectEditor";
+import { compareUsersActiveFirst } from "../../common/components/entities/UserAvatarList";
 import {
   CommonField,
   EntityReference,
@@ -24,7 +25,11 @@ import { HeroChevronDownIcon } from "../../icons";
 import { SubscribeNotificationButton } from "../../notifications/components/SubscribeNotificationButton";
 import { IkEntity } from "../../types";
 import { Button, Collapse, TextField } from "../../ui";
-import { GqlUserShort, USERS_SHORT_QUERY } from "../../users/graphql";
+import {
+  ACTIVE_USERS_FILTER,
+  GqlUserOwner,
+  USERS_SHORT_QUERY,
+} from "../../users/graphql";
 import { cn } from "../../utils/cn";
 import { GqlService } from "../graphql";
 import {
@@ -38,11 +43,14 @@ import { platformLabel } from "./builds";
 import { PlatformSelector } from "./PlatformSelector";
 import { BaseImageRegistries, ServiceRegistries } from "./ServiceRegistries";
 
-type UserOption = GqlUserShort & { displayName?: string | null };
+type UserOption = GqlUserOwner & { displayName?: string | null };
 
 type RepositoryValue = { url: string; integrationId: string | null };
 
-const getUserLabel = (user: UserOption) => user.displayName || user.identifier;
+const getUserLabel = (user: UserOption) => {
+  const label = user.displayName || user.identifier;
+  return user.deactivated ? `${label} (deactivated)` : label;
+};
 
 const sameUserSet = (a: UserOption[] | null, b: UserOption[] | null) => {
   const x = (a || []).map((user) => user.id).sort();
@@ -63,6 +71,7 @@ const ownersDisplay = (owners: UserOption[] | null) => {
           key={owner.id}
           id={owner.id}
           identifier={owner.identifier}
+          deactivated={owner.deactivated}
         />
       ))}
     </div>
@@ -114,6 +123,7 @@ export const ServiceSidebar = ({
       const response = await ikApi.graphqlRequest<{ users: UserOption[] }>(
         USERS_SHORT_QUERY,
         {
+          filter: ACTIVE_USERS_FILTER,
           sort: ["identifier", "ASC"],
           range: [0, 999],
         },
@@ -133,10 +143,12 @@ export const ServiceSidebar = ({
 
   const ownerValues = useMemo<UserOption[]>(
     () =>
-      (service.owners || []).map((owner) => {
-        const loadedUser = users.find((user) => user.id === owner.id);
-        return loadedUser || owner;
-      }),
+      (service.owners || [])
+        .map((owner) => {
+          const loadedUser = users.find((user) => user.id === owner.id);
+          return loadedUser || owner;
+        })
+        .sort(compareUsersActiveFirst),
     [service.owners, users],
   );
 

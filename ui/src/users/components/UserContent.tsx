@@ -55,15 +55,13 @@ export const UserContent = () => {
     },
   ];
 
-  // Only service accounts can be deleted; other users can only be deactivated.
-  if (entity.provider === "ik_service_account") {
-    tabs.push({
-      label: "Settings",
-      content: <UserDangerZone user={entity} />,
-      requiredPermission: "api:user",
-      permissionAction: "write" as const,
-    });
-  }
+  // Danger zone: "Remove access" for every user, "Delete" for service accounts only.
+  tabs.push({
+    label: "Settings",
+    content: <UserDangerZone user={entity} />,
+    requiredPermission: "api:user",
+    permissionAction: "write" as const,
+  });
 
   return (
     <EntitySidebarLayout sidebar={<UserSidebar user={entity} />}>

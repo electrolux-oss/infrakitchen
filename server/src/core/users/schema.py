@@ -103,6 +103,17 @@ class UserDeletionImpactItem(BaseModel):
     count: int = Field(..., title="Number of rows")
 
 
+class UserAccessRemovalItem(BaseModel):
+    category: str = Field(..., title="What was removed, e.g. policies or project_owners")
+    count: int = Field(..., title="Number of removed rows")
+    ids: list[str] = Field(default_factory=list, title="Identifiers of the removed rows")
+
+
+class UserAccessRemoval(BaseModel):
+    account_ids: list[uuid.UUID] = Field(default_factory=list, title="The user and its linked accounts")
+    removed: list[UserAccessRemovalItem] = Field(default_factory=list, title="Removed rows per category")
+
+
 class UserDeletionImpact(BaseModel):
     deleted: list[UserDeletionImpactItem] = Field(default_factory=list, title="Rows deleted with the user")
     cleared: list[UserDeletionImpactItem] = Field(default_factory=list, title="Rows whose reference is cleared")

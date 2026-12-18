@@ -1,6 +1,9 @@
+/** Filter for user pickers: deactivated users can't be selected for new assignments. */
+export const ACTIVE_USERS_FILTER = { deactivated: false };
+
 export const USERS_SHORT_QUERY = `
-  query UsersShort($sort: [String!], $range: [Int!]) {
-    users(sort: $sort, range: $range) {
+  query UsersShort($filter: JSON, $sort: [String!], $range: [Int!]) {
+    users(filter: $filter, sort: $sort, range: $range) {
       id
       identifier
       provider

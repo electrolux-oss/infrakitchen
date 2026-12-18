@@ -55,3 +55,23 @@ export const UNLINK_USER_ACCOUNT_MUTATION = `
     }
   }
 `;
+
+export interface UserAccessRemovalItem {
+  category: string;
+  count: number;
+  ids: string[];
+}
+
+export interface UserAccessRemoval {
+  accountIds: string[];
+  removed: UserAccessRemovalItem[];
+}
+
+export const REMOVE_USER_ACCESS_MUTATION = `
+  mutation RemoveUserAccess($id: UUID!) {
+    removeUserAccess(id: $id) {
+      accountIds
+      removed { category count ids }
+    }
+  }
+`;

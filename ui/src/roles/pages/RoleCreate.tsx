@@ -17,6 +17,7 @@ import { notify, notifyError } from "../../common/hooks/useNotification";
 import { CREATE_ROLE_MUTATION } from "../../permissions/graphql/mutations";
 import { IkEntity } from "../../types";
 import { Button, TextField } from "../../ui";
+import { ACTIVE_USERS_FILTER } from "../../users/graphql";
 import { RoleCreate } from "../types";
 
 const RoleCreatePageInner = () => {
@@ -96,6 +97,7 @@ const RoleCreatePageInner = () => {
                   {...field}
                   ikApi={ikApi}
                   entity_name="users"
+                  filter={ACTIVE_USERS_FILTER}
                   showFields={["identifier", "provider"]}
                   searchField="identifier"
                   error={!!errors.userId}

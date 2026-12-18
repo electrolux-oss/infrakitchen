@@ -7,7 +7,7 @@ from strawberry.types import Info
 from core.users.dependencies import get_user_service
 from core.users.schema import UserCreate, UserUpdate
 from graphql_api.helpers import IsSuperAdmin
-from graphql_api.modules.user.types import UserType
+from graphql_api.modules.user.types import UserAccessRemovalItemType, UserAccessRemovalType, UserType
 
 
 @strawberry_pydantic.input(model=UserCreate, all_fields=False)
@@ -47,6 +47,20 @@ class UserMutation:
         service = get_user_service(session=session)
         await service.delete_user(user_id=id, requester=requester)
         return True
+
+    @strawberry.mutation(permission_classes=[IsSuperAdmin])
+    async def remove_user_access(self, info: Info, id: uuid.UUID) -> UserAccessRemovalType:
+        requester = info.context["request"].state.user
+        session = info.context["session"]
+        service = get_user_service(session=session)
+        result = await service.remove_access(user_id=id, requester=requester)
+        return UserAccessRemovalType(
+            account_ids=result.account_ids,
+            removed=[
+                UserAccessRemovalItemType(category=item.category, count=item.count, ids=item.ids)
+                for item in result.removed
+            ],
+        )
 
     @strawberry.mutation(permission_classes=[IsSuperAdmin])
     async def link_user_account(self, info: Info, primary_user_id: uuid.UUID, secondary_user_id: uuid.UUID) -> UserType:

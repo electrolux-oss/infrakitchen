@@ -30,10 +30,13 @@ const getAvatarHue = (identifier: string): number => {
 export const UserAvatar = ({
   id,
   identifier,
+  deactivated = false,
   className,
 }: {
   id?: string;
   identifier?: string;
+  /** Greys the avatar out and notes the deactivation in the tooltip. */
+  deactivated?: boolean;
   className?: string;
 }) => {
   // Opens the user like an entity link does (the preview panel inside the
@@ -46,14 +49,19 @@ export const UserAvatar = ({
   if (!identifier) return null;
 
   const avatar = (
-    <Tooltip title={identifier}>
+    <Tooltip title={deactivated ? `${identifier} · Deactivated` : identifier}>
       <Avatar
         className={cn(
           "size-[1.5em] shrink-0 cursor-pointer text-[length:inherit]",
-          "bg-[hsl(var(--avatar-hue)_70%_85%)] text-[hsl(var(--avatar-hue)_60%_28%)]",
-          "dark:bg-[hsl(var(--avatar-hue)_75%_18%)] dark:text-[hsl(var(--avatar-hue)_65%_77%)]",
+          deactivated
+            ? "bg-grey-300 text-grey-600 opacity-60 dark:bg-grey-700 dark:text-grey-400"
+            : [
+                "bg-[hsl(var(--avatar-hue)_70%_85%)] text-[hsl(var(--avatar-hue)_60%_28%)]",
+                "dark:bg-[hsl(var(--avatar-hue)_75%_18%)] dark:text-[hsl(var(--avatar-hue)_65%_77%)]",
+              ],
           className,
         )}
+        aria-label={deactivated ? `${identifier} (deactivated)` : undefined}
         style={{ "--avatar-hue": getAvatarHue(identifier) } as CSSProperties}
       >
         <span className="text-[0.8em] font-semibold">

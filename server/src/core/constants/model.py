@@ -39,6 +39,7 @@ class ModelActions(StrEnum):
     CASCADE_DRYRUN = "cascade_dryrun"
     CASCADE_EXECUTE = "cascade_execute"
     BUILD = "build"
+    REMOVE_ACCESS = "remove_access"  # remove a user's policies, ownerships, subscriptions and tokens
 
 
 @unique

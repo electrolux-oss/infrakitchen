@@ -3,7 +3,7 @@ import {
   buildSelection,
   buildNestedSelection,
 } from "../../common/graphql/buildGraphqlFields";
-import { USER_SHORT_FIELDS } from "../../users/graphql";
+import { USER_OWNER_FIELDS, USER_SHORT_FIELDS } from "../../users/graphql";
 
 export const SERVICE_GRAPHQL_FIELDS = {
   short: ["id", "name", "entityName"] as const,
@@ -102,7 +102,7 @@ const SOURCE_CODE_FIELDS = `
 export const SERVICE_DETAIL_FIELDS = `
   ${buildSelection(SERVICE_GRAPHQL_FIELDS.detail)}
   ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.creator, USER_SHORT_FIELDS)}
-  ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.owners, USER_SHORT_FIELDS)}
+  ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.owners, USER_OWNER_FIELDS)}
   ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.project, PROJECT_SHORT_FIELDS)}
   ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.sourceCode, SOURCE_CODE_FIELDS)}
   ${buildNestedSelection(SERVICE_GRAPHQL_FIELDS.relations.registries, SERVICE_REGISTRY_FIELDS)}

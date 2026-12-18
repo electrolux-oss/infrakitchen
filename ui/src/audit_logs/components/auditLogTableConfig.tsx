@@ -83,6 +83,7 @@ const AUDIT_LOG_ACTION_OPTIONS = [
   "login",
   "recreate",
   "reject",
+  "remove_access",
   "retry",
   "sync",
   "update",
