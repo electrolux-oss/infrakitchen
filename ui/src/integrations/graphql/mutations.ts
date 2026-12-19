@@ -1,3 +1,5 @@
+import { AI_MODEL_FIELDS } from "./fragments";
+
 export type IntegrationUpdateFieldInput = Partial<{
   name: string;
   description: string;
@@ -31,5 +33,11 @@ export const VALIDATE_INTEGRATION_CONFIG_MUTATION = `
       isValid
       message
     }
+  }
+`;
+
+export const INTEGRATION_AI_MODELS_MUTATION = `
+  mutation IntegrationAiModels($input: IntegrationAiModelsInput!) {
+    integrationAiModels(input: $input) { ${AI_MODEL_FIELDS} }
   }
 `;

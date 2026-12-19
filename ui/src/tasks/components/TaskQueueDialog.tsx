@@ -5,6 +5,7 @@ import { Entity } from "../../common/components/entities/Entity";
 import { RelativeTime } from "../../common/components/fields/RelativeTime";
 import { StatusLabel } from "../../common/components/labels";
 import { useConfig } from "../../common/context";
+import { useLiveUpdates } from "../../common/hooks/useLiveUpdates";
 import { notify, notifyError } from "../../common/hooks/useNotification";
 import { useNow } from "../../common/hooks/useNow";
 import { formatTimeUntil } from "../../common/utils";
@@ -132,10 +133,9 @@ export const TaskQueueButton = ({
   /** "icon" is the compact header version next to the notification bell. */
   variant?: "button" | "icon";
 }) => {
-  const { currentUser, bootstrapPermissions, webSocketEnabled, globalConfig } =
-    useConfig();
+  const { currentUser, bootstrapPermissions } = useConfig();
   const { tasks, count, loading, refresh, removeTask } = useTaskQueue();
-  const liveUpdates = !!webSocketEnabled && !!globalConfig?.websocket;
+  const liveUpdates = useLiveUpdates();
   const isSuperAdmin = bootstrapPermissions?.["*"] === "admin";
   const [open, setOpen] = useState(false);
 

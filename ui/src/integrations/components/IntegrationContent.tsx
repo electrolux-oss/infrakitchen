@@ -45,6 +45,8 @@ export const IntegrationContent = () => {
     !!globalConfig?.finops &&
     isCostProvider(entity.integrationProvider) &&
     checkActionPermission("api:cost", "read");
+  // AI integrations are only used by AI assist, never by executors or storages
+  const isAi = entity.integrationType === "ai";
 
   const tabs: TabDefinition[] = [
     {
@@ -103,7 +105,7 @@ export const IntegrationContent = () => {
           },
         ]
       : []),
-    ...(!isContainerRegistry
+    ...(!isContainerRegistry && !isAi
       ? [
           {
             label: "Executors",

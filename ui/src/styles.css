@@ -477,6 +477,13 @@
     background-color: var(--ik-canvas);
   }
 
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
   code {
     font-family: var(--ik-font-mono);
   }

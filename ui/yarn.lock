@@ -563,6 +563,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@iconify-icons/selfhst@npm:^2.0.26":
+  version: 2.0.26
+  resolution: "@iconify-icons/selfhst@npm:2.0.26"
+  dependencies:
+    "@iconify/types": "npm:*"
+  checksum: 10/63f925c90d8978b995116cf7a7f9600b6d6703451b5feeb1bb9e0b3f18092907d5fce21713401a9347468cb335b64b19147f89db3752f6200b7be139f2b36279
+  languageName: node
+  linkType: hard
+
 "@iconify-icons/simple-icons@npm:^2.0.14":
   version: 2.0.14
   resolution: "@iconify-icons/simple-icons@npm:2.0.14"
@@ -3380,6 +3389,7 @@ __metadata:
     "@iconify-icons/devicon": "npm:^2.0.30"
     "@iconify-icons/devicon-plain": "npm:^2.0.25"
     "@iconify-icons/heroicons": "npm:^2.0.1"
+    "@iconify-icons/selfhst": "npm:^2.0.26"
     "@iconify-icons/simple-icons": "npm:^2.0.14"
     "@iconify/react": "npm:^6.0.5"
     "@pierre/diffs": "npm:^1.7.3"

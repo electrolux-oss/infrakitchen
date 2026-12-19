@@ -76,6 +76,7 @@ import heroMegaphoneData from "@iconify-icons/heroicons/megaphone";
 import heroMinusCircleData from "@iconify-icons/heroicons/minus-circle";
 import heroMoonData from "@iconify-icons/heroicons/moon";
 import heroNoSymbolData from "@iconify-icons/heroicons/no-symbol";
+import heroPaperAirplaneData from "@iconify-icons/heroicons/paper-airplane";
 import heroPauseCircleData from "@iconify-icons/heroicons/pause-circle";
 import heroPencilSquareData from "@iconify-icons/heroicons/pencil-square";
 import heroPlayCircleData from "@iconify-icons/heroicons/play-circle";
@@ -91,6 +92,7 @@ import heroShieldCheckData from "@iconify-icons/heroicons/shield-check";
 import heroSparklesData from "@iconify-icons/heroicons/sparkles";
 import heroSquare3Stack3DData from "@iconify-icons/heroicons/square-3-stack-3d";
 import heroSquares2X2Data from "@iconify-icons/heroicons/squares-2x2";
+import heroStopCircleData from "@iconify-icons/heroicons/stop-circle";
 import heroSunData from "@iconify-icons/heroicons/sun";
 import heroSwatchData from "@iconify-icons/heroicons/swatch";
 import heroTableCellsData from "@iconify-icons/heroicons/table-cells";
@@ -161,6 +163,14 @@ export const HeroXMarkIcon = /* @__PURE__ */ createIcon(
   "HeroXMark",
 );
 
+export const HeroPaperAirplaneIcon = /* @__PURE__ */ createIcon(
+  heroPaperAirplaneData,
+  "HeroPaperAirplane",
+);
+export const HeroStopCircleIcon = /* @__PURE__ */ createIcon(
+  heroStopCircleData,
+  "HeroStopCircle",
+);
 export const HeroSparklesIcon = /* @__PURE__ */ createIcon(
   heroSparklesData,
   "HeroSparkles",

@@ -5,6 +5,7 @@ from .adapters.provider_adapters import (
     NotificationProviderAdapter,
     ContainerRegistryProvider,
     WorkerProviderAdapter,
+    AIProviderAdapter,
 )
 from .feature_flags.model import FeatureFlag
 
@@ -41,6 +42,7 @@ from .personal_access_tokens import PersonalAccessToken, PersonalAccessTokenDTO
 
 
 __all__ = [
+    "AIProviderAdapter",
     "AuthProviderDTO",
     "GuestProviderConfig",
     "MicrosoftProviderConfig",

@@ -48,6 +48,9 @@ from graphql_api.modules.scheduler.mutations import SchedulerMutation
 from graphql_api.modules.executor.queries import ExecutorQuery
 from graphql_api.modules.executor.mutations import ExecutorMutation
 from graphql_api.modules.favorite.queries import FavoriteQuery
+from graphql_api.modules.ai_assist.queries import AiAssistQuery
+from graphql_api.modules.ai_assist.mutations import AiAssistMutation
+from graphql_api.modules.ai_assist.subscriptions import AiAssistSubscription
 from graphql_api.modules.favorite.mutations import FavoriteMutation
 from graphql_api.modules.permission.queries import PermissionQuery
 from graphql_api.modules.permission.mutations import PermissionMutation
@@ -86,6 +89,8 @@ from graphql_api.modules.general_settings.queries import GeneralSettingsQuery
 from graphql_api.modules.general_settings.mutations import GeneralSettingsMutation
 from graphql_api.modules.mcp_settings.queries import McpSettingsQuery
 from graphql_api.modules.mcp_settings.mutations import McpSettingsMutation
+from graphql_api.modules.ai_assist_settings.queries import AiAssistSettingsQuery
+from graphql_api.modules.ai_assist_settings.mutations import AiAssistSettingsMutation
 from graphql_api.modules.announcement.queries import AnnouncementQuery
 from graphql_api.modules.announcement.mutations import AnnouncementMutation
 from graphql_api.modules.finops.queries import FinopsQuery
@@ -94,6 +99,7 @@ from graphql_api.modules.finops.mutations import FinopsMutation
 
 @strawberry.type
 class Query(
+    AiAssistQuery,
     AdministrationQuery,
     ConfigQuery,
     CloudResourceQuery,
@@ -139,6 +145,7 @@ class Query(
     DriftQuery,
     GeneralSettingsQuery,
     McpSettingsQuery,
+    AiAssistSettingsQuery,
     AnnouncementQuery,
     FinopsQuery,
 ):
@@ -147,10 +154,12 @@ class Query(
 
 @strawberry.type
 class Mutation(
+    AiAssistMutation,
     AdministrationMutation,
     DriftMutation,
     GeneralSettingsMutation,
     McpSettingsMutation,
+    AiAssistSettingsMutation,
     AnnouncementMutation,
     AuthMutation,
     AuthProviderMutation,
@@ -189,6 +198,7 @@ class Mutation(
 
 @strawberry.type
 class Subscription(
+    AiAssistSubscription,
     EventSubscription,
     LogSubscription,
     NotificationSubscription,

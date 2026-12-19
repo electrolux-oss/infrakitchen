@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { Link } from "react-router";
 
+import { AiAssistHeaderButton } from "../../../ai_assist/components/AiAssistHeaderButton";
 import { TaskQueueButton } from "../../../tasks/components/TaskQueueDialog";
 import { GlobalCreateButton } from "../create/GlobalCreateButton";
 
@@ -128,6 +129,7 @@ export default function DashboardHeader({
           <div className="ml-auto flex shrink-0 flex-row items-center gap-0.5">
             <GlobalCreateButton />
             <div className="flex flex-row items-center -space-x-1">
+              <AiAssistHeaderButton />
               <AttentionButton />
               {/* The queue is task data, so it needs task read access */}
               <PermissionWrapper

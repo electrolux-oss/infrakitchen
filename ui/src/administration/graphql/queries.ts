@@ -62,3 +62,29 @@ export const MCP_SETTINGS_QUERY = `
     }
   }
 `;
+
+export const AI_ASSIST_SETTINGS_FIELDS = `
+  instructions
+  instructionsCustomized
+  defaultInstructions
+  maxToolIterations
+  turnTimeoutSeconds
+  toolTimeoutSeconds
+  maxToolResultChars
+  maxTokens
+  maxParallelToolCalls
+  maxActiveTurnsPerUser
+  maxInputChars
+  turnLeaseSeconds
+  heartbeatSeconds
+  streamFlushMs
+  maxJsonRetries
+`;
+
+export const AI_ASSIST_SETTINGS_QUERY = `
+  query AiAssistSettings {
+    aiAssistSettings {
+      ${AI_ASSIST_SETTINGS_FIELDS}
+    }
+  }
+`;

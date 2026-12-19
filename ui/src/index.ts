@@ -19,6 +19,7 @@ export * from "./workers";
 export * from "./tasks";
 export * from "./audit_logs";
 export * from "./dashboard";
+export * from "./ai_assist";
 export * from "./integrations";
 export * from "./notifications";
 export * from "./templates";
