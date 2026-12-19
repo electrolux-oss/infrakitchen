@@ -1,8 +1,14 @@
 import { useState } from "react";
 
+import { deleteIconButtonClass } from "../../common/components/buttons/deleteIconButtonClass";
 import { CommonDialog } from "../../common/components/dialogs/CommonDialog";
 import { RelativeTime } from "../../common/components/fields/RelativeTime";
-import { HeroPlusCircleIcon, HeroTrashIcon } from "../../icons";
+import {
+  HeroChevronDownIcon,
+  HeroChevronLeftIcon,
+  HeroPlusCircleIcon,
+  HeroTrashIcon,
+} from "../../icons";
 import { Button, IconButton, Spinner, Tooltip } from "../../ui";
 import { cn } from "../../utils/cn";
 import { AiConversation } from "../types";
@@ -14,6 +20,7 @@ interface ConversationListProps {
   onSelect: (conversationId: string) => void;
   onNew: () => void;
   onDelete: (conversation: AiConversation) => Promise<void>;
+  onHide: () => void;
 }
 
 export const ConversationList = ({
@@ -23,22 +30,59 @@ export const ConversationList = ({
   onSelect,
   onNew,
   onDelete,
+  onHide,
 }: ConversationListProps) => {
   const [toDelete, setToDelete] = useState<AiConversation | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [recentsOpen, setRecentsOpen] = useState(true);
+  const empty = !loading && conversations.length === 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <Button
-        fullWidth
-        startIcon={<HeroPlusCircleIcon />}
-        onClick={onNew}
-        disabled={selectedId === null}
-      >
-        New chat
-      </Button>
+    <div className="flex h-full min-h-0 flex-col gap-2 rounded-surface border border-divider bg-paper p-2">
+      <div className="flex items-center gap-1">
+        <Button
+          variant="text"
+          className="min-w-0 flex-1 justify-start text-fg"
+          startIcon={<HeroPlusCircleIcon />}
+          onClick={onNew}
+        >
+          New chat
+        </Button>
+        <Tooltip title="Hide chats">
+          <IconButton
+            size="small"
+            className="text-fg-muted"
+            aria-label="Hide chats"
+            onClick={onHide}
+          >
+            <HeroChevronLeftIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </div>
+      {empty ? null : (
+        <button
+          type="button"
+          className="flex h-9 w-full shrink-0 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-3 text-left hover:bg-hover"
+          aria-expanded={recentsOpen}
+          onClick={() => setRecentsOpen((open) => !open)}
+        >
+          <HeroChevronDownIcon
+            fontSize="small"
+            className={cn(
+              "text-fg-muted transition-transform",
+              !recentsOpen && "-rotate-90",
+            )}
+          />
+          <span className="text-caption font-medium text-fg-muted uppercase">
+            Recents
+          </span>
+        </button>
+      )}
       <nav
-        className="min-h-0 flex-1 overflow-y-auto"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto",
+          !recentsOpen && "hidden",
+        )}
         aria-label="Conversations"
       >
         {loading && conversations.length === 0 ? (
@@ -46,9 +90,9 @@ export const ConversationList = ({
             <Spinner size={18} />
           </div>
         ) : null}
-        {!loading && conversations.length === 0 ? (
-          <p className="m-0 p-2 text-caption text-fg-muted">
-            No conversations yet.
+        {empty ? (
+          <p className="m-0 px-3 py-2 text-body2 text-fg-muted">
+            Your chats will appear here.
           </p>
         ) : null}
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -77,10 +121,13 @@ export const ConversationList = ({
                 <IconButton
                   size="small"
                   aria-label={`Delete ${conversation.title || "chat"}`}
-                  className="absolute top-2 right-1 border-0 bg-transparent opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-4"
+                  className={cn(
+                    deleteIconButtonClass,
+                    "absolute top-2 right-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                  )}
                   onClick={() => setToDelete(conversation)}
                 >
-                  <HeroTrashIcon />
+                  <HeroTrashIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
             </li>

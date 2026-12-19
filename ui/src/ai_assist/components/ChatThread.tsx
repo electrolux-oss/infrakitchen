@@ -60,6 +60,7 @@ const AssistantBlocks = ({
         case "thinking":
           return (
             <ThinkingSummary
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no id and are only appended
               key={index}
               text={block.text}
               redacted={block.redacted}
@@ -68,6 +69,7 @@ const AssistantBlocks = ({
         case "text":
           return (
             <MarkdownViewer
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no id and are only appended
               key={index}
               content={block.text}
               internalLinks
@@ -89,7 +91,11 @@ const AssistantBlocks = ({
           );
         case "notice":
           return (
-            <Alert key={index} severity={noticeSeverity(block.level)}>
+            <Alert
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no id and are only appended
+              key={index}
+              severity={noticeSeverity(block.level)}
+            >
               {block.text}
             </Alert>
           );

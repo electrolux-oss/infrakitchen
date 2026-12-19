@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 
 import { useConfig } from "../../common/context/ConfigContext";
 import { usePermissionProvider } from "../../common/context/PermissionContext";
-import { HeroChatBubbleLeftRightIcon } from "../../icons";
+import { HeroSparklesIcon } from "../../icons";
 import { providers } from "../../integrations/constants";
 import { IntegrationType } from "../../integrations/types";
 import { Button } from "../../ui";
@@ -20,7 +20,7 @@ export const NoAiIntegrationState = () => {
 
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-      <HeroChatBubbleLeftRightIcon className="size-10 text-fg-muted" />
+      <HeroSparklesIcon className="size-10 text-fg-muted" />
       <h2 className="m-0 text-h6">Connect an AI provider</h2>
       <p className="m-0 max-w-md text-body2 text-fg-muted">
         AI assist uses an AI integration: a provider&apos;s API key or your own

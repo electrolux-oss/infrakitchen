@@ -14,19 +14,19 @@ Each model call sends the conversation, the results of the AI's tool calls (Infr
 user can read, with secret values masked), the system prompt and the tool list. Check your data
 policies before enabling AI assist.
 
-## Anthropic
+## Claude
 
-Create an API key in the [Claude Console](https://console.anthropic.com/settings/keys), see
+Create an API key in the [Claude Console](https://platform.claude.com/keys/api-keys), see
 [Anthropic API: getting started](https://platform.claude.com/docs/en/api/overview). A dedicated
 workspace with a spend limit is a good way to cap cost.
 
 | Field | Description | Default |
 | --- | --- | --- |
-| **Anthropic API Key** | Stored encrypted. | |
+| **Claude API Key** | Stored encrypted. | |
 | **Model** | See [models](https://platform.claude.com/docs/en/models/overview). | `claude-opus-5-5` |
 | **Effort** | `low` to `max`. Higher is slower and uses more tokens. | `medium` |
 
-## Google Gemini
+## Gemini
 
 Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys), see
 [Using Gemini API keys](https://aistudio.google.com/docs/api-key). Billing and quotas are those of

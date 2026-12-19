@@ -58,7 +58,7 @@ const TEXT_SECONDARY =
 export const BUTTON_BASE =
   "d-btn shrink-0 gap-0 rounded-surface font-sans font-medium normal-case shadow-none transition-all duration-100 ease-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/35";
 
-function buttonClasses({
+export function buttonClasses({
   variant = "outlined",
   color = "primary",
   size = "small",

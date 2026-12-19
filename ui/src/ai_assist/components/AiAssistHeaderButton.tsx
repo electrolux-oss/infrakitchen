@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 
 import { useConfig } from "../../common/context/ConfigContext";
 import { PermissionWrapper } from "../../common/wrappers/PermissionWrapper";
-import { HeroChatBubbleLeftRightIcon } from "../../icons";
+import { HeroSparklesIcon } from "../../icons";
 import { IconButton, Tooltip } from "../../ui";
 
 /** Header shortcut to AI assist, shown while the feature is on. */
@@ -24,7 +24,7 @@ export const AiAssistHeaderButton = () => {
           aria-label="AI assist"
           onClick={() => navigate(`${linkPrefix}ai-assist`)}
         >
-          <HeroChatBubbleLeftRightIcon />
+          <HeroSparklesIcon />
         </IconButton>
       </Tooltip>
     </PermissionWrapper>

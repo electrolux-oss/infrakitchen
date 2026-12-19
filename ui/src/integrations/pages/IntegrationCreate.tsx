@@ -10,6 +10,7 @@ import {
   useCreateParams,
 } from "../../common/hooks/useCreatePrefill";
 import { notify, notifyError } from "../../common/hooks/useNotification";
+import { HeroArrowTopRightOnSquareIcon } from "../../icons";
 import {
   Button,
   TextField,
@@ -18,10 +19,11 @@ import {
   CardHeader,
   Tab,
   Tabs,
-  Link,
   StepNumber,
 } from "../../ui";
+import { buttonClasses } from "../../ui/Button";
 import { CREATE_INTEGRATION_WITH_STORAGE_MUTATION } from "../../use_cases/graphql";
+import { cn } from "../../utils/cn";
 import { renderFieldsForProvider } from "../components/IntegrationProviderForms";
 import { providers } from "../constants";
 import {
@@ -293,9 +295,18 @@ const IntegrationCreatePage = () => {
                 ))}
               </div>
               {providerObject.tokenLink && (
-                <Link className="mt-4 block" href={providerObject.tokenLink}>
-                  Open {providerObject.name} Settings
-                </Link>
+                <a
+                  className={cn(buttonClasses({}), "mt-4 no-underline")}
+                  href={providerObject.tokenLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {providerObject.tokenLinkLabel ??
+                    `Open ${providerObject.name} Settings`}
+                  <span className="ml-2 inline-flex text-[14px]">
+                    <HeroArrowTopRightOnSquareIcon fontSize="inherit" />
+                  </span>
+                </a>
               )}
             </div>
           </CardContent>

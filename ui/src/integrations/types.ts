@@ -62,6 +62,8 @@ export interface Provider {
    */
   instructions: React.ReactNode[];
   tokenLink: string;
+  /** Text of the button that opens `tokenLink`; defaults to "Open {name} Settings". */
+  tokenLinkLabel?: string;
 }
 
 /** A model an AI integration's credentials can use. */

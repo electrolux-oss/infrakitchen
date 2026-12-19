@@ -1484,11 +1484,11 @@ export const renderFieldsForProvider = (
             name="configuration.anthropic_api_key"
             control={control}
             defaultValue=""
-            rules={{ required: "Anthropic API key is required" }}
+            rules={{ required: "Claude API key is required" }}
             render={({ field }) => (
               <TextField
                 {...field}
-                label="Anthropic API Key"
+                label="Claude API Key"
                 fullWidth
                 margin="normal"
                 type="password"

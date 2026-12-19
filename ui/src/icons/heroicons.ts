@@ -27,7 +27,6 @@ import heroBoltData from "@iconify-icons/heroicons/bolt";
 import heroBookOpenData from "@iconify-icons/heroicons/book-open";
 import heroBugAntData from "@iconify-icons/heroicons/bug-ant";
 import heroChartBarData from "@iconify-icons/heroicons/chart-bar";
-import heroChatBubbleLeftRightData from "@iconify-icons/heroicons/chat-bubble-left-right";
 import heroCheckData from "@iconify-icons/heroicons/check";
 import heroCheckBadgeData from "@iconify-icons/heroicons/check-badge";
 import heroCheckCircleData from "@iconify-icons/heroicons/check-circle";
@@ -164,10 +163,6 @@ export const HeroXMarkIcon = /* @__PURE__ */ createIcon(
   "HeroXMark",
 );
 
-export const HeroChatBubbleLeftRightIcon = /* @__PURE__ */ createIcon(
-  heroChatBubbleLeftRightData,
-  "HeroChatBubbleLeftRight",
-);
 export const HeroPaperAirplaneIcon = /* @__PURE__ */ createIcon(
   heroPaperAirplaneData,
   "HeroPaperAirplane",

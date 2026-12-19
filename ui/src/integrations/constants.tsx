@@ -4,7 +4,7 @@ import { InlineCode } from "../common/components/code/InlineCode";
 import {
   AwsIcon,
   AzureIcon,
-  AnthropicIcon,
+  ClaudeIcon,
   GeminiIcon,
   LlamaCppIcon,
   BitbucketIcon,
@@ -475,6 +475,7 @@ export const providers: Provider[] = [
       </>,
     ],
     tokenLink: "https://dash.cloudflare.com/profile/api-tokens",
+    tokenLinkLabel: "Open Cloudflare API Tokens",
   },
   {
     type: IntegrationType.CLOUD,
@@ -550,14 +551,14 @@ export const providers: Provider[] = [
   },
   {
     type: IntegrationType.AI,
-    name: "Anthropic",
-    icon: AnthropicIcon,
+    name: "Claude",
+    icon: ClaudeIcon,
     slug: "anthropic",
     instructions: [
       <>
         In the Claude Console go to{" "}
         <a
-          href="https://console.anthropic.com/settings/keys"
+          href="https://platform.claude.com/keys/api-keys"
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -568,11 +569,12 @@ export const providers: Provider[] = [
       "Paste the key below. It is stored encrypted and never shown again",
       ...AI_SHARING_INSTRUCTIONS,
     ],
-    tokenLink: "https://console.anthropic.com/settings/keys",
+    tokenLink: "https://platform.claude.com/keys/api-keys",
+    tokenLinkLabel: "Open Claude Console",
   },
   {
     type: IntegrationType.AI,
-    name: "Google Gemini",
+    name: "Gemini",
     icon: GeminiIcon,
     slug: "gemini",
     instructions: [
@@ -591,6 +593,7 @@ export const providers: Provider[] = [
       ...AI_SHARING_INSTRUCTIONS,
     ],
     tokenLink: "https://aistudio.google.com/api-keys",
+    tokenLinkLabel: "Open Google AI Studio",
   },
   {
     type: IntegrationType.AI,

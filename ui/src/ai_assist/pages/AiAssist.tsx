@@ -6,8 +6,9 @@ import { useConfig } from "../../common/context/ConfigContext";
 import { useFillViewportHeight } from "../../common/hooks/useFillViewportHeight";
 import { notifyError } from "../../common/hooks/useNotification";
 import PageContainer from "../../common/PageContainer";
-import { HeroSparklesIcon } from "../../icons";
-import { Spinner } from "../../ui";
+import { HeroChevronRightIcon, HeroSparklesIcon } from "../../icons";
+import { IconButton, Spinner, Tooltip } from "../../ui";
+import { cn } from "../../utils/cn";
 import { ChatComposer } from "../components/ChatComposer";
 import { ChatThread } from "../components/ChatThread";
 import { ConversationList } from "../components/ConversationList";
@@ -19,6 +20,8 @@ import { useAiAssist } from "../hooks/useAiAssist";
 import { useAiIntegrations } from "../hooks/useAiIntegrations";
 import { useFollowScrollEnd } from "../hooks/useFollowScrollEnd";
 import { AiConversation } from "../types";
+
+const LIST_OPEN_STORAGE_KEY = "ai-assist-conversation-list-open";
 
 const SUGGESTIONS = [
   "Which resources failed or are waiting for approval?",
@@ -37,6 +40,16 @@ export const AiAssistPage = () => {
 
   const { integrations, loading: integrationsLoading } = useAiIntegrations();
   const chat = useAiAssist(conversationId);
+
+  const [listOpen, setListOpen] = useState(
+    () => localStorage.getItem(LIST_OPEN_STORAGE_KEY) !== "false",
+  );
+  const toggleList = useCallback(() => {
+    setListOpen((open) => {
+      localStorage.setItem(LIST_OPEN_STORAGE_KEY, String(!open));
+      return !open;
+    });
+  }, []);
 
   const [conversations, setConversations] = useState<AiConversation[]>([]);
   const [conversationsLoading, setConversationsLoading] = useState(true);
@@ -88,6 +101,12 @@ export const AiAssistPage = () => {
     },
     [navigate, linkPrefix],
   );
+
+  const composerRef = useRef<HTMLElement>(null);
+  const startNewChat = useCallback(() => {
+    openConversation(null);
+    composerRef.current?.querySelector("textarea")?.focus();
+  }, [openConversation]);
 
   const { send } = chat;
   const handleSend = useCallback(
@@ -174,20 +193,42 @@ export const AiAssistPage = () => {
       <div
         ref={fillRef}
         style={{ height }}
-        className="grid min-h-0 grid-cols-1 gap-4 md:grid-cols-[16rem_minmax(0,1fr)]"
+        className={cn(
+          "grid min-h-0 w-full grid-cols-1 gap-4",
+          listOpen
+            ? "md:grid-cols-[16rem_minmax(0,1fr)]"
+            : "md:grid-cols-[auto_minmax(0,1fr)]",
+        )}
       >
         <aside className="hidden min-h-0 md:block">
-          <ConversationList
-            conversations={conversations}
-            selectedId={conversationId}
-            loading={conversationsLoading}
-            onSelect={openConversation}
-            onNew={() => openConversation(null)}
-            onDelete={handleDelete}
-          />
+          {listOpen ? (
+            <ConversationList
+              onHide={toggleList}
+              conversations={conversations}
+              selectedId={conversationId}
+              loading={conversationsLoading}
+              onSelect={openConversation}
+              onNew={startNewChat}
+              onDelete={handleDelete}
+            />
+          ) : (
+            <Tooltip title="Show chats">
+              <IconButton
+                className="border border-divider bg-paper hover:bg-hover"
+                size="small"
+                aria-label="Show chats"
+                onClick={toggleList}
+              >
+                <HeroChevronRightIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </aside>
 
-        <section className="flex min-h-0 flex-col rounded-surface border border-divider bg-paper">
+        <section
+          ref={composerRef}
+          className="flex min-h-0 flex-col rounded-surface border border-divider bg-paper"
+        >
           {showEmptyIntegrations && !conversationId ? (
             <NoAiIntegrationState />
           ) : (

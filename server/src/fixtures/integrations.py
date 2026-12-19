@@ -105,7 +105,7 @@ integration_fixtures: list[IntegrationFixture] = [
         "labels": ["cloudflare", "integration", "cdn"],
     },
     {
-        "name": "Anthropic",
+        "name": "Claude",
         "description": get_sentence(),
         "integration_type": "ai",
         "integration_provider": "anthropic",
@@ -118,7 +118,7 @@ integration_fixtures: list[IntegrationFixture] = [
         "labels": ["anthropic", "integration", "ai"],
     },
     {
-        "name": "Google Gemini",
+        "name": "Gemini",
         "description": get_sentence(),
         "integration_type": "ai",
         "integration_provider": "gemini",

@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 
 import { useConfig } from "../../common/context/ConfigContext";
 import { usePermissionProvider } from "../../common/context/PermissionContext";
-import { HeroChatBubbleLeftRightIcon } from "../../icons";
+import { HeroSparklesIcon } from "../../icons";
 import { IntegrationType } from "../../integrations/types";
 import { Button } from "../../ui";
 import { ENTITY_STATUS } from "../../utils/constants";
@@ -47,7 +47,7 @@ export const OpenAiAssistButton = ({
   return (
     <Button
       className={className}
-      startIcon={<HeroChatBubbleLeftRightIcon />}
+      startIcon={<HeroSparklesIcon />}
       onClick={() => navigate(`${linkPrefix}ai-assist`, { state })}
     >
       Open chat
