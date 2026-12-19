@@ -5,7 +5,7 @@ import { PermissionWrapper } from "../../common/wrappers/PermissionWrapper";
 import { HeroSparklesIcon } from "../../icons";
 import { IconButton, Tooltip } from "../../ui";
 
-/** Header shortcut to AI assist, shown while the feature is on. */
+/** Header shortcut to AI Assist, shown while the feature is on. */
 export const AiAssistHeaderButton = () => {
   const { globalConfig, linkPrefix } = useConfig();
   const navigate = useNavigate();
@@ -17,11 +17,11 @@ export const AiAssistHeaderButton = () => {
       requiredPermission="api:ai_assist"
       permissionAction="read"
     >
-      <Tooltip title="AI assist">
+      <Tooltip title="AI Assist">
         <IconButton
           className="border-0 bg-transparent hover:bg-transparent [&_svg]:size-4.5"
           size="small"
-          aria-label="AI assist"
+          aria-label="AI Assist"
           onClick={() => navigate(`${linkPrefix}ai-assist`)}
         >
           <HeroSparklesIcon />

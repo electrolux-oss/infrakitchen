@@ -19,6 +19,7 @@ interface ConversationListProps {
   loading: boolean;
   onSelect: (conversationId: string) => void;
   onNew: () => void;
+  newDisabled?: boolean;
   onDelete: (conversation: AiConversation) => Promise<void>;
   onHide: () => void;
 }
@@ -29,6 +30,7 @@ export const ConversationList = ({
   loading,
   onSelect,
   onNew,
+  newDisabled = false,
   onDelete,
   onHide,
 }: ConversationListProps) => {
@@ -44,6 +46,7 @@ export const ConversationList = ({
           variant="text"
           className="min-w-0 flex-1 justify-start text-fg"
           startIcon={<HeroPlusCircleIcon />}
+          disabled={newDisabled}
           onClick={onNew}
         >
           New chat

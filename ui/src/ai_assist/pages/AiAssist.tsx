@@ -183,6 +183,11 @@ export const AiAssistPage = () => {
   ]);
   const showEmptyIntegrations =
     !integrationsLoading && integrations.length === 0;
+  const noIntegrationState = showEmptyIntegrations && !conversationId;
+  // nothing to list or chat with until an AI integration exists
+  const showList =
+    !(showEmptyIntegrations && !conversationsLoading) ||
+    conversations.length > 0;
 
   return (
     <PageContainer
@@ -195,12 +200,14 @@ export const AiAssistPage = () => {
         style={{ height }}
         className={cn(
           "grid min-h-0 w-full grid-cols-1 gap-4",
-          listOpen
-            ? "md:grid-cols-[16rem_minmax(0,1fr)]"
-            : "md:grid-cols-[auto_minmax(0,1fr)]",
+          !showList
+            ? "md:grid-cols-1"
+            : listOpen
+              ? "md:grid-cols-[16rem_minmax(0,1fr)]"
+              : "md:grid-cols-[auto_minmax(0,1fr)]",
         )}
       >
-        <aside className="hidden min-h-0 md:block">
+        <aside className={cn("hidden min-h-0", showList && "md:block")}>
           {listOpen ? (
             <ConversationList
               onHide={toggleList}
@@ -209,6 +216,7 @@ export const AiAssistPage = () => {
               loading={conversationsLoading}
               onSelect={openConversation}
               onNew={startNewChat}
+              newDisabled={showEmptyIntegrations}
               onDelete={handleDelete}
             />
           ) : (
@@ -227,9 +235,13 @@ export const AiAssistPage = () => {
 
         <section
           ref={composerRef}
-          className="flex min-h-0 flex-col rounded-surface border border-divider bg-paper"
+          className={cn(
+            "flex min-h-0 flex-col",
+            !noIntegrationState &&
+              "rounded-surface border border-divider bg-paper",
+          )}
         >
-          {showEmptyIntegrations && !conversationId ? (
+          {noIntegrationState ? (
             <NoAiIntegrationState />
           ) : (
             <>

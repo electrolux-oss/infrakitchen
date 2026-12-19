@@ -19,13 +19,15 @@ export const NoAiIntegrationState = () => {
   const canCreate = checkActionPermission("api:integration", "write");
 
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+    <div className="flex flex-col items-center gap-3 px-6 pt-24 pb-16 text-center">
       <HeroSparklesIcon className="size-10 text-fg-muted" />
-      <h2 className="m-0 text-h6">Connect an AI provider</h2>
+      <h2 className="m-0 text-h6">
+        {canCreate ? "Connect an AI provider" : "AI Assist isn't set up yet"}
+      </h2>
       <p className="m-0 max-w-md text-body2 text-fg-muted">
-        AI assist uses an AI integration: a provider&apos;s API key or your own
-        llama.cpp server. The AI reads and changes InfraKitchen with your own
-        permissions.
+        {canCreate
+          ? "Pick a provider and add its API key, or point to your own llama.cpp server. Everyone with access to the integration can then chat here. The AI only sees and changes what each user is allowed to."
+          : "An administrator needs to connect an AI model and give you access."}
       </p>
       {canCreate ? (
         <div className="flex flex-wrap justify-center gap-2">
@@ -42,11 +44,7 @@ export const NoAiIntegrationState = () => {
             </Button>
           ))}
         </div>
-      ) : (
-        <p className="m-0 text-body2 text-fg-muted">
-          Ask an administrator to share an AI integration with you.
-        </p>
-      )}
+      ) : null}
     </div>
   );
 };

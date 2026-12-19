@@ -7,7 +7,7 @@ import { IntegrationType } from "../../integrations/types";
 import { Button } from "../../ui";
 import { ENTITY_STATUS } from "../../utils/constants";
 
-/** Navigation state the AI assist page reads to preselect an integration. */
+/** Navigation state the AI Assist page reads to preselect an integration. */
 export interface AiAssistLocationState {
   integration_id?: string;
 }
@@ -23,8 +23,8 @@ interface OpenAiAssistButtonProps {
 }
 
 /**
- * "Open chat" for an enabled AI integration: starts a new AI assist with it.
- * Hidden for other integrations, when AI assist is off or not permitted.
+ * "Open chat" for an enabled AI integration: starts a new AI Assist with it.
+ * Hidden for other integrations, when AI Assist is off or not permitted.
  */
 export const OpenAiAssistButton = ({
   integration,
