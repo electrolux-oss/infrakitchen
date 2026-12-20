@@ -285,6 +285,10 @@ export const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   azure_devops_ssh: "Azure Repos",
   datadog: "Datadog",
   cloudflare: "Cloudflare",
+  anthropic: "Claude",
+  bedrock: "Amazon Bedrock",
+  gemini: "Gemini",
+  llamacpp: "llama.cpp",
   postgresql: "PostgreSQL",
 };
 

@@ -35,6 +35,7 @@ DEFAULT_ENTITIES = [
     "project",
     "service",
     "cost",
+    "ai_assist",
 ]
 
 ADMIN_ENTITIES = [

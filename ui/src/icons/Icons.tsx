@@ -11,10 +11,13 @@ import deviconPlainGooglecloudData from "@iconify-icons/devicon-plain/googleclou
 import deviconPlainMongodbData from "@iconify-icons/devicon-plain/mongodb";
 import deviconPlainPostgresqlData from "@iconify-icons/devicon-plain/postgresql";
 import deviconPlainSlackData from "@iconify-icons/devicon-plain/slack";
+import selfhstLlamaCppData from "@iconify-icons/selfhst/llama-cpp";
 import simpleIconsBitbucketData from "@iconify-icons/simple-icons/bitbucket";
+import simpleIconsClaudeData from "@iconify-icons/simple-icons/claude";
 import simpleIconsCloudflareData from "@iconify-icons/simple-icons/cloudflare";
 import simpleIconsDatadogData from "@iconify-icons/simple-icons/datadog";
 import simpleIconsGithubData from "@iconify-icons/simple-icons/github";
+import simpleIconsGoogleGeminiData from "@iconify-icons/simple-icons/googlegemini";
 import simpleIconsKubernetesData from "@iconify-icons/simple-icons/kubernetes";
 import simpleIconsMicrosoftData from "@iconify-icons/simple-icons/microsoft";
 import simpleIconsOpentofuData from "@iconify-icons/simple-icons/opentofu";
@@ -91,6 +94,18 @@ export const CloudflareIcon: React.FC<IconProps> = (props) => (
   <Icon icon={simpleIconsCloudflareData} ssr {...props} />
 );
 
+export const ClaudeIcon: React.FC<IconProps> = (props) => (
+  <Icon icon={simpleIconsClaudeData} ssr {...props} />
+);
+
+export const GeminiIcon: React.FC<IconProps> = (props) => (
+  <Icon icon={simpleIconsGoogleGeminiData} ssr {...props} />
+);
+
+export const LlamaCppIcon: React.FC<IconProps> = (props) => (
+  <Icon icon={selfhstLlamaCppData} ssr {...props} />
+);
+
 export const OpenTofuIcon: React.FC<IconProps> = (props) => (
   <Icon icon={simpleIconsOpentofuData} ssr {...props} />
 );
@@ -130,6 +145,10 @@ const providerIcons = new Map<string, React.ElementType>([
   ["kubernetes", KubernetesIcon],
   ["slack", SlackIcon],
   ["aws_ecr", AwsIcon],
+  ["anthropic", ClaudeIcon],
+  ["bedrock", AwsIcon],
+  ["gemini", GeminiIcon],
+  ["llamacpp", LlamaCppIcon],
   ["guest", HeroUserCircleIcon],
 ]);
 

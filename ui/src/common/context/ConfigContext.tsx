@@ -116,6 +116,7 @@ export const ConfigProvider = ({
             websocket
             services
             finops
+            aiAssist
             cloudProviderRegistry
             gitProviderRegistry
             notificationProviderRegistry
@@ -151,6 +152,7 @@ export const ConfigProvider = ({
         websocket: gql.websocket,
         services: gql.services,
         finops: gql.finops,
+        ai_assist: gql.aiAssist,
         cloud_provider_registry: gql.cloudProviderRegistry,
         git_provider_registry: gql.gitProviderRegistry,
         container_registry_provider_registry:

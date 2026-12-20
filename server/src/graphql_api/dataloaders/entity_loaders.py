@@ -13,7 +13,7 @@ from application.favorites.model import Favorite
 from application.integrations.model import Integration
 from application.projects.model import Project
 from application.resource_drifts.crud import ResourceDriftCRUD
-from application.general_settings.model import GENERAL_SETTINGS_ID, MCP_SETTINGS_ID
+from application.general_settings.model import AI_ASSIST_SETTINGS_ID, GENERAL_SETTINGS_ID, MCP_SETTINGS_ID
 from application.resource_drifts.model import DRIFT_SETTINGS_ID, ResourceDrift
 from application.resource_temp_state.model import ResourceTempState
 from application.resources.model import Resource
@@ -359,6 +359,7 @@ def _settings_loader(
 _load_drift_settings = _settings_loader(DRIFT_SETTINGS_ID, "Drift detection settings", "drift_settings")
 _load_general_settings = _settings_loader(GENERAL_SETTINGS_ID, "General settings", "general_settings")
 _load_mcp_settings = _settings_loader(MCP_SETTINGS_ID, "MCP settings", "mcp_settings")
+_load_ai_assist_settings = _settings_loader(AI_ASSIST_SETTINGS_ID, "AI Assist settings", "ai_assist_settings")
 
 
 async def _load_users(keys: list[str], session: AsyncSession) -> list[dict[str, Any] | None]:
@@ -484,6 +485,9 @@ def entity_loaders(session: AsyncSession) -> dict[str, DataLoader[str, Any]]:
             load_fn=lambda keys: _load_general_settings(list(keys))
         ),
         "mcp_settings": DataLoader[str, dict[str, Any] | None](load_fn=lambda keys: _load_mcp_settings(list(keys))),
+        "ai_assist_settings": DataLoader[str, dict[str, Any] | None](
+            load_fn=lambda keys: _load_ai_assist_settings(list(keys))
+        ),
         "announcement": DataLoader[str, dict[str, Any] | None](
             load_fn=lambda keys: _load_announcements(list(keys), session)
         ),

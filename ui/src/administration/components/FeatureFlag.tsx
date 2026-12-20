@@ -25,9 +25,11 @@ const FEATURE_FLAG_DESCRIPTIONS: Record<string, string> = {
   Services:
     "When enabled, the Services catalog appears in the sidebar and on project pages.",
   MCP: "When enabled, AI agents can connect to InfraKitchen via MCP.",
+  "AI Assist":
+    "When enabled, users chat with an AI provider integration that reads and changes InfraKitchen with their permissions.",
 };
 
-const EXPERIMENTAL_FEATURE_FLAGS = new Set(["Services"]);
+const EXPERIMENTAL_FEATURE_FLAGS = new Set(["Services", "AI Assist"]);
 
 export const FeatureFlagSection = () => {
   const { ikApi, refreshGlobalConfig } = useConfig();

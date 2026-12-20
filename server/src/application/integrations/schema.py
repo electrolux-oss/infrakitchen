@@ -11,6 +11,7 @@ from pydantic import (
     EmailStr,
     Field,
     Tag,
+    ValidationInfo,
     computed_field,
     field_validator,
     model_validator,
@@ -243,6 +244,139 @@ class CloudflareIntegrationConfig(BaseModel):
         return [("cloudflare_api_token", self.cloudflare_api_token)]
 
 
+type AnthropicEffort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
+ANTHROPIC_DEFAULT_MODEL = "claude-opus-5-5"
+
+
+class AnthropicIntegrationConfig(BaseModel):
+    anthropic_api_key: EncryptedSecretStr = Field(...)
+    # model used for AI assist
+    anthropic_model: str = Field(default=ANTHROPIC_DEFAULT_MODEL, min_length=1)
+    anthropic_effort: AnthropicEffort = Field(default="medium")
+    integration_provider: Literal["anthropic"] = Field(default="anthropic", frozen=True)
+
+    @field_validator("anthropic_model", mode="before")
+    @classmethod
+    def strip_model(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            value = value.strip()
+        return value or ANTHROPIC_DEFAULT_MODEL
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("anthropic_api_key", self.anthropic_api_key)]
+
+
+class BedrockIntegrationConfig(BaseModel):
+    """Claude models on Amazon Bedrock, for AI assist.
+
+    Authenticates either through an existing ``aws`` cloud integration (``aws_integration_id``)
+    or with its own AWS credentials (``aws_access_key_id`` + ``aws_secret_access_key``).
+    """
+
+    aws_region: str = Field(default="us-east-1", pattern=r"^[a-z]{2}(-[a-z]+)+-\d+$")
+    aws_integration_id: uuid.UUID | None = Field(default=None)
+    aws_access_key_id: str | None = Field(default=None)
+    aws_secret_access_key: EncryptedSecretStr | None = Field(default=None)
+    # model or inference profile ID used for AI assist; available models depend on the account and region,
+    # so there is no default. Only listing the models (validation context "listing") may leave it empty.
+    bedrock_model: str = Field(default="")
+    integration_provider: Literal["bedrock"] = Field(default="bedrock", frozen=True)
+
+    @field_validator("bedrock_model", mode="before")
+    @classmethod
+    def strip_model(cls, value: str | None) -> str:
+        return value.strip() if isinstance(value, str) else ""
+
+    @model_validator(mode="after")
+    def validate_model(self, info: ValidationInfo) -> "BedrockIntegrationConfig":
+        if not self.bedrock_model and not (info.context or {}).get("listing"):
+            raise ValueError("A Bedrock model or inference profile ID is required")
+        return self
+
+    @model_validator(mode="after")
+    def validate_auth_source(self) -> "BedrockIntegrationConfig":
+        has_own_credentials = bool(self.aws_access_key_id or self.aws_secret_access_key)
+        if self.aws_integration_id and has_own_credentials:
+            raise ValueError("Use either an AWS integration or AWS credentials for Bedrock, not both")
+        if not self.aws_integration_id and not (self.aws_access_key_id and self.aws_secret_access_key):
+            raise ValueError("Bedrock requires an AWS integration or an AWS access key ID and secret access key")
+        return self
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("aws_secret_access_key", self.aws_secret_access_key)] if self.aws_secret_access_key else []
+
+
+type GeminiThinkingLevel = Literal["default", "minimal", "low", "medium", "high", "xhigh"]
+
+# free tier and paid; gemini-4-neon and gemini-4-carbon need a paid project
+GEMINI_DEFAULT_MODEL = "gemini-4-hydrogen"
+
+
+class GeminiIntegrationConfig(BaseModel):
+    """Google Gemini through the Gemini API, with a key from Google AI Studio."""
+
+    gemini_api_key: EncryptedSecretStr = Field(...)
+    # model used for AI assist
+    gemini_model: str = Field(default=GEMINI_DEFAULT_MODEL, min_length=1)
+    # "default" leaves the level to the model; not every model accepts every level
+    gemini_thinking_level: GeminiThinkingLevel = Field(default="default")
+    integration_provider: Literal["gemini"] = Field(default="gemini", frozen=True)
+
+    @field_validator("gemini_model", mode="before")
+    @classmethod
+    def strip_model(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            value = value.strip().removeprefix("models/")
+        return value or GEMINI_DEFAULT_MODEL
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("gemini_api_key", self.gemini_api_key)]
+
+
+type LlamaCppReasoning = Literal["default", "off", "low", "medium", "high"]
+
+
+class LlamaCppIntegrationConfig(BaseModel):
+    """A self-hosted llama.cpp server (llama-server), through its OpenAI-compatible API."""
+
+    # e.g. http://llama.internal:8080; a trailing /v1 is removed
+    llamacpp_base_url: str = Field(..., min_length=1)
+    # only when the server runs with --api-key
+    llamacpp_api_key: EncryptedSecretStr | None = Field(default=None)
+    # blank uses the model the server runs; a server in router mode needs one
+    llamacpp_model: str = Field(default="")
+    # "default" leaves it to the server and the chat template; "off" disables reasoning
+    llamacpp_reasoning: LlamaCppReasoning = Field(default="default")
+    # output tokens per model call; 0 leaves it to the server (until the context is full)
+    llamacpp_max_tokens: int = Field(default=0, ge=0)
+    llamacpp_verify_tls: bool = Field(default=True)
+    integration_provider: Literal["llamacpp"] = Field(default="llamacpp", frozen=True)
+
+    @field_validator("llamacpp_base_url", mode="before")
+    @classmethod
+    def normalize_base_url(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            value = value.strip().rstrip("/").removesuffix("/v1").rstrip("/")
+            if not re.match(r"^https?://[^/\s]+", value):
+                raise ValueError("The server URL must start with http:// or https://")
+        return value
+
+    @field_validator("llamacpp_model", mode="before")
+    @classmethod
+    def strip_model(cls, value: str | None) -> str:
+        return value.strip() if isinstance(value, str) else ""
+
+    @field_validator("llamacpp_api_key", mode="before")
+    @classmethod
+    def blank_key_is_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("llamacpp_api_key", self.llamacpp_api_key)] if self.llamacpp_api_key else []
+
+
 class PostgreSQLIntegrationConfig(BaseModel):
     pg_host: str = Field(...)
     pg_port: int = Field(default=5432, ge=1, le=65535)
@@ -403,7 +537,11 @@ type IntegrationConfigType = Annotated[
     | PostgreSQLIntegrationConfig
     | GitPublicIntegrationConfig
     | SlackIntegrationConfig
-    | AWSECRIntegrationConfig,
+    | AWSECRIntegrationConfig
+    | AnthropicIntegrationConfig
+    | BedrockIntegrationConfig
+    | GeminiIntegrationConfig
+    | LlamaCppIntegrationConfig,
     Field(discriminator="integration_provider"),
 ]
 

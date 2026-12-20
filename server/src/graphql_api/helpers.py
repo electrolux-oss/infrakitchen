@@ -13,6 +13,7 @@ from strawberry.types.nodes import SelectedField, Selection
 
 from core.audit_logs.functions import audit_permission_denial
 from core.personal_access_tokens.scopes import get_current_token_scopes, scope_allows
+from core.sso.functions import get_user_from_token
 from core.users.functions import user_entity_ids, user_has_access_to_api, user_is_super_admin
 from core.users.model import UserDTO
 
@@ -242,3 +243,35 @@ def parse_range(range: list[int] | None) -> tuple[int, int] | None:  # noqa: A00
             raise ValueError("Invalid range: expected [skip, end] with 0 <= skip <= end")
         return (skip, min(end, skip + MAX_PAGE_SIZE))
     return None
+
+
+async def authenticate_subscription(info: Info) -> UserDTO:
+    """Authenticate the GraphQL WS ``connection_init`` token.
+
+    Clients must send ``{"type": "connection_init", "payload": {"token": "<token>"}}``
+    when opening the WebSocket. The token is resolved through the same shared
+    auth path as HTTP requests, so JWTs and personal access tokens behave the same.
+
+    Raises:
+        PermissionError: If the token is missing or invalid.
+    """
+    connection_params: dict[str, str] = info.context.get("connection_params") or {}  # type: ignore[assignment]
+    token = connection_params.get("token")
+    if not token:
+        raise PermissionError("Authentication required: send token in connection_init payload")
+
+    service = info.context.get("sso_service")
+    if service is None:
+        raise PermissionError("Authentication service unavailable")
+
+    try:
+        user = await get_user_from_token(service, token)
+    except Exception as error:
+        raise PermissionError("Invalid authentication token") from error
+
+    info.context["user"] = user
+    request = info.context.get("request")
+    if request is not None and hasattr(request, "state"):
+        request.state.user = user
+
+    return user

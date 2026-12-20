@@ -4,6 +4,9 @@ import { InlineCode } from "../common/components/code/InlineCode";
 import {
   AwsIcon,
   AzureIcon,
+  ClaudeIcon,
+  GeminiIcon,
+  LlamaCppIcon,
   BitbucketIcon,
   CloudflareIcon,
   DatadogIcon,
@@ -17,6 +20,14 @@ import {
 } from "../icons/Icons";
 
 import { ConnectionType, IntegrationType, Provider } from "./types";
+
+const AI_SHARING_INSTRUCTIONS = [
+  <>
+    Users chat through this integration in <strong>AI Assist</strong> once they
+    have read access to it. Share it from its <strong>Policies</strong> tab
+  </>,
+  "Tool calls made by the AI run with the permissions of the user who is chatting",
+];
 
 export const providers: Provider[] = [
   {
@@ -464,6 +475,7 @@ export const providers: Provider[] = [
       </>,
     ],
     tokenLink: "https://dash.cloudflare.com/profile/api-tokens",
+    tokenLinkLabel: "Open Cloudflare API Tokens",
   },
   {
     type: IntegrationType.CLOUD,
@@ -537,6 +549,98 @@ export const providers: Provider[] = [
     ],
     tokenLink: "",
   },
+  {
+    type: IntegrationType.AI,
+    name: "Claude",
+    icon: ClaudeIcon,
+    slug: "anthropic",
+    instructions: [
+      <>
+        In the Claude Console go to{" "}
+        <a
+          href="https://platform.claude.com/keys/api-keys"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <strong>Settings &gt; API Keys</strong>
+        </a>{" "}
+        and click <strong>Create Key</strong>
+      </>,
+      "Paste the key below. It is stored encrypted and never shown again",
+      ...AI_SHARING_INSTRUCTIONS,
+    ],
+    tokenLink: "https://platform.claude.com/keys/api-keys",
+    tokenLinkLabel: "Open Claude Console",
+  },
+  {
+    type: IntegrationType.AI,
+    name: "Amazon Bedrock",
+    icon: AwsIcon,
+    slug: "bedrock",
+    instructions: [
+      "Enable access to the Claude models in the Amazon Bedrock console of the region you use. Anthropic models also need a one-time AWS Marketplace subscription, which an AWS user with Marketplace permissions makes by using the model once, e.g. in the Bedrock playground",
+      "Choose an existing AWS integration to authenticate with, or enter AWS credentials for Bedrock only",
+      <>
+        The credentials need <InlineCode>bedrock:InvokeModel</InlineCode>,{" "}
+        <InlineCode>bedrock:InvokeModelWithResponseStream</InlineCode>,{" "}
+        <InlineCode>bedrock:ListFoundationModels</InlineCode> and{" "}
+        <InlineCode>bedrock:ListInferenceProfiles</InlineCode>
+      </>,
+      "Using an AWS integration gives its users' AI Assist the permissions of that integration",
+      ...AI_SHARING_INSTRUCTIONS,
+    ],
+    tokenLink: "https://console.aws.amazon.com/bedrock/",
+    tokenLinkLabel: "Open Amazon Bedrock",
+  },
+  {
+    type: IntegrationType.AI,
+    name: "Gemini",
+    icon: GeminiIcon,
+    slug: "gemini",
+    instructions: [
+      <>
+        In Google AI Studio go to{" "}
+        <a
+          href="https://aistudio.google.com/api-keys"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <strong>API Keys</strong>
+        </a>{" "}
+        and click <strong>Create API key</strong>
+      </>,
+      "Paste the key below. It is stored encrypted and never shown again",
+      ...AI_SHARING_INSTRUCTIONS,
+    ],
+    tokenLink: "https://aistudio.google.com/api-keys",
+    tokenLinkLabel: "Open Google AI Studio",
+  },
+  {
+    type: IntegrationType.AI,
+    name: "llama.cpp",
+    icon: LlamaCppIcon,
+    slug: "llamacpp",
+    instructions: [
+      <>
+        Run <InlineCode disableCopy>llama-server</InlineCode> with a model that
+        supports tool calling, e.g.{" "}
+        <InlineCode>
+          llama-server -m model.gguf --host 0.0.0.0 --port 8080
+        </InlineCode>
+        . Give it a large context (<InlineCode disableCopy>-c</InlineCode>): AI
+        Chat sends a long system prompt and tool list with every call
+      </>,
+      <>
+        Optionally start it with <InlineCode disableCopy>--api-key</InlineCode>{" "}
+        and paste the same key below. It is stored encrypted and never shown
+        again
+      </>,
+      "Enter the server URL as InfraKitchen's server reaches it, then Test Connection",
+      ...AI_SHARING_INSTRUCTIONS,
+    ],
+    // self-hosted: no provider console to link to
+    tokenLink: "",
+  },
 ];
 
 /**
@@ -557,6 +661,7 @@ export const integrationTypeLabels: Record<IntegrationType, string> = {
   [IntegrationType.CLOUD]: "Cloud",
   [IntegrationType.NOTIFICATION]: "Notification",
   [IntegrationType.CONTAINER_REGISTRY]: "Container Registry",
+  [IntegrationType.AI]: "AI",
 };
 
 /** Integration types in listing order. */

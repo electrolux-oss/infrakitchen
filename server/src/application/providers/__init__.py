@@ -15,6 +15,10 @@ from .postgresql import PostgresqlProvider
 from .public.public_provider import PublicProvider
 from .slack.slack_provider import SlackProvider
 from .container_registry import AwsEcrProvider
+from .anthropic import AnthropicProvider
+from .bedrock import BedrockProvider
+from .gemini import GeminiProvider
+from .llamacpp import LlamaCppProvider
 from .tf_storage_providers.aws_storage_provider import AwsTfStorage
 from .tf_storage_providers.azure_storage_provider import AzurermTfStorage
 from .tf_storage_providers.gcp_storage_provider import GcpStorage
@@ -46,6 +50,10 @@ __all__ = [
     "CloudflareProvider",
     "SlackProvider",
     "AwsEcrProvider",
+    "AnthropicProvider",
+    "BedrockProvider",
+    "GeminiProvider",
+    "LlamaCppProvider",
     "AzureStorage",
     "AzureResourceGroup",
     "AzureStorageAccount",

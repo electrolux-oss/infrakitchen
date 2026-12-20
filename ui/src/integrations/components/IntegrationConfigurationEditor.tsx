@@ -115,6 +115,9 @@ export const IntegrationConfigurationEditor = ({
               integration.integrationProvider,
               control as Control<any>,
               errors,
+              false,
+              false,
+              integration.id,
             )}
           </DialogContent>
           <DialogActions>

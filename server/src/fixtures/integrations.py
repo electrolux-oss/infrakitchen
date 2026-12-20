@@ -104,6 +104,59 @@ integration_fixtures: list[IntegrationFixture] = [
         },
         "labels": ["cloudflare", "integration", "cdn"],
     },
+    {
+        "name": "Claude",
+        "description": get_sentence(),
+        "integration_type": "ai",
+        "integration_provider": "anthropic",
+        "configuration": {
+            "integration_provider": "anthropic",
+            "anthropic_api_key": "test_api_key",
+            "anthropic_model": "claude-opus-5-5",
+            "anthropic_effort": "medium",
+        },
+        "labels": ["anthropic", "integration", "ai"],
+    },
+    {
+        "name": "Claude on Bedrock",
+        "description": get_sentence(),
+        "integration_type": "ai",
+        "integration_provider": "bedrock",
+        "configuration": {
+            "integration_provider": "bedrock",
+            "aws_region": "us-east-1",
+            "aws_access_key_id": "AKIAIOSFODNN7EXAMPLE",
+            "aws_secret_access_key": "test_secret_key",
+            "bedrock_model": "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+        },
+        "labels": ["bedrock", "aws", "integration", "ai"],
+    },
+    {
+        "name": "Gemini",
+        "description": get_sentence(),
+        "integration_type": "ai",
+        "integration_provider": "gemini",
+        "configuration": {
+            "integration_provider": "gemini",
+            "gemini_api_key": "test_api_key",
+            "gemini_model": "gemini-4-hydrogen",
+            "gemini_thinking_level": "default",
+        },
+        "labels": ["gemini", "google", "integration", "ai"],
+    },
+    {
+        "name": "llama.cpp",
+        "description": get_sentence(),
+        "integration_type": "ai",
+        "integration_provider": "llamacpp",
+        "configuration": {
+            "integration_provider": "llamacpp",
+            "llamacpp_base_url": "http://localhost:8080",
+            "llamacpp_model": "",
+            "llamacpp_reasoning": "default",
+        },
+        "labels": ["llamacpp", "local", "integration", "ai"],
+    },
 ]
 
 
