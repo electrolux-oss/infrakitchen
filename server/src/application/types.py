@@ -26,6 +26,7 @@ type IntegrationProviderType = Literal[
     "slack",
     "aws_ecr",
     "anthropic",
+    "bedrock",
     "gemini",
     "llamacpp",
 ]

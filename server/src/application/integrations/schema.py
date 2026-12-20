@@ -11,6 +11,7 @@ from pydantic import (
     EmailStr,
     Field,
     Tag,
+    ValidationInfo,
     computed_field,
     field_validator,
     model_validator,
@@ -267,6 +268,46 @@ class AnthropicIntegrationConfig(BaseModel):
         return [("anthropic_api_key", self.anthropic_api_key)]
 
 
+class BedrockIntegrationConfig(BaseModel):
+    """Claude models on Amazon Bedrock, for AI assist.
+
+    Authenticates either through an existing ``aws`` cloud integration (``aws_integration_id``)
+    or with its own AWS credentials (``aws_access_key_id`` + ``aws_secret_access_key``).
+    """
+
+    aws_region: str = Field(default="us-east-1", pattern=r"^[a-z]{2}(-[a-z]+)+-\d+$")
+    aws_integration_id: uuid.UUID | None = Field(default=None)
+    aws_access_key_id: str | None = Field(default=None)
+    aws_secret_access_key: EncryptedSecretStr | None = Field(default=None)
+    # model or inference profile ID used for AI assist; available models depend on the account and region,
+    # so there is no default. Only listing the models (validation context "listing") may leave it empty.
+    bedrock_model: str = Field(default="")
+    integration_provider: Literal["bedrock"] = Field(default="bedrock", frozen=True)
+
+    @field_validator("bedrock_model", mode="before")
+    @classmethod
+    def strip_model(cls, value: str | None) -> str:
+        return value.strip() if isinstance(value, str) else ""
+
+    @model_validator(mode="after")
+    def validate_model(self, info: ValidationInfo) -> "BedrockIntegrationConfig":
+        if not self.bedrock_model and not (info.context or {}).get("listing"):
+            raise ValueError("A Bedrock model or inference profile ID is required")
+        return self
+
+    @model_validator(mode="after")
+    def validate_auth_source(self) -> "BedrockIntegrationConfig":
+        has_own_credentials = bool(self.aws_access_key_id or self.aws_secret_access_key)
+        if self.aws_integration_id and has_own_credentials:
+            raise ValueError("Use either an AWS integration or AWS credentials for Bedrock, not both")
+        if not self.aws_integration_id and not (self.aws_access_key_id and self.aws_secret_access_key):
+            raise ValueError("Bedrock requires an AWS integration or an AWS access key ID and secret access key")
+        return self
+
+    def get_secrets(self) -> list[tuple[str, EncryptedSecretStr]]:
+        return [("aws_secret_access_key", self.aws_secret_access_key)] if self.aws_secret_access_key else []
+
+
 type GeminiThinkingLevel = Literal["default", "minimal", "low", "medium", "high", "xhigh"]
 
 # free tier and paid; gemini-4-neon and gemini-4-carbon need a paid project
@@ -498,6 +539,7 @@ type IntegrationConfigType = Annotated[
     | SlackIntegrationConfig
     | AWSECRIntegrationConfig
     | AnthropicIntegrationConfig
+    | BedrockIntegrationConfig
     | GeminiIntegrationConfig
     | LlamaCppIntegrationConfig,
     Field(discriminator="integration_provider"),

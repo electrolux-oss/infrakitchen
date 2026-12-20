@@ -359,7 +359,7 @@ def _settings_loader(
 _load_drift_settings = _settings_loader(DRIFT_SETTINGS_ID, "Drift detection settings", "drift_settings")
 _load_general_settings = _settings_loader(GENERAL_SETTINGS_ID, "General settings", "general_settings")
 _load_mcp_settings = _settings_loader(MCP_SETTINGS_ID, "MCP settings", "mcp_settings")
-_load_ai_assist_settings = _settings_loader(AI_ASSIST_SETTINGS_ID, "AI assist settings", "ai_assist_settings")
+_load_ai_assist_settings = _settings_loader(AI_ASSIST_SETTINGS_ID, "AI Assist settings", "ai_assist_settings")
 
 
 async def _load_users(keys: list[str], session: AsyncSession) -> list[dict[str, Any] | None]:

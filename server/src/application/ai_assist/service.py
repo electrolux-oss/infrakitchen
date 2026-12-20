@@ -152,9 +152,10 @@ class AiAssistService:
             raise ValueError(f"The message is longer than {settings.max_input_chars} characters.")
 
         owner_id = primary_user_id(requester)
+        # responses a crash or restart left "running" do not count, in this or other conversations
+        _ = await self.expire_stale_turns(user_id=requester.id)
         if conversation_id is not None:
             conversation = await self.get_conversation(conversation_id, requester)
-            _ = await self.expire_stale_turns(conversation_ids=[conversation.id])
             if await self.crud.get_active_turn(conversation.id) is not None:
                 raise BusinessLogicError(
                     "A response is already in progress in this conversation.", error_code="AI_TURN_IN_PROGRESS"
@@ -176,8 +177,6 @@ class AiAssistService:
             raise ValueError("The AI integration of this conversation was deleted. Choose another one.")
         integration = await self.resolve_ai_integration(conversation.integration_id, requester)
 
-        # responses a crash or restart left "running" in other conversations do not count
-        _ = await self.expire_stale_turns(user_id=requester.id)
         if await self.crud.count_active_turns_of_user(requester.id) >= settings.max_active_turns_per_user:
             raise BusinessLogicError(
                 "You have too many responses in progress. Wait for one to finish.", error_code="AI_TOO_MANY_TURNS"

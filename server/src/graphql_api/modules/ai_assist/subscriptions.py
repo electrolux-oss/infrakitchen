@@ -32,7 +32,7 @@ class AiAssistSubscription:
         if config.websocket is False:
             raise PermissionError("WebSocket subscriptions are disabled")
         if config.ai_assist is False:
-            raise PermissionError("AI assist is disabled")
+            raise PermissionError("AI Assist is disabled")
 
         user = await authenticate_subscription(info)
         if user.deactivated is True:

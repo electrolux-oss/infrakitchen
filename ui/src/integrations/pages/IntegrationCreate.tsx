@@ -319,7 +319,7 @@ const IntegrationCreatePage = () => {
             providerObject.type === IntegrationType.CONTAINER_REGISTRY
               ? `Provide your integration name and ${providerObject.name} registry details`
               : providerObject.type === IntegrationType.AI
-                ? `Provide your integration name and ${providerObject.name} ${providerObject.slug === "llamacpp" ? "server details" : "API key"}`
+                ? `Provide your integration name and ${providerObject.name} details`
                 : `Provide your integration name and ${providerObject.name} ${connectionCredentialLabels[connectionType]}`
           }
         />

@@ -574,6 +574,26 @@ export const providers: Provider[] = [
   },
   {
     type: IntegrationType.AI,
+    name: "Amazon Bedrock",
+    icon: AwsIcon,
+    slug: "bedrock",
+    instructions: [
+      "Enable access to the Claude models in the Amazon Bedrock console of the region you use. Anthropic models also need a one-time AWS Marketplace subscription, which an AWS user with Marketplace permissions makes by using the model once, e.g. in the Bedrock playground",
+      "Choose an existing AWS integration to authenticate with, or enter AWS credentials for Bedrock only",
+      <>
+        The credentials need <InlineCode>bedrock:InvokeModel</InlineCode>,{" "}
+        <InlineCode>bedrock:InvokeModelWithResponseStream</InlineCode>,{" "}
+        <InlineCode>bedrock:ListFoundationModels</InlineCode> and{" "}
+        <InlineCode>bedrock:ListInferenceProfiles</InlineCode>
+      </>,
+      "Using an AWS integration gives its users' AI Assist the permissions of that integration",
+      ...AI_SHARING_INSTRUCTIONS,
+    ],
+    tokenLink: "https://console.aws.amazon.com/bedrock/",
+    tokenLinkLabel: "Open Amazon Bedrock",
+  },
+  {
+    type: IntegrationType.AI,
     name: "Gemini",
     icon: GeminiIcon,
     slug: "gemini",

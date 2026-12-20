@@ -5,11 +5,10 @@ import { usePermissionProvider } from "../../common/context/PermissionContext";
 import { HeroSparklesIcon } from "../../icons";
 import { providers } from "../../integrations/constants";
 import { IntegrationType } from "../../integrations/types";
-import { Button } from "../../ui";
 
-const AI_PROVIDERS = providers.filter(
-  (provider) => provider.type === IntegrationType.AI,
-);
+const AI_PROVIDERS = providers
+  .filter((provider) => provider.type === IntegrationType.AI)
+  .sort((a, b) => a.name.localeCompare(b.name));
 
 /** Shown when the user can use no AI integration yet. */
 export const NoAiIntegrationState = () => {
@@ -26,22 +25,25 @@ export const NoAiIntegrationState = () => {
       </h2>
       <p className="m-0 max-w-md text-body2 text-fg-muted">
         {canCreate
-          ? "Pick a provider and add its API key, or point to your own llama.cpp server. Everyone with access to the integration can then chat here. The AI only sees and changes what each user is allowed to."
+          ? "Connect a provider, then give users access so they can chat. Everyone's usage is billed to the connected account."
           : "An administrator needs to connect an AI model and give you access."}
       </p>
       {canCreate ? (
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
           {AI_PROVIDERS.map((provider) => (
-            <Button
+            <button
               key={provider.slug}
-              variant="outlined"
-              startIcon={<provider.icon />}
+              type="button"
               onClick={() =>
                 navigate(`${linkPrefix}integrations/${provider.slug}/setup`)
               }
+              className="flex cursor-pointer items-center gap-2.5 rounded-surface border border-solid border-divider bg-paper px-4 py-3 text-left text-fg transition-colors duration-100 hover:bg-hover focus-visible:bg-hover focus-visible:outline-2 focus-visible:outline-primary/35"
             >
-              Connect {provider.name}
-            </Button>
+              <provider.icon width="24" height="24" />
+              <span className="truncate text-body2 font-medium">
+                {provider.name}
+              </span>
+            </button>
           ))}
         </div>
       ) : null}

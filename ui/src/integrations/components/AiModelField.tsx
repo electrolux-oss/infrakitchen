@@ -144,7 +144,7 @@ export const AiModelField = ({
             }}
             label="Model"
             helperText={helperText}
-            error={!!error}
+            error={!!error || !!current?.error}
             required={required}
             readOnly={readonly}
             fullWidth

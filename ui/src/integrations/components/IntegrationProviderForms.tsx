@@ -624,6 +624,173 @@ const AwsEcrProviderFields = ({
   );
 };
 
+const BedrockProviderFields = ({
+  control,
+  errors,
+  readonly,
+  integrationId,
+}: {
+  control: Control<any>;
+  errors: FieldErrors<FormValues>;
+  readonly: boolean;
+  integrationId?: string;
+}) => {
+  const { ikApi } = useConfig();
+  const [buffer, setBuffer] = useState<Record<string, IkEntity[]>>({});
+  const storedAccessKeyId = useWatch({
+    control,
+    name: "configuration.aws_access_key_id",
+  });
+  // Not part of the configuration: the backend infers the source from the fields that are set.
+  // Fields of the hidden source unregister, so only one source is submitted.
+  const [authSource, setAuthSource] = useState<EcrAuthSource>(() =>
+    storedAccessKeyId ? "credentials" : "integration",
+  );
+  const configErrors = errors.configuration as any;
+
+  return (
+    <>
+      <Controller
+        name="configuration.aws_region"
+        control={control}
+        defaultValue="us-east-1"
+        rules={{ required: "Region is required" }}
+        render={({ field }) => (
+          <TextField
+            {...field}
+            label="AWS Region"
+            fullWidth
+            margin="normal"
+            required
+            placeholder="us-east-1"
+            error={!!configErrors?.aws_region}
+            helperText={
+              configErrors?.aws_region?.message ||
+              "Region where the Bedrock models are enabled"
+            }
+            readOnly={readonly}
+          />
+        )}
+      />
+      <FormControl fullWidth margin="normal">
+        <InputLabel id="bedrock-auth-source-label">Authentication</InputLabel>
+        <Select
+          labelId="bedrock-auth-source-label"
+          label="Authentication"
+          value={authSource}
+          onChange={(e) => setAuthSource(e.target.value as EcrAuthSource)}
+          disabled={readonly}
+        >
+          <MenuItem value="integration">Use an AWS integration</MenuItem>
+          <MenuItem value="credentials">AWS credentials</MenuItem>
+        </Select>
+        <FormHelperText>
+          Reuse the credentials of an existing AWS integration, or enter
+          credentials for Bedrock only.
+        </FormHelperText>
+      </FormControl>
+      {authSource === "integration" && (
+        <Controller
+          name="configuration.aws_integration_id"
+          control={control}
+          defaultValue=""
+          shouldUnregister
+          rules={{ required: "AWS integration is required" }}
+          render={({ field }) => (
+            <ReferenceInput
+              {...field}
+              ikApi={ikApi}
+              buffer={buffer}
+              setBuffer={setBuffer}
+              entity_name="integrations"
+              filter={{
+                integration_type: "cloud",
+                integration_provider: "aws",
+              }}
+              value={field.value}
+              label="AWS Integration"
+              required
+              readOnly={readonly}
+              error={!!configErrors?.aws_integration_id}
+              helpertext={
+                configErrors?.aws_integration_id?.message ||
+                "Its credentials (and assumed role) are used to call Bedrock"
+              }
+            />
+          )}
+        />
+      )}
+      {authSource === "credentials" && (
+        <>
+          <Controller
+            name="configuration.aws_access_key_id"
+            control={control}
+            defaultValue=""
+            shouldUnregister
+            rules={{ required: "Access key ID is required" }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                label="AWS Access Key ID"
+                fullWidth
+                required
+                margin="normal"
+                placeholder="AKIA..."
+                error={!!configErrors?.aws_access_key_id}
+                helperText={
+                  configErrors?.aws_access_key_id?.message ||
+                  "Access Key ID of an IAM user allowed to invoke Bedrock models"
+                }
+                readOnly={readonly}
+              />
+            )}
+          />
+          <Controller
+            name="configuration.aws_secret_access_key"
+            control={control}
+            defaultValue=""
+            shouldUnregister
+            rules={{ required: "Secret access key is required" }}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                label="AWS Secret Access Key"
+                type="password"
+                fullWidth
+                required
+                margin="normal"
+                error={!!configErrors?.aws_secret_access_key}
+                helperText={
+                  configErrors?.aws_secret_access_key?.message ||
+                  "Stored encrypted"
+                }
+                readOnly={readonly}
+              />
+            )}
+          />
+        </>
+      )}
+      <AiModelField
+        control={control}
+        provider="bedrock"
+        modelKey="bedrock_model"
+        listingKeys={[
+          "aws_region",
+          "aws_integration_id",
+          "aws_access_key_id",
+          "aws_secret_access_key",
+        ]}
+        listingNeeds="the region"
+        defaultModel=""
+        hint="Claude model or inference profile ID, e.g. eu.anthropic.claude-<model>-<version>-v1:0 (newer models need the region prefix, e.g. eu.)"
+        error={configErrors?.bedrock_model?.message}
+        readonly={readonly}
+        integrationId={integrationId}
+      />
+    </>
+  );
+};
+
 const AwsProviderFields = ({
   control,
   errors,
@@ -1511,7 +1678,7 @@ export const renderFieldsForProvider = (
             modelKey="anthropic_model"
             listingKeys={["anthropic_api_key"]}
             defaultModel="claude-opus-5-5"
-            hint="Default model for AI assist, e.g. claude-opus-5-5, claude-sonnet-5-5 or claude-haiku-5-5"
+            hint="Default model for AI Assist, e.g. claude-opus-5-5, claude-sonnet-5-5 or claude-haiku-5-5"
             error={(errors.configuration as any)?.anthropic_model?.message}
             readonly={readonly}
             integrationId={integrationId}
@@ -1578,7 +1745,7 @@ export const renderFieldsForProvider = (
             modelKey="gemini_model"
             listingKeys={["gemini_api_key"]}
             defaultModel="gemini-4-hydrogen"
-            hint="Default model for AI assist, e.g. gemini-4-hydrogen (free tier), gemini-4-neon or gemini-4-carbon (paid only)"
+            hint="Default model for AI Assist, e.g. gemini-4-hydrogen (free tier), gemini-4-neon or gemini-4-carbon (paid only)"
             error={(errors.configuration as any)?.gemini_model?.message}
             readonly={readonly}
             integrationId={integrationId}
@@ -2038,6 +2205,15 @@ export const renderFieldsForProvider = (
           control={control}
           errors={errors}
           readonly={readonly}
+        />
+      );
+    case "bedrock":
+      return (
+        <BedrockProviderFields
+          control={control}
+          errors={errors}
+          readonly={readonly}
+          integrationId={integrationId}
         />
       );
     default:

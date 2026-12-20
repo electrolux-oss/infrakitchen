@@ -274,7 +274,7 @@ export const AiAssistSettingsSection = () => {
     <>
       <BaseCard
         name="Instructions"
-        description="What the model is told before every conversation. The built-in instructions keep AI assist to InfraKitchen and the infrastructure it manages, and tell the model how to use tool results safely. Changes apply to responses that start after you save."
+        description="What the model is told before every conversation. The built-in instructions keep AI Assist to InfraKitchen and the infrastructure it manages, and tell the model how to use tool results safely. Changes apply to responses that start after you save."
         chip={saved?.instructionsCustomized ? "Custom" : "Default"}
         chipColor={saved?.instructionsCustomized ? "warning" : "info"}
         className="mt-8"
@@ -306,7 +306,7 @@ export const AiAssistSettingsSection = () => {
                     ...pickLimits(saved),
                     instructions: instructionsToSave(instructions),
                   },
-                  "AI assist instructions updated successfully",
+                  "AI Assist instructions updated successfully",
                 )
               }
               disabled={busy || !instructionsChanged || !instructionsValid}
@@ -335,7 +335,7 @@ export const AiAssistSettingsSection = () => {
           <span className="block text-caption text-fg-muted">
             A description of InfraKitchen and its tools is always added after
             these instructions. If you edit them, keep the scope and safety
-            rules unless you mean to change what AI assist agrees to do.
+            rules unless you mean to change what AI Assist agrees to do.
             Instructions guide the model but do not enforce anything: limit what
             it can do with permissions and the MCP settings.
           </span>
@@ -344,7 +344,7 @@ export const AiAssistSettingsSection = () => {
 
       <BaseCard
         name="Limits"
-        description="How long and how much AI assist responses may run. Changes apply to responses that start after you save."
+        description="How long and how much AI Assist responses may run. Changes apply to responses that start after you save."
         className="mt-8"
         actions={
           <div className="flex gap-2">
@@ -362,7 +362,7 @@ export const AiAssistSettingsSection = () => {
               onClick={() =>
                 save(
                   { ...limitValues, instructions: savedInstructions },
-                  "AI assist limits updated successfully",
+                  "AI Assist limits updated successfully",
                 )
               }
               disabled={busy || !limitsChanged || !limitsValid}
@@ -377,7 +377,7 @@ export const AiAssistSettingsSection = () => {
           {LIMIT_GROUPS.map((group) => (
             <section
               key={group.title}
-              className="flex flex-col gap-3 rounded-surface border border-divider bg-paper p-3"
+              className="flex flex-col gap-6 rounded-surface border border-divider bg-paper p-4"
               aria-label={`${group.title} limits`}
             >
               <h6 className="m-0 border-b border-divider pb-2 text-subtitle2 text-fg">

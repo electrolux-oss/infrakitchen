@@ -194,6 +194,8 @@ def test_provider_error_mapping():
     assert rate.kind == "rate_limit" and rate.retryable
     assert to_provider_error(_status_error(anthropic.BadRequestError, 400)).kind == "invalid_request"
     assert to_provider_error(_status_error(anthropic.InternalServerError, 500)).kind == "server"
+    denied = to_provider_error(_status_error(anthropic.PermissionDeniedError, 403, "no access"), "Amazon Bedrock")
+    assert denied.kind == "permission" and str(denied).startswith("Amazon Bedrock denied access")
     too_long = to_provider_error(
         _status_error(anthropic.BadRequestError, 400, "prompt is too long: 1200000 tokens > 1000000 maximum")
     )

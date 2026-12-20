@@ -16,7 +16,7 @@ from graphql_api.helpers import check_api_permission
 async def require_ai_assist(info: Info) -> None:
     """AI assist is on and the user may use it."""
     if InfrakitchenConfig().ai_assist is False:
-        raise AccessDenied("AI assist is disabled")
+        raise AccessDenied("AI Assist is disabled")
     await check_api_permission(info, "ai_assist", ["read"])
 
 

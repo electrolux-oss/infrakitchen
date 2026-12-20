@@ -16,6 +16,8 @@ import core.pubsub as pubsub
 from application.general_settings.dependencies import get_ai_assist_settings_service, get_mcp_settings_service
 from application.general_settings.model import AiAssistSettingsDTO, McpSettingsDTO
 from application.integrations.crud import IntegrationCRUD
+from application.integrations.dependencies import get_integration_service
+from application.integrations.model import IntegrationDTO
 from core.adapters.ai_types import (
     AIBlockStartEvent,
     AIDeltaEvent,
@@ -101,6 +103,8 @@ class TurnContext:
     ai_settings: AiAssistSettingsDTO
     # tool calls running now; if the response stops, they may have made their change
     running_calls: set[str] = field(default_factory=set)
+    # tool calls of a saved step that have no stored result yet; only they need closing when the response ends
+    open_calls: set[str] = field(default_factory=set)
 
     @property
     def client_tag(self) -> str:
@@ -163,6 +167,14 @@ class AiAssistTurnRunner:
                 integration = (
                     await IntegrationCRUD(session).get_by_id(turn.integration_id) if turn.integration_id else None
                 )
+                # an integration that authenticates through a linked AWS integration (Bedrock)
+                adapter_kwargs: dict[str, Any] = {}
+                if integration is not None and integration.configuration.get("aws_integration_id"):
+                    aws_configuration = await get_integration_service(session).resolve_linked_aws_configuration(
+                        IntegrationDTO.model_validate(integration).configuration
+                    )
+                    if aws_configuration:
+                        adapter_kwargs["aws_configuration"] = aws_configuration
                 rows = await crud.list_messages(turn.conversation_id)
                 mcp_settings = await get_mcp_settings_service(session).get()
                 ai_settings = await get_ai_assist_settings_service(session).get()
@@ -186,7 +198,10 @@ class AiAssistTurnRunner:
                 raise AIProviderError("The AI integration of this conversation was deleted.", "not_found")
             history = [to_ai_message(row) for row in rows]
             async with connected_ai_adapter(
-                integration.integration_provider, integration.configuration, integration_id=integration.id
+                integration.integration_provider,
+                integration.configuration,
+                integration_id=integration.id,
+                **adapter_kwargs,
             ) as adapter:
                 async with asyncio.timeout(turn_timeout) as deadline:
                     outcome.stop_reason = await self._loop(adapter, history, context)
@@ -277,6 +292,8 @@ class AiAssistTurnRunner:
                 await self._append(context, AIMessage(role="assistant", content=[notice]), "refusal")
                 return "refusal"
 
+            # added before saving: if the save fails, the finalizing step still checks the stored messages
+            context.open_calls.update(call.id for call in calls)
             await self._append(context, message, complete.stop_reason, complete)
             history.append(message)
 
@@ -286,6 +303,7 @@ class AiAssistTurnRunner:
                     results = error_results(calls, "The tool input was cut off by the output limit and was not run.")
                     tool_message = AIMessage(role="tool", content=results)
                     await self._append(context, tool_message)
+                    context.open_calls.clear()
                 return "max_tokens"
             if complete.stop_reason == "pause_turn":
                 continue
@@ -319,6 +337,7 @@ class AiAssistTurnRunner:
         tool_message = AIMessage(role="tool", content=list(results))
         await self._append(context, tool_message)
         context.running_calls.clear()
+        context.open_calls.clear()
         history.append(tool_message)
 
     async def _append(
@@ -363,8 +382,9 @@ class AiAssistTurnRunner:
                 reason = {
                     AiAssistTurnStatus.CANCELLED: "The response was stopped before this tool ran.",
                 }.get(outcome.status, "The response ended before this tool ran.")
-                running = context.running_calls if context else set[str]()
-                _ = await close_open_tool_calls(crud, turn, reason, running)
+                # a response that stored every tool result (the usual end) has nothing to close
+                if context is not None and context.open_calls:
+                    _ = await close_open_tool_calls(crud, turn, reason, context.running_calls)
                 turn.status = outcome.status
                 turn.stop_reason = outcome.stop_reason
                 turn.error = outcome.error

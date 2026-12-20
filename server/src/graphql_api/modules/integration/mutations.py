@@ -166,5 +166,6 @@ class IntegrationMutation:
             integration_provider=input.integration_provider,
             configuration=cast(dict[str, Any], configuration),
             existing_integration_id=input.integration_id,
+            requester=requester,
         )
         return [AiModelType(id=model.id, display_name=model.display_name) for model in models]

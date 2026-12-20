@@ -78,7 +78,7 @@ def _rows():
 async def test_disabled_flag_rejects_requests(mock_user_dto, monkeypatch):
     monkeypatch.setattr(InfrakitchenConfig(), "ai_assist", False)
     result = await schema.execute("{ aiConversations { id } }", context_value=_context(mock_user_dto))
-    assert result.errors and "AI assist is disabled" in result.errors[0].message
+    assert result.errors and "AI Assist is disabled" in result.errors[0].message
 
 
 @pytest.mark.asyncio

@@ -1,5 +1,5 @@
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any, override
 
 import anthropic
@@ -76,39 +76,140 @@ def _error_type(error: Exception) -> str | None:
     return None
 
 
-def to_provider_error(error: Exception) -> AIProviderError:
+def to_provider_error(error: Exception, service: str = "Anthropic") -> AIProviderError:
     """Map SDK exceptions, most specific first."""
     request_id = getattr(error, "request_id", None)
     message = getattr(error, "message", None) or str(error)
     # an error in the middle of a stream arrives with the HTTP status of the stream (200); only its type tells
     error_type = _error_type(error) if isinstance(error, anthropic.APIStatusError) else None
     if error_type == "overloaded_error":
-        return AIProviderError(f"Anthropic is overloaded: {message}", "overloaded", True, request_id)
+        return AIProviderError(f"{service} is overloaded: {message}", "overloaded", True, request_id)
     if error_type == "rate_limit_error":
-        return AIProviderError(f"Anthropic rate limit reached: {message}", "rate_limit", True, request_id)
+        return AIProviderError(f"{service} rate limit reached: {message}", "rate_limit", True, request_id)
     if error_type == "api_error":
-        return AIProviderError(f"Anthropic server error: {message}", "server", True, request_id)
+        return AIProviderError(f"{service} server error: {message}", "server", True, request_id)
     if isinstance(error, anthropic.AuthenticationError):
-        return AIProviderError(f"Anthropic rejected the API key: {message}", "auth", False, request_id)
+        return AIProviderError(f"{service} rejected the API key: {message}", "auth", False, request_id)
     if isinstance(error, anthropic.PermissionDeniedError):
-        return AIProviderError(f"The API key lacks permission: {message}", "permission", False, request_id)
+        return AIProviderError(f"{service} denied access: {message}", "permission", False, request_id)
     if isinstance(error, anthropic.NotFoundError):
         return AIProviderError(f"Model or endpoint not found: {message}", "not_found", False, request_id)
     if isinstance(error, anthropic.RateLimitError):
-        return AIProviderError(f"Anthropic rate limit reached: {message}", "rate_limit", True, request_id)
+        return AIProviderError(f"{service} rate limit reached: {message}", "rate_limit", True, request_id)
     if isinstance(error, anthropic.BadRequestError):
         if _is_context_overflow(error):
             return AIProviderError(CONTEXT_LENGTH_MESSAGE, "context_length", False, request_id)
-        return AIProviderError(f"Anthropic rejected the request: {message}", "invalid_request", False, request_id)
+        return AIProviderError(f"{service} rejected the request: {message}", "invalid_request", False, request_id)
     if isinstance(error, anthropic.APIStatusError):
         if error.status_code == 529 or isinstance(error, anthropic.OverloadedError):
-            return AIProviderError(f"Anthropic is overloaded: {message}", "overloaded", True, request_id)
+            return AIProviderError(f"{service} is overloaded: {message}", "overloaded", True, request_id)
         if error.status_code >= 500:
-            return AIProviderError(f"Anthropic server error: {message}", "server", True, request_id)
-        return AIProviderError(f"Anthropic API error {error.status_code}: {message}", "unknown", False, request_id)
+            return AIProviderError(f"{service} server error: {message}", "server", True, request_id)
+        return AIProviderError(f"{service} API error {error.status_code}: {message}", "unknown", False, request_id)
     if isinstance(error, anthropic.APIConnectionError):
-        return AIProviderError(f"Could not reach Anthropic: {message}", "connection", True, request_id)
+        return AIProviderError(f"Could not reach {service}: {message}", "connection", True, request_id)
     return AIProviderError(str(error), "unknown", False, request_id)
+
+
+def convert_event(event: Any) -> list[AIStreamEvent]:
+    event_type = getattr(event, "type", None)
+    if event_type == "content_block_start":
+        block = event.content_block
+        block_type = getattr(block, "type", None)
+        if block_type == "text":
+            return [AIBlockStartEvent(index=event.index, kind="text")]
+        if block_type == "thinking":
+            return [AIBlockStartEvent(index=event.index, kind="thinking")]
+        if block_type == "tool_use":
+            return [AIBlockStartEvent(index=event.index, kind="tool_call", tool_call_id=block.id, tool_name=block.name)]
+        return []
+    if event_type == "content_block_delta":
+        delta = event.delta
+        delta_type = getattr(delta, "type", None)
+        if delta_type == "text_delta" and delta.text:
+            return [AIDeltaEvent(index=event.index, kind="text", text=delta.text)]
+        if delta_type == "thinking_delta" and delta.thinking:
+            return [AIDeltaEvent(index=event.index, kind="thinking", text=delta.thinking)]
+        if delta_type == "input_json_delta" and delta.partial_json:
+            return [AIDeltaEvent(index=event.index, kind="tool_input", text=delta.partial_json)]
+    return []
+
+
+def complete_event(
+    final: Any, provider_name: str, logger: logging.Logger | EntityLogger, service: str = "Anthropic"
+) -> AITurnCompleteEvent:
+    provider_content: list[dict[str, Any]] = [block.to_dict() for block in final.content]
+    stop_reason = normalize_stop_reason(final.stop_reason)
+    stop_detail: str | None = None
+    stop_details = getattr(final, "stop_details", None)
+    if stop_reason == "refusal" and stop_details is not None:
+        category = getattr(stop_details, "category", None)
+        explanation = getattr(stop_details, "explanation", None)
+        stop_detail = " - ".join(str(part) for part in (category, explanation) if part) or None
+
+    transformations = getattr(final, "input_transformations", None)
+    if transformations:
+        # reasoning from earlier turns that no longer matches the prompt (e.g. tools changed by a deploy)
+        logger.info(f"{service} dropped replayed blocks: {transformations}")
+
+    return AITurnCompleteEvent(
+        message=AIMessage(
+            role="assistant",
+            content=from_anthropic_content(provider_content),
+            provider=provider_name,
+            model=final.model,
+            provider_content=provider_content,
+        ),
+        stop_reason=stop_reason,
+        stop_detail=stop_detail,
+        usage=to_usage(final.usage),
+    )
+
+
+async def run_stream(
+    open_stream: Callable[[], Any],
+    max_json_retries: int,
+    provider_name: str,
+    logger: logging.Logger | EntityLogger,
+    service: str = "Anthropic",
+) -> AsyncIterator[AIStreamEvent]:
+    """Stream one model call, ending with an ``AITurnCompleteEvent``; ``open_stream`` opens the SDK stream."""
+    attempt = 0
+    while True:
+        try:
+            async with open_stream() as stream:
+                events = aiter(stream)
+                unreadable: ValueError | None = None
+                while True:
+                    try:
+                        event = await anext(events)
+                    except StopAsyncIteration:
+                        break
+                    except ValueError as e:
+                        # the SDK reads the streamed tool input; JSON it cannot parse at all has no
+                        # tool_use_id to answer, so the call is sent again (bounded). API errors are
+                        # APIError, not ValueError.
+                        unreadable = e
+                        break
+                    for converted in convert_event(event):
+                        yield converted
+                if unreadable is not None:
+                    attempt += 1
+                    if attempt > max_json_retries:
+                        raise AIProviderError(
+                            "The model produced a tool call that could not be parsed.", "unknown", False
+                        ) from unreadable
+                    logger.warning(f"Unparseable tool input from {service}, retrying ({attempt})")
+                    yield AIStreamResetEvent(reason=RETRY_UNREADABLE_TOOL_CALL)
+                    continue
+                final = await stream.get_final_message()
+        except AIProviderError:
+            raise
+        except anthropic.APIError as e:
+            raise to_provider_error(e, service) from e
+
+        yield complete_event(final, provider_name, logger, service)
+        return
 
 
 class AnthropicAuthentication:
@@ -233,93 +334,10 @@ class AnthropicProvider(IntegrationProvider, AIProviderAdapter, AnthropicAuthent
     @override
     async def stream_turn(self, request: AITurnRequest) -> AsyncIterator[AIStreamEvent]:
         params = self.build_request(request)
-        max_json_retries = request.max_json_retries
-        attempt = 0
-        while True:
-            try:
-                async with self.client.beta.messages.stream(**params) as stream:
-                    events = aiter(stream)
-                    unreadable: ValueError | None = None
-                    while True:
-                        try:
-                            event = await anext(events)
-                        except StopAsyncIteration:
-                            break
-                        except ValueError as e:
-                            # the SDK reads the streamed tool input; JSON it cannot parse at all has no
-                            # tool_use_id to answer, so the call is sent again (bounded). API errors are
-                            # APIError, not ValueError.
-                            unreadable = e
-                            break
-                        for converted in self._convert_event(event):
-                            yield converted
-                    if unreadable is not None:
-                        attempt += 1
-                        if attempt > max_json_retries:
-                            raise AIProviderError(
-                                "The model produced a tool call that could not be parsed.", "unknown", False
-                            ) from unreadable
-                        self.logger.warning(f"Unparseable tool input from Anthropic, retrying ({attempt})")
-                        yield AIStreamResetEvent(reason=RETRY_UNREADABLE_TOOL_CALL)
-                        continue
-                    final = await stream.get_final_message()
-            except AIProviderError:
-                raise
-            except anthropic.APIError as e:
-                raise to_provider_error(e) from e
-
-            yield self._complete_event(final)
-            return
-
-    def _convert_event(self, event: Any) -> list[AIStreamEvent]:
-        event_type = getattr(event, "type", None)
-        if event_type == "content_block_start":
-            block = event.content_block
-            block_type = getattr(block, "type", None)
-            if block_type == "text":
-                return [AIBlockStartEvent(index=event.index, kind="text")]
-            if block_type == "thinking":
-                return [AIBlockStartEvent(index=event.index, kind="thinking")]
-            if block_type == "tool_use":
-                return [
-                    AIBlockStartEvent(index=event.index, kind="tool_call", tool_call_id=block.id, tool_name=block.name)
-                ]
-            return []
-        if event_type == "content_block_delta":
-            delta = event.delta
-            delta_type = getattr(delta, "type", None)
-            if delta_type == "text_delta" and delta.text:
-                return [AIDeltaEvent(index=event.index, kind="text", text=delta.text)]
-            if delta_type == "thinking_delta" and delta.thinking:
-                return [AIDeltaEvent(index=event.index, kind="thinking", text=delta.thinking)]
-            if delta_type == "input_json_delta" and delta.partial_json:
-                return [AIDeltaEvent(index=event.index, kind="tool_input", text=delta.partial_json)]
-        return []
-
-    def _complete_event(self, final: Any) -> AITurnCompleteEvent:
-        provider_content: list[dict[str, Any]] = [block.to_dict() for block in final.content]
-        stop_reason = normalize_stop_reason(final.stop_reason)
-        stop_detail: str | None = None
-        stop_details = getattr(final, "stop_details", None)
-        if stop_reason == "refusal" and stop_details is not None:
-            category = getattr(stop_details, "category", None)
-            explanation = getattr(stop_details, "explanation", None)
-            stop_detail = " - ".join(str(part) for part in (category, explanation) if part) or None
-
-        transformations = getattr(final, "input_transformations", None)
-        if transformations:
-            # reasoning from earlier turns that no longer matches the prompt (e.g. tools changed by a deploy)
-            self.logger.info(f"Anthropic dropped replayed blocks: {transformations}")
-
-        return AITurnCompleteEvent(
-            message=AIMessage(
-                role="assistant",
-                content=from_anthropic_content(provider_content),
-                provider=PROVIDER_NAME,
-                model=final.model,
-                provider_content=provider_content,
-            ),
-            stop_reason=stop_reason,
-            stop_detail=stop_detail,
-            usage=to_usage(final.usage),
-        )
+        async for event in run_stream(
+            lambda: self.client.beta.messages.stream(**params),
+            request.max_json_retries,
+            PROVIDER_NAME,
+            self.logger,
+        ):
+            yield event

@@ -13,6 +13,7 @@ from application.providers.gcp import gcp_oidc
 from application.integrations.schema import (
     AWSECRIntegrationConfig,
     AWSIntegrationConfig,
+    BedrockIntegrationConfig,
     GCPIntegrationConfig,
     IntegrationConfigType,
     LlamaCppIntegrationConfig,
@@ -339,13 +340,13 @@ class IntegrationService:
     async def resolve_linked_aws_configuration(
         self, config: Any, requester: UserDTO | None = None
     ) -> AWSIntegrationConfig | None:
-        """Return the configuration of the AWS integration an ECR registry authenticates through.
+        """Return the configuration of the AWS integration an ECR registry or Bedrock integration authenticates through.
 
-        Returns None when the configuration is not an ECR registry linked to an AWS integration.
+        Returns None when the configuration is not linked to an AWS integration.
         With a requester, the requester must have write access to the linked integration: the registry
-        hands out tokens with all of its permissions.
+        hands out tokens with all of its permissions, and Bedrock acts with its IAM role.
         """
-        if not isinstance(config, AWSECRIntegrationConfig) or not config.aws_integration_id:
+        if not isinstance(config, (AWSECRIntegrationConfig, BedrockIntegrationConfig)) or not config.aws_integration_id:
             return None
 
         aws_integration = await self.crud.get_by_id(config.aws_integration_id)
@@ -412,6 +413,7 @@ class IntegrationService:
         integration_provider: str,
         configuration: dict[str, Any],
         existing_integration_id: str | UUID | None = None,
+        requester: UserDTO | None = None,
     ) -> list[AIModelInfo]:
         """Models an AI integration's credentials can use, for picking one in the form.
 
@@ -421,7 +423,7 @@ class IntegrationService:
         if integration_provider not in ai_provider_names():
             raise ValueError(f"{integration_provider} is not an AI provider")
         config = TypeAdapter(IntegrationConfigType).validate_python(
-            {**configuration, "integration_provider": integration_provider}
+            {**configuration, "integration_provider": integration_provider}, context={"listing": True}
         )
         if existing_integration_id is not None:
             existing = await self.crud.get_by_id(existing_integration_id)
@@ -436,7 +438,11 @@ class IntegrationService:
                 raise ValueError("The server URL changed: enter the API key again to list its models")
             self._restore_masked_secrets(config, existing, existing.name)
 
-        return await list_ai_models(integration_provider, config)
+        adapter_kwargs: dict[str, Any] = {}
+        aws_configuration = await self.resolve_linked_aws_configuration(config, requester)
+        if aws_configuration:
+            adapter_kwargs["aws_configuration"] = aws_configuration
+        return await list_ai_models(integration_provider, config, **adapter_kwargs)
 
     # PostgreSQL: one integration owns one database, created on integration creation
     @staticmethod

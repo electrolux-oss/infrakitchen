@@ -3,25 +3,19 @@ title: Feature Flags
 description: Runtime toggles for InfraKitchen capabilities, managed in the Settings page.
 ---
 
-Feature flags allow admins to turn InfraKitchen capabilities on or off at runtime. Changes are
-saved from the Settings page and take effect without a restart. If a flag change did not
-propagate as expected, an admin can trigger a manual reload from the Reload button on the
-Settings page.
+Feature flags allow admins to turn InfraKitchen capabilities on or off at runtime. Changes are saved from the Settings page and take effect without a restart. If a flag change did not propagate as expected, an admin can trigger a manual reload from the Reload button on the Settings page.
 
 ## Approval Flow
 
-Feature flags can be used to enable or disable the approval flow for resource provisioning requests.
-When enabled, requests will require approval from designated approvers before proceeding.
+Feature flags can be used to enable or disable the approval flow for resource provisioning requests. When enabled, requests will require approval from designated approvers before proceeding.
 
 ## Demo Mode
 
-Demo mode can be toggled via a feature flag to allow users to explore InfraKitchen's capabilities
-without making actual changes to infrastructure. This is useful for training and demonstrations.
+Demo mode can be toggled via a feature flag to allow users to explore InfraKitchen's capabilities without making actual changes to infrastructure. This is useful for training and demonstrations.
 
 ## Websocket
 
-Websocket support can be enabled or disabled using this feature flag.
-When enabled, users will receive real-time updates on the status of their provisioning requests.
+Websocket support can be enabled or disabled using this feature flag. When enabled, users will receive real-time updates on the status of their provisioning requests.
 
 ## Services
 
@@ -29,14 +23,8 @@ The Services catalog can be enabled or disabled using this feature flag.
 
 ## MCP
 
-The MCP (Model Context Protocol) endpoint can be enabled or disabled using this feature flag.
-When enabled, AI agents can connect to InfraKitchen via MCP. See [MCP Support](/operations/mcp) for details.
-Per-tool limits: see [Restricting what agents can do](/operations/mcp#restricting-what-agents-can-do).
+The MCP (Model Context Protocol) endpoint can be enabled or disabled using this feature flag. When enabled, AI agents can connect to InfraKitchen via MCP. See [MCP Support](/operations/mcp) for details. Per-tool limits: see [Restricting what agents can do](/operations/mcp#restricting-what-agents-can-do).
 
 ## AI Assist
 
-AI assist in the web UI can be enabled or disabled using this feature flag (off by default, experimental).
-When enabled, users with read access to an [AI integration](/integrations/ai) can chat with it, and the AI
-uses InfraKitchen with their permissions. Responses stream live when the **Websocket** flag is on;
-otherwise the page polls. AI assist does not need the **MCP** flag, but the tool and action switches in
-**Settings → MCP** apply to it. See [AI Assist](/operations/ai_assist) for details.
+AI Assist in the web UI can be enabled or disabled using this feature flag (off by default, experimental). When enabled, users with read access to an [AI integration](/integrations/ai) can chat with it, and the AI uses InfraKitchen with their permissions. Responses stream live when the **Websocket** flag is on; otherwise the page polls. AI Assist does not need the **MCP** flag, but the tool and action switches in **Settings → MCP** apply to it. See [AI Assist](/operations/ai_assist) for details.

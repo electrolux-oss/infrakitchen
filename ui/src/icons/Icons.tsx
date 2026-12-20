@@ -146,6 +146,7 @@ const providerIcons = new Map<string, React.ElementType>([
   ["slack", SlackIcon],
   ["aws_ecr", AwsIcon],
   ["anthropic", ClaudeIcon],
+  ["bedrock", AwsIcon],
   ["gemini", GeminiIcon],
   ["llamacpp", LlamaCppIcon],
   ["guest", HeroUserCircleIcon],

@@ -16,6 +16,7 @@ from .public.public_provider import PublicProvider
 from .slack.slack_provider import SlackProvider
 from .container_registry import AwsEcrProvider
 from .anthropic import AnthropicProvider
+from .bedrock import BedrockProvider
 from .gemini import GeminiProvider
 from .llamacpp import LlamaCppProvider
 from .tf_storage_providers.aws_storage_provider import AwsTfStorage
@@ -50,6 +51,7 @@ __all__ = [
     "SlackProvider",
     "AwsEcrProvider",
     "AnthropicProvider",
+    "BedrockProvider",
     "GeminiProvider",
     "LlamaCppProvider",
     "AzureStorage",

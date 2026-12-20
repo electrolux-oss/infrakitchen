@@ -58,7 +58,7 @@ export const AdminPage = () => {
     <PageContainer
       title="Settings"
       icon={<HeroCog6ToothIcon />}
-      description="Manage the platform name, announcements, permissions, feature flags, scheduled jobs, drift detection, what AI agents may do through MCP and AI assist, and AI assist's instructions and limits."
+      description="Manage the platform name, announcements, permissions, feature flags, scheduled jobs, drift detection, what AI agents may do through MCP and AI Assist, and AI Assist's instructions and limits."
     >
       <div className="w-full">
         <div className="mt-4">

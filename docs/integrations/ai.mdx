@@ -2,23 +2,31 @@
 title: AI Providers
 ---
 
-AI integrations connect an AI provider to [AI Assist](/operations/ai_assist). Users chat with an AI
-integration they have **read** access to (grant it from the integration's **Policies** tab), and the AI
-uses InfraKitchen's [MCP tools](/operations/mcp) with that user's permissions. Everyone with access
-shares the integration's key and its cost.
+AI integrations connect an AI provider to [AI Assist](/operations/ai_assist). Users chat with an AI integration they have **read** access to (grant it from the integration's **Policies** tab), and the AI uses InfraKitchen's [MCP tools](/operations/mcp) with that user's permissions. Everyone with access shares the integration's key and its cost.
 
-**Test Connection** checks the key (or server) and the model without spending tokens. The **Model**
-field lists the models available once the key or server URL is entered; any model ID can be typed.
+**Test Connection** checks the key (or server) and the model without spending tokens. The **Model** field lists the models available once the key or server URL is entered; any model ID can be typed.
 
-Each model call sends the conversation, the results of the AI's tool calls (InfraKitchen data the
-user can read, with secret values masked), the system prompt and the tool list. Check your data
-policies before enabling AI assist.
+Each model call sends the conversation, the results of the AI's tool calls (InfraKitchen data the user can read, with secret values masked), the system prompt and the tool list. Check your data policies before enabling AI Assist.
+
+## Amazon Bedrock
+
+Chat with Claude models hosted on [Amazon Bedrock](https://aws.amazon.com/bedrock/): prompts stay in your AWS account and the cost goes to its bill. [Enable access to the models](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html) in the region first.
+
+Authenticate either with an existing [AWS integration](./cloud#aws) (its credentials, assumed role and session settings are used) or with an access key entered for Bedrock only. Using an AWS integration requires write access to it, and everyone who can use the Bedrock integration chats with its permissions. The credentials need `bedrock:InvokeModel`, `bedrock:InvokeModelWithResponseStream`, `bedrock:ListFoundationModels` and `bedrock:ListInferenceProfiles`.
+
+Anthropic models also need a one-time AWS Marketplace subscription for the account. Do it manually: an AWS user with Marketplace permissions (`aws-marketplace:ViewSubscriptions` and `aws-marketplace:Subscribe`) uses the model once, e.g. in the Bedrock playground. The credentials of the integration don't need these permissions. Until then chat fails with a `403` mentioning them; after subscribing it can take a few minutes to take effect.
+
+| Field | Description | Default |
+| --- | --- | --- |
+| **AWS Region** | Region where the models are enabled. | `us-east-1` |
+| **Authentication** | An AWS integration, or **AWS Access Key ID** and **AWS Secret Access Key** (stored encrypted). | |
+| **Model** | Required, pick one from the list once the credentials are entered. A model or [inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) ID; newer Claude models need an inference profile (a region prefix such as `eu.`), e.g. `eu.anthropic.claude-<model>-<version>-v1:0`. | |
+
+Test Connection checks the credentials and the Bedrock permissions; it does not check that the model is enabled, so a model without access fails the first chat message.
 
 ## Claude
 
-Create an API key in the [Claude Console](https://platform.claude.com/keys/api-keys), see
-[Anthropic API: getting started](https://platform.claude.com/docs/en/api/overview). A dedicated
-workspace with a spend limit is a good way to cap cost.
+Create an API key in the [Claude Console](https://platform.claude.com/keys/api-keys), see [Anthropic API: getting started](https://platform.claude.com/docs/en/api/overview). A dedicated workspace with a spend limit is a good way to cap cost.
 
 | Field | Description | Default |
 | --- | --- | --- |
@@ -28,9 +36,7 @@ workspace with a spend limit is a good way to cap cost.
 
 ## Gemini
 
-Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys), see
-[Using Gemini API keys](https://aistudio.google.com/docs/api-key). Billing and quotas are those of
-the key's Google Cloud project.
+Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys), see [Using Gemini API keys](https://aistudio.google.com/docs/api-key). Billing and quotas are those of the key's Google Cloud project.
 
 | Field | Description | Default |
 | --- | --- | --- |
@@ -38,23 +44,17 @@ the key's Google Cloud project.
 | **Model** | See [models](https://aistudio.google.com/docs/models). | `gemini-4-hydrogen` |
 | **Thinking level** | `minimal` to `xhigh`, or **Model default**. Not every model accepts every level; an unsupported one fails the first message. | Model default |
 
-Some models need billing enabled (see [pricing](https://aistudio.google.com/docs/pricing)). Test
-Connection does not detect this: on a free-tier key the first chat message fails with a quota error.
+Some models need billing enabled (see [pricing](https://aistudio.google.com/docs/pricing)). Test Connection does not detect this: on a free-tier key the first chat message fails with a quota error.
 
 ## llama.cpp
 
-Chat with a model you host on [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server`;
-prompts and tool results stay on your server. See the
-[server docs](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) for options and
-[function calling](https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md) for
-models that call tools well. For example:
+Chat with a model you host on [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server`; prompts and tool results stay on your server. See the [server docs](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) for options and [function calling](https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md) for models that call tools well. For example:
 
 ```shell
 llama-server -m model.gguf --host 0.0.0.0 --port 8080 -c 32768 --api-key "$LLAMA_API_KEY"
 ```
 
-Give it a large context (`-c`): every call carries a long system prompt and the tool list. Don't pass
-`--no-jinja`, tool calling needs it.
+Give it a large context (`-c`): every call carries a long system prompt and the tool list. Don't pass `--no-jinja`, tool calling needs it.
 
 | Field | Description | Default |
 | --- | --- | --- |
@@ -67,6 +67,4 @@ Give it a large context (`-c`): every call carries a long system prompt and the 
 
 ## Adding Providers
 
-Write an adapter that subclasses `AIProviderAdapter` and `IntegrationProvider`
-(`server/src/core/adapters/provider_adapters.py`), add its configuration to the integration schema,
-and add its form to the UI.
+Write an adapter that subclasses `AIProviderAdapter` and `IntegrationProvider` (`server/src/core/adapters/provider_adapters.py`), add its configuration to the integration schema, and add its form to the UI.

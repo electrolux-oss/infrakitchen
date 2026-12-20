@@ -823,7 +823,10 @@ class TestIntegrationAiModels:
         assert result.data == {"integrationAiModels": [{"id": "gemini-4-hydrogen", "displayName": "Gemini 4 Hydrogen"}]}
         mock_has_access.assert_awaited_once_with(mocked_user, "integration", action="write")
         mock_integration_service.list_ai_models.assert_awaited_once_with(
-            integration_provider="gemini", configuration={"gemini_api_key": "k"}, existing_integration_id=None
+            integration_provider="gemini",
+            configuration={"gemini_api_key": "k"},
+            existing_integration_id=None,
+            requester=mocked_user,
         )
 
     @pytest.mark.asyncio
