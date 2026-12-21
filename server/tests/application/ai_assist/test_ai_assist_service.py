@@ -9,7 +9,9 @@ from sqlalchemy.exc import IntegrityError
 
 from application.ai_assist.crud import AiAssistCRUD
 from application.ai_assist.history import dump_blocks
+from application.ai_assist.model import AiAssistTurnStatus
 from application.ai_assist.service import INTERRUPTED_TOOL_RESULT, AiAssistService
+from application.ai_assist.usage import record_turn_usage, usage_by_day, usage_by_user
 from application.general_settings.model import AiAssistSettingsDTO
 from core.adapters.ai_types import AIToolCallBlock
 from core.constants.model import ModelStatus
@@ -21,6 +23,12 @@ ACCESS = "application.ai_assist.service.user_has_access_to_entity"
 
 def _user() -> UserDTO:
     return UserDTO(id=uuid4(), identifier="alice", provider="local")
+
+
+@pytest.fixture(autouse=True)
+def recorded_usage():
+    with patch("application.ai_assist.service.record_turn_usage", AsyncMock()) as recorded:
+        yield recorded
 
 
 def _integration(**overrides):
@@ -259,3 +267,73 @@ async def test_stale_turns_are_measured_with_the_database_clock():
     statement = session.execute.await_args.args[0]
     sql = str(statement.compile(dialect=postgresql.dialect()))
     assert "now()" in sql
+
+
+@pytest.mark.asyncio
+async def test_usage_is_for_those_who_set_up_integrations():
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    end = datetime(2026, 2, 1, tzinfo=UTC)
+    service, _crud = _service()
+    by_user = AsyncMock(return_value=["user"])
+    by_day = AsyncMock(return_value=["day"])
+
+    with (
+        patch("application.ai_assist.service.usage_by_user", by_user),
+        patch("application.ai_assist.service.usage_by_day", by_day),
+    ):
+        with patch("application.ai_assist.service.user_has_access_to_api", AsyncMock(return_value=False)):
+            with pytest.raises(AccessDenied):
+                _ = await service.usage(_user(), start, end)
+        by_user.assert_not_awaited()
+
+        with patch("application.ai_assist.service.user_has_access_to_api", AsyncMock(return_value=True)) as access:
+            assert await service.usage(_user(), start, end) == (["user"], ["day"])
+        assert access.await_args.args[1:] == ("integration", "write")
+        with patch("application.ai_assist.service.user_has_access_to_api", AsyncMock(return_value=True)):
+            with pytest.raises(BusinessLogicError):
+                _ = await service.usage(_user(), end, start)
+
+
+@pytest.mark.asyncio
+async def test_usage_queries_read_the_audit_log_and_compile_for_postgres():
+    session = Mock()
+    result = Mock()
+    result.all.return_value = []
+    session.execute = AsyncMock(return_value=result)
+    start, end = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
+
+    _ = await usage_by_user(session, start, end)
+    _ = await usage_by_day(session, start, end)
+
+    for call in session.execute.await_args_list:
+        assert "audit_logs" in str(call.args[0].compile(dialect=postgresql.dialect()))
+
+
+@pytest.mark.asyncio
+async def test_finished_response_is_recorded_in_the_audit_log():
+    """Usage outlives the chat, so it is written to the audit log, with counts only."""
+    turn = SimpleNamespace(
+        id=uuid4(),
+        user_id=uuid4(),
+        integration_id=uuid4(),
+        provider="bedrock",
+        model="m",
+        status=AiAssistTurnStatus.COMPLETE,
+        usage={"input_tokens": 10, "output_tokens": 5},
+    )
+    session = Mock()
+    session.get = AsyncMock(return_value=SimpleNamespace(name="Team Bedrock"))
+    session.flush = AsyncMock()
+
+    await record_turn_usage(session, turn)
+
+    log = session.add.call_args.args[0]
+    assert (log.model, log.action, log.user_id, log.entity_id) == (
+        "ai_assist",
+        "respond",
+        turn.user_id,
+        turn.integration_id,
+    )
+    assert log.action_metadata["integration_name"] == "Team Bedrock"
+    assert log.action_metadata["input_tokens"] == 10
+    assert log.action_metadata["status"] == "complete"

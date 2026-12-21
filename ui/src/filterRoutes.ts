@@ -454,6 +454,16 @@ const allRoutes: LazyRouteDefinition[] = [
     permissionAction: "read",
     featureFlag: "ai_assist",
   },
+  {
+    path: "/ai-assist-usage",
+    Component: lz(
+      () => import("./ai_assist/pages/AiAssistUsage"),
+      "AiAssistUsagePage",
+    ),
+    requiredPermission: "api:integration",
+    permissionAction: "write",
+    featureFlag: "ai_assist",
+  },
 
   // ── Services ──────────────────────────────────────────────────────────────────
   {

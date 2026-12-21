@@ -438,10 +438,11 @@ def get_task_queue_status_loader(info: Info, entity_type: str) -> DataLoader[str
 
 
 def entity_loaders(session: AsyncSession) -> dict[str, DataLoader[str, Any]]:
+    integrations = DataLoader[str, dict[str, Any] | None](load_fn=lambda keys: _load_integrations(list(keys), session))
     return {
-        "integration": DataLoader[str, dict[str, Any] | None](
-            load_fn=lambda keys: _load_integrations(list(keys), session)
-        ),
+        "integration": integrations,
+        # AI Assist responses are audited against the integration they were billed to
+        "ai_assist": integrations,
         "project": DataLoader[str, dict[str, Any] | None](load_fn=lambda keys: _load_projects(list(keys), session)),
         "service": DataLoader[str, dict[str, Any] | None](load_fn=lambda keys: _load_services(list(keys), session)),
         "resource": DataLoader[str, dict[str, Any] | None](load_fn=lambda keys: _load_resources(list(keys), session)),

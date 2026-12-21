@@ -76,6 +76,10 @@ export interface EntityProps {
 const ENTITY_TYPE_DISPLAY_NAMES: Record<string, string> = {
   source_code: "Code Repository",
   source_code_version: "Template Version",
+  ai_assist: "AI Assist",
+  ai_assist_settings: "AI Assist Settings",
+  finops_budget: "FinOps Budget",
+  finops_cost_source: "FinOps Cost Source",
 };
 
 export function humanizeEntityType(entityName?: string): string {

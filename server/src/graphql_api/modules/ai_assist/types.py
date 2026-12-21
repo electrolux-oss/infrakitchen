@@ -66,6 +66,40 @@ class AiConversationType:
 
 
 @strawberry.type
+class AiUsageRowType:
+    """One user's responses with one integration and model in the range. Counts only, never content."""
+
+    user_id: uuid.UUID
+    user_name: str
+    integration_id: uuid.UUID | None
+    integration_name: str | None
+    provider: str
+    model: str
+    responses: int
+    errors: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    tool_calls: int
+    write_calls: int
+
+
+@strawberry.type
+class AiUsageDayType:
+    day: datetime
+    responses: int
+    input_tokens: int
+    output_tokens: int
+
+
+@strawberry.type
+class AiUsageType:
+    rows: list[AiUsageRowType]
+    days: list[AiUsageDayType]
+
+
+@strawberry.type
 class AiAssistMessageType:
     """A stored step of a conversation. `content` holds the provider-neutral blocks."""
 

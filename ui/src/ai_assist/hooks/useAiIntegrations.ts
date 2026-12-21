@@ -6,12 +6,13 @@ import { GqlIntegrationShort } from "../../integrations/graphql";
 import { AI_INTEGRATIONS_QUERY } from "../graphql";
 
 /** Enabled AI integrations the signed-in user can read, so can chat with. */
-export const useAiIntegrations = () => {
+export const useAiIntegrations = (enabled = true) => {
   const { ikApi } = useConfig();
   const [integrations, setIntegrations] = useState<GqlIntegrationShort[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     ikApi
       .graphqlRequest<{ integrations: GqlIntegrationShort[] }>(
@@ -30,7 +31,7 @@ export const useAiIntegrations = () => {
     return () => {
       cancelled = true;
     };
-  }, [ikApi]);
+  }, [ikApi, enabled]);
 
   return { integrations, loading };
 };

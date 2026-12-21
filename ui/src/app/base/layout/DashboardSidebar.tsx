@@ -41,6 +41,7 @@ import {
   HeroCommandLineIcon,
   HeroBoltIcon,
   HeroCurrencyDollarIcon,
+  HeroSparklesIcon,
 } from "@/index";
 import { cn } from "@/index";
 import { useConfig } from "@/index";
@@ -156,6 +157,7 @@ export default function DashboardSidebar({
     "/auth_providers/*",
     "/worker_templates/*",
     "/admin/*",
+    "/ai-assist-usage",
   ].some((pattern) => matchPath(pattern, pathname));
 
   const templatesExpanded =
@@ -442,7 +444,21 @@ export default function DashboardSidebar({
                     selected={!!matchPath("/audit_logs/*", pathname)}
                     permissionKey="audit_log"
                   />
-                  <DashboardAdminSidebar />
+                  <DashboardAdminSidebar
+                    beforeSettings={
+                      globalConfig?.ai_assist && (
+                        <DashboardSidebarPageItem
+                          id="ai_assist_usage"
+                          title="AI Assist"
+                          icon={<HeroSparklesIcon />}
+                          href="/ai-assist-usage"
+                          selected={!!matchPath("/ai-assist-usage", pathname)}
+                          permissionKey="integration"
+                          permissionAction="write"
+                        />
+                      )
+                    }
+                  />
                 </div>
               }
             />
@@ -480,6 +496,7 @@ export default function DashboardSidebar({
       managementExpanded,
       globalConfig?.services,
       globalConfig?.finops,
+      globalConfig?.ai_assist,
     ],
   );
 

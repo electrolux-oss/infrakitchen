@@ -33,6 +33,8 @@ export interface DashboardSidebarPageItemProps {
   disabled?: boolean;
   nestedNavigation?: React.ReactNode;
   permissionKey?: string;
+  /** Needed on `permissionKey`; read access when omitted. */
+  permissionAction?: string;
 }
 
 export default function DashboardSidebarPageItem({
@@ -48,6 +50,7 @@ export default function DashboardSidebarPageItem({
   disabled = false,
   nestedNavigation,
   permissionKey,
+  permissionAction,
 }: DashboardSidebarPageItemProps) {
   const sidebarContext = React.use(DashboardSidebarContext);
   if (!sidebarContext) {
@@ -63,7 +66,7 @@ export default function DashboardSidebarPageItem({
   const [isHovered, setIsHovered] = React.useState(false);
   const [flyoutTop, setFlyoutTop] = React.useState<number>();
   const flyoutPaperRef = React.useRef<HTMLDivElement>(null);
-  const permissions = usePermissionProvider().permissions;
+  const { permissions, checkActionPermission } = usePermissionProvider();
 
   // Align the flyout with the hovered item; shift it up if the submenu would
   // overflow the bottom of the viewport.
@@ -119,6 +122,14 @@ export default function DashboardSidebarPageItem({
       hasDrawerTransitions: false,
     };
   }, [onPageItemClick]);
+
+  if (
+    permissionKey &&
+    permissionAction &&
+    !checkActionPermission(`api:${permissionKey}`, permissionAction)
+  ) {
+    return null;
+  }
 
   if (
     permissionKey &&

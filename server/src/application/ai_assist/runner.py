@@ -45,6 +45,7 @@ from .prompts import system_prompt
 from .service import close_open_tool_calls
 from .stream import TurnStreamPublisher
 from .tools import McpToolbox, ToolLimits
+from .usage import record_turn_usage
 
 logger = logging.getLogger(__name__)
 
@@ -390,6 +391,7 @@ class AiAssistTurnRunner:
                 turn.error = outcome.error
                 turn.usage = outcome.usage_dict()
                 turn.finished_at = datetime.now(UTC)
+                await record_turn_usage(session, turn)
                 await crud.touch_conversation(turn.conversation_id)
                 conversation_id = turn.conversation_id
                 await session.commit()

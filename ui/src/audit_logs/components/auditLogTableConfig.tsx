@@ -84,6 +84,7 @@ const AUDIT_LOG_ACTION_OPTIONS = [
   "recreate",
   "reject",
   "remove_access",
+  "respond",
   "retry",
   "sync",
   "update",
@@ -140,7 +141,10 @@ export const auditLogColumns: EntityTableColumn[] = [
             entity={{
               ...entity,
               id: params.row.entityId,
-              entityType: params.row.model,
+              entityType:
+                params.row.model === "ai_assist"
+                  ? "integration"
+                  : params.row.model,
               name: entity.name,
             }}
             showLifecycleState={false}

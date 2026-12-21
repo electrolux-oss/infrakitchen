@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from unittest.mock import AsyncMock
 
 import application.ai_assist.runner as runner_module
 import application.ai_assist.stream as stream_module
@@ -212,6 +213,7 @@ def setup(monkeypatch):
                 return ai_settings or AiAssistSettingsDTO()
 
         monkeypatch.setattr(runner_module, "get_async_session", fake_session)
+        monkeypatch.setattr(runner_module, "record_turn_usage", AsyncMock())
         monkeypatch.setattr(runner_module, "AiAssistCRUD", lambda session: crud)
         monkeypatch.setattr(runner_module, "IntegrationCRUD", lambda session: FakeIntegrationCrud(integration))
         monkeypatch.setattr(runner_module, "connected_ai_adapter", fake_connected_adapter)
