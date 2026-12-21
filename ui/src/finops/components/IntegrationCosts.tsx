@@ -65,6 +65,7 @@ export function IntegrationCosts({ integrationId }: { integrationId: string }) {
     previousTotal: 0,
     previousFrom: "",
     previousTo: "",
+    dataFrom: null,
     series: [
       {
         key: summary.costSourceId,

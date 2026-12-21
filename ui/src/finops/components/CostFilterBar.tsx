@@ -186,7 +186,7 @@ export function CostFilterBar({
     selection: Record<FilterKey, string[]>,
     skip: FilterKey,
   ): Set<string> | null => {
-    let allowed: Set<string> | null = null;
+    let allowed = null as Set<string> | null;
     for (const key of Object.keys(selection) as FilterKey[]) {
       if (key === skip || selection[key].length === 0) continue;
       const implied = new Set(
