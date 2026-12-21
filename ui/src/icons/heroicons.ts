@@ -25,6 +25,8 @@ import heroBellAlertData from "@iconify-icons/heroicons/bell-alert";
 import heroBellSlashData from "@iconify-icons/heroicons/bell-slash";
 import heroBoltData from "@iconify-icons/heroicons/bolt";
 import heroBookOpenData from "@iconify-icons/heroicons/book-open";
+import heroBookmarkData from "@iconify-icons/heroicons/bookmark";
+import heroBookmarkSolidData from "@iconify-icons/heroicons/bookmark-solid";
 import heroBugAntData from "@iconify-icons/heroicons/bug-ant";
 import heroChartBarData from "@iconify-icons/heroicons/chart-bar";
 import heroCheckData from "@iconify-icons/heroicons/check";
@@ -356,6 +358,14 @@ export const HeroBugAntIcon = /* @__PURE__ */ createIcon(
 export const HeroBookOpenIcon = /* @__PURE__ */ createIcon(
   heroBookOpenData,
   "HeroBookOpen",
+);
+export const HeroBookmarkIcon = /* @__PURE__ */ createIcon(
+  heroBookmarkData,
+  "HeroBookmark",
+);
+export const HeroBookmarkSolidIcon = /* @__PURE__ */ createIcon(
+  heroBookmarkSolidData,
+  "HeroBookmarkSolid",
 );
 export const HeroChevronDownIcon = /* @__PURE__ */ createIcon(
   heroChevronDownData,

@@ -1,13 +1,11 @@
 import { memo } from "react";
 
-import { HeroCheckIcon } from "../../../icons";
-import { Button, Label, Tooltip } from "../../../ui";
 import { cn } from "../../../utils/cn";
-import { notify } from "../../hooks/useNotification";
 
 import { FilterPanelProps } from "./FilterConfig";
 import { useFilterContext } from "./FilterContext";
 import { FilterRenderer } from "./FilterRenderer";
+import { SavedViewToggle } from "./SavedViewToggle";
 
 /**
  * Saved view controls (URL-synced pages only), shown next to "Clear all". A
@@ -21,54 +19,25 @@ const SavedViewActions = () => {
     isSavedView,
     saveFilters,
     applySavedFilters,
+    clearSavedFilters,
   } = useFilterContext();
 
   if (!saveFilters) return null;
 
-  // Deleting the saved view is "Clear all", then "Save view".
-  if (isSavedView) {
-    return (
-      <Label
-        size="small"
-        tone="primary"
-        icon={<HeroCheckIcon />}
-        label="Saved view"
-      />
-    );
-  }
-
   return (
-    <>
-      {hasSavedFilters && (
-        <Tooltip title="Go back to the filters this page opens with">
-          <Button variant="text" color="inherit" onClick={applySavedFilters}>
-            Restore saved view
-          </Button>
-        </Tooltip>
-      )}
-      {hasUnsavedFilters && (
-        <Tooltip
-          title={
-            hasActiveFilters
-              ? "Open this page with these filters by default"
-              : "Open this page without filters by default"
-          }
-        >
-          <Button
-            variant="contained"
-            onClick={() => {
-              saveFilters();
-              notify(
-                hasActiveFilters ? "View saved" : "Saved view removed",
-                "success",
-              );
-            }}
-          >
-            Save view
-          </Button>
-        </Tooltip>
-      )}
-    </>
+    <SavedViewToggle
+      hasSaved={hasSavedFilters}
+      isSaved={isSavedView}
+      hasUnsaved={hasUnsavedFilters}
+      saveTitle={
+        hasActiveFilters
+          ? "Save as default view"
+          : "Save as default view (no filters)"
+      }
+      onSave={saveFilters}
+      onUnsave={() => clearSavedFilters?.()}
+      onRestore={() => applySavedFilters?.()}
+    />
   );
 };
 

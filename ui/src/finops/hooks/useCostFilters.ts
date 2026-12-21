@@ -1,7 +1,8 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "react-router";
 
+import { useLocalStorage } from "../../common/context/UIStateContext";
 import { GROUP_BY_OPTIONS, lastCompleteDate } from "../constants";
 import { CostGranularity } from "../types";
 
@@ -78,9 +79,91 @@ export const FILTER_PARAMS = [
 ] as const;
 export type FilterParam = (typeof FILTER_PARAMS)[number];
 
+const VIEW_PARAMS = [
+  "range",
+  "from",
+  "to",
+  "groupBy",
+  "granularity",
+  "complete",
+  ...FILTER_PARAMS,
+];
+const SAVED_VIEW_KEY = "finops_cost_view";
+
+const VIEW_DEFAULTS: Record<string, string> = {
+  range: "3m",
+  groupBy: "SERVICE",
+  granularity: "MONTHLY",
+};
+
+/**
+ * The report controls of a search string, in a stable order and without
+ * values that match the defaults, so equal views serialize equally.
+ */
+function serializeView(params: URLSearchParams): string {
+  const view = new URLSearchParams();
+  const isCustom = params.get("range") === "custom";
+  for (const name of VIEW_PARAMS) {
+    if ((name === "from" || name === "to") && !isCustom) continue;
+    [...params.getAll(name)]
+      .filter((value) => value !== VIEW_DEFAULTS[name])
+      .sort()
+      .forEach((value) => view.append(name, value));
+  }
+  return view.toString();
+}
+
 /** The report controls, kept in the URL so a view can be shared. */
 export function useCostFilters() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { get, setKey } = useLocalStorage<any>();
+  const [savedView, setSavedView] = useState<string>(
+    () => (get(SAVED_VIEW_KEY)?.view as string | undefined) ?? "",
+  );
+  const currentView = serializeView(searchParams);
+  const hasSavedView = savedView !== "";
+  const isSavedView = hasSavedView && currentView === savedView;
+  // with no saved view, the defaults (an empty view) are what the page opens with
+  const hasUnsavedView = currentView !== savedView;
+
+  const applyView = useCallback(
+    (view: string) => {
+      const saved = new URLSearchParams(view);
+      setSearchParams(
+        (params) => {
+          const next = new URLSearchParams(params);
+          VIEW_PARAMS.forEach((name) => next.delete(name));
+          saved.forEach((value, name) => next.append(name, value));
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
+  // A page opened without any report controls starts from the saved view.
+  const appliedInitialRef = useRef(false);
+  useEffect(() => {
+    if (appliedInitialRef.current) return;
+    appliedInitialRef.current = true;
+    if (savedView && currentView === "") applyView(savedView);
+  }, [savedView, currentView, applyView]);
+
+  const saveView = useCallback(() => {
+    setSavedView(currentView);
+    setKey(SAVED_VIEW_KEY, { view: currentView });
+  }, [currentView, setKey]);
+
+  const clearSavedView = useCallback(() => {
+    setSavedView("");
+    setKey(SAVED_VIEW_KEY, { view: "" });
+  }, [setKey]);
+
+  const restoreView = useCallback(
+    () => applyView(savedView),
+    [applyView, savedView],
+  );
 
   // the URL can be edited by hand: unknown values fall back to the defaults
   const preset = oneOf<RangeChoice>(
@@ -185,6 +268,12 @@ export function useCostFilters() {
     updateParam,
     clearFilters,
     selectPreset,
+    hasSavedView,
+    isSavedView,
+    hasUnsavedView,
+    saveView,
+    clearSavedView,
+    restoreView,
   };
 }
 
