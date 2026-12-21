@@ -38,6 +38,10 @@ The AI reads text others wrote (names, descriptions, logs, docs), which can cont
 
 A response runs in the background on the API server, so it continues if the user leaves the page. It streams live with the **Websocket** flag on; otherwise the page polls. If the server stops, the response is marked **interrupted**; send the message again.
 
+## Usage
+
+Everyone's usage is billed to the connected AI account. Users who can set up integrations (`write` on the `integration` API) see **AI Assist** under **Management** in the left menu: input and output tokens per day, and per user, integration and model, for the last 7, 30 or 90 days. Usage is kept in the audit log (model `ai_assist`, action `respond`), so it stays after chats are deleted. Only counts are kept, never what was asked. Cost is not shown, as it depends on your provider's prices; use your provider's console for billing.
+
 ## Settings
 
 Superadmins change AI Assist in **Settings → AI Assist**. Changes apply to responses that start after saving, and each save is recorded in the audit log as **AI Assist settings**.

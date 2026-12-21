@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -18,13 +18,14 @@ from core.config import Settings
 from core.constants.model import ModelStatus
 from core.errors import AccessDenied, BusinessLogicError, EntityNotFound
 from core.users.accounts import primary_user_id
-from core.users.functions import user_has_access_to_entity
+from core.users.functions import user_has_access_to_api, user_has_access_to_entity
 from core.users.model import UserDTO
 
 from .crud import AiAssistCRUD
 from .history import dump_blocks, error_results, to_ai_message, unanswered_tool_calls
 from .model import AiAssistMessage, AiAssistTurn, AiAssistTurnStatus, AiConversation
 from .prompts import turn_context
+from .usage import record_turn_usage, usage_by_day, usage_by_user
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +219,14 @@ class AiAssistService:
         await self.crud.touch_conversation(conversation.id)
         return conversation, turn, message
 
+    async def usage(self, requester: UserDTO, start: datetime, end: datetime) -> tuple[Sequence[Any], Sequence[Any]]:
+        """Token usage per user and per day. Only for those who set up AI integrations, as they pay for it."""
+        if not await user_has_access_to_api(requester, "integration", "write"):
+            raise AccessDenied("Access denied")
+        if end <= start:
+            raise BusinessLogicError("The end of the range must be after its start")
+        return await usage_by_user(self.session, start, end), await usage_by_day(self.session, start, end)
+
     async def request_cancel(self, turn_id: UUID | str, requester: UserDTO) -> AiAssistTurn:
         """Mark a response for cancelling. The caller commits, then notifies the process running it."""
         turn = await self.get_turn(turn_id, requester)
@@ -244,6 +253,7 @@ class AiAssistService:
             turn.stop_reason = "interrupted"
             turn.error = INTERRUPTED_MESSAGE
             turn.finished_at = datetime.now(UTC)
+            await record_turn_usage(self.session, turn)
         if stale:
             await self.session.flush()
         return stale
