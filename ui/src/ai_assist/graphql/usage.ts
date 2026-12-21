@@ -3,7 +3,7 @@ export const AI_ASSIST_USAGE_QUERY = `
     aiAssistUsage(start: $start, end: $end) {
       rows {
         userId
-        userName
+        userIdentifier
         integrationId
         integrationName
         provider

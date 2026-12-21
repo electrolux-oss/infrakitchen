@@ -48,7 +48,7 @@ class AiAssistQuery:
             rows=[
                 AiUsageRowType(
                     user_id=row.user_id,
-                    user_name=row.user_display_name or row.user_identifier,
+                    user_identifier=row.user_identifier,
                     integration_id=row.integration_id,
                     integration_name=row.integration_name,
                     provider=row.provider,

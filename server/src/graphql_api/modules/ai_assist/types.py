@@ -70,7 +70,7 @@ class AiUsageRowType:
     """One user's responses with one integration and model in the range. Counts only, never content."""
 
     user_id: uuid.UUID
-    user_name: str
+    user_identifier: str
     integration_id: uuid.UUID | None
     integration_name: str | None
     provider: str

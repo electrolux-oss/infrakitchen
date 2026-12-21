@@ -30,7 +30,7 @@ import { AI_ASSIST_USAGE_QUERY } from "../graphql";
 
 interface UsageRow {
   userId: string;
-  userName: string;
+  userIdentifier: string;
   integrationId: string | null;
   integrationName: string | null;
   provider: string;
@@ -88,11 +88,11 @@ const number = (
 
 const COLUMNS: DataTableColumn<UsageRow>[] = [
   {
-    field: "userName",
+    field: "userIdentifier",
     headerName: "User",
     width: 80,
     renderCell: ({ row }) => (
-      <UserAvatar id={row.userId} identifier={row.userName} />
+      <UserAvatar id={row.userId} identifier={row.userIdentifier} />
     ),
   },
   {

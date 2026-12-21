@@ -72,7 +72,6 @@ async def usage_by_user(session: AsyncSession, start: datetime, end: datetime) -
         select(
             AuditLog.user_id,
             User.identifier.label("user_identifier"),
-            User.display_name.label("user_display_name"),
             Integration.id.label("integration_id"),
             integration_name.label("integration_name"),
             provider.label("provider"),
@@ -90,9 +89,7 @@ async def usage_by_user(session: AsyncSession, start: datetime, end: datetime) -
         # an integration that was deleted has no row: its stored name still shows
         .outerjoin(Integration, Integration.id == cast(integration_id, UUID(as_uuid=True)))
         .where(*_in_range(start, end))
-        .group_by(
-            AuditLog.user_id, User.identifier, User.display_name, Integration.id, integration_name, provider, model
-        )
+        .group_by(AuditLog.user_id, User.identifier, Integration.id, integration_name, provider, model)
         .order_by(desc(input_tokens + output_tokens), User.identifier)
     )
     return (await session.execute(statement)).all()
