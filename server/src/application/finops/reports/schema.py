@@ -19,6 +19,13 @@ class CostGranularity(StrEnum):
     MONTHLY = "monthly"
 
 
+class CostServiceRef(BaseModel):
+    """A service of one provider; the same name can exist under several providers."""
+
+    provider: str
+    service: str
+
+
 class CostFilter(BaseModel):
     # both dates are inclusive
     date_from: date
@@ -26,7 +33,7 @@ class CostFilter(BaseModel):
     providers: list[str] = Field(default_factory=list)
     cost_source_ids: list[uuid.UUID] = Field(default_factory=list)
     account_ids: list[str] = Field(default_factory=list)
-    services: list[str] = Field(default_factory=list)
+    services: list[CostServiceRef] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_range(self) -> "CostFilter":
@@ -61,6 +68,8 @@ class CostReport(BaseModel):
     previous_total: float
     previous_from: date
     previous_to: date
+    # first day with cost data for the filters, whatever the dates; None without any
+    data_from: date | None = None
     series: list[CostSeries]
 
 
@@ -79,7 +88,7 @@ class CostSourceOption(BaseModel):
 class CostFilterOptions(BaseModel):
     providers: list[str]
     accounts: list[CostAccountOption]
-    services: list[str]
+    services: list[CostServiceRef]
     cost_sources: list[CostSourceOption]
 
 

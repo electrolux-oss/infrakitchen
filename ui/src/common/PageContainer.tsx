@@ -118,7 +118,9 @@ export default function PageContainer(props: PageContainerProps) {
         <div
           className={cn(
             "flex min-h-0 min-w-0 flex-col",
-            fill ? "flex-1" : "items-center overflow-y-auto",
+            // The scroll box also clips sideways: the padding keeps focus
+            // outlines at the content edge visible, the margin keeps alignment.
+            fill ? "flex-1" : "-mx-1 items-center overflow-y-auto px-1",
           )}
         >
           {children}

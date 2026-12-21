@@ -6,15 +6,17 @@ import strawberry
 from strawberry.scalars import JSON
 from strawberry.types import Info
 
+from application.finops.annotations.service import get_annotation_service
 from application.finops.budgets.service import get_budget_service
 from application.finops.constants import PERMISSION_ENTITY
 from application.finops.cost_sources.dependencies import get_cost_source_service
-from application.finops.reports.schema import CostFilter, CostGranularity, CostGroupBy
+from application.finops.reports.schema import CostFilter, CostGranularity, CostGroupBy, CostServiceRef
 from application.finops.reports.service import CostReportService
 from core.config import InfrakitchenConfig
 from core.errors import CannotProceed
 from graphql_api.helpers import IsAuthenticated, check_api_permission, parse_range, parse_sort
 from graphql_api.modules.finops.types import (
+    AnnotationType,
     BudgetType,
     CostFilterInput,
     CostFilterOptionsType,
@@ -41,7 +43,7 @@ def to_cost_filter(filter: CostFilterInput) -> CostFilter:
         providers=filter.providers or [],
         cost_source_ids=filter.cost_source_ids or [],
         account_ids=filter.account_ids or [],
-        services=filter.services or [],
+        services=[CostServiceRef(provider=s.provider, service=s.service) for s in filter.services or []],
     )
 
 
@@ -124,3 +126,11 @@ class FinopsQuery:
         service = get_budget_service(info.context["session"])
         budgets = await service.list(year, today=datetime.now(UTC).date())
         return [BudgetType.from_pydantic(budget) for budget in budgets]
+
+    @strawberry.field(permission_classes=[IsAuthenticated])
+    async def cost_annotations(
+        self, info: Info, date_from: date | None = None, date_to: date | None = None
+    ) -> list[AnnotationType]:
+        await check_finops_access(info, ["read"])
+        service = get_annotation_service(info.context["session"])
+        return [AnnotationType.from_pydantic(item) for item in await service.list(date_from, date_to)]

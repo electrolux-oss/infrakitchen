@@ -11,7 +11,13 @@ import {
   Checkbox,
   FormControlLabel,
 } from "../../ui";
-import { GROUP_BY_OPTIONS, providerName } from "../constants";
+import {
+  GROUP_BY_OPTIONS,
+  ProviderIcon,
+  parseServiceKey,
+  providerName,
+  serviceKey,
+} from "../constants";
 import {
   type CostFiltersState,
   MONTH_PATTERN,
@@ -43,7 +49,7 @@ function MultiFilter({
 }: {
   label: string;
   value: string[];
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; icon?: ReactNode }[];
   onChange: (value: string[]) => void;
 }) {
   if (!options.length) return null;
@@ -67,8 +73,17 @@ function MultiFilter({
         isAll
           ? `All ${label.toLowerCase()}`
           : selected.length === 1
-            ? (options.find((o) => o.value === selected[0])?.label ??
-              selected[0])
+            ? (() => {
+                const option = options.find((o) => o.value === selected[0]);
+                return (
+                  <span className="flex min-w-0 items-center gap-2">
+                    {option?.icon}
+                    <span className="truncate">
+                      {option?.label ?? selected[0]}
+                    </span>
+                  </span>
+                );
+              })()
             : `${label}: ${selected.length}`
       }
     >
@@ -110,6 +125,9 @@ function MultiFilter({
             tabIndex={-1}
             className="pointer-events-none"
           />
+          {option.icon ? (
+            <span className="mr-2 flex">{option.icon}</span>
+          ) : null}
           <span className="w-0 flex-1 truncate">{option.label}</span>
           <Button
             variant="text"
@@ -153,6 +171,62 @@ export function CostFilterBar({
     clearFilters,
     selectPreset,
   } = state;
+
+  // Each filter only offers what fits the others' selections, through the
+  // providers those selections imply.
+  type FilterKey = "providers" | "costSourceIds" | "accountIds" | "services";
+  const providerOf = (key: FilterKey, value: string): string | undefined => {
+    if (key === "providers") return value;
+    if (key === "services") return parseServiceKey(value).provider;
+    const list =
+      key === "costSourceIds" ? options?.costSources : options?.accounts;
+    return list?.find((item) => item.id === value)?.provider;
+  };
+  const allowedProviders = (
+    selection: Record<FilterKey, string[]>,
+    skip: FilterKey,
+  ): Set<string> | null => {
+    let allowed = null as Set<string> | null;
+    for (const key of Object.keys(selection) as FilterKey[]) {
+      if (key === skip || selection[key].length === 0) continue;
+      const implied = new Set(
+        selection[key].flatMap((value) => providerOf(key, value) ?? []),
+      );
+      allowed = allowed
+        ? new Set([...allowed].filter((provider) => implied.has(provider)))
+        : implied;
+    }
+    return allowed;
+  };
+  const fits = (allowed: Set<string> | null, provider: string) =>
+    allowed === null || allowed.has(provider);
+  const providerOptions = (options?.providers ?? []).filter((provider) =>
+    fits(allowedProviders(filters, "providers"), provider),
+  );
+  const sources = (options?.costSources ?? []).filter((s) =>
+    fits(allowedProviders(filters, "costSourceIds"), s.provider),
+  );
+  const accounts = (options?.accounts ?? []).filter((a) =>
+    fits(allowedProviders(filters, "accountIds"), a.provider),
+  );
+  const services = (options?.services ?? []).filter((s) =>
+    fits(allowedProviders(filters, "services"), s.provider),
+  );
+
+  const change = (key: FilterKey, value: string[]) => {
+    updateParam(key, value);
+    const next = { ...filters, [key]: value };
+    // drop selections of the other filters that no longer fit
+    for (const other of ["costSourceIds", "accountIds", "services"] as const) {
+      if (other === key) continue;
+      const allowed = allowedProviders(next, other);
+      const kept = next[other].filter((item) => {
+        const provider = providerOf(other, item);
+        return provider === undefined || fits(allowed, provider);
+      });
+      if (kept.length !== next[other].length) updateParam(other, kept);
+    }
+  };
 
   return (
     <>
@@ -269,38 +343,42 @@ export function CostFilterBar({
           <MultiFilter
             label="Providers"
             value={filters.providers}
-            options={(options?.providers ?? []).map((p) => ({
+            options={providerOptions.map((p) => ({
               value: p,
               label: providerName(p),
+              icon: <ProviderIcon slug={p} />,
             }))}
-            onChange={(value) => updateParam("providers", value)}
+            onChange={(value) => change("providers", value)}
           />
           <MultiFilter
             label="Sources"
             value={filters.costSourceIds}
-            options={(options?.costSources ?? []).map((s) => ({
+            options={sources.map((s) => ({
               value: s.id,
               label: s.name,
+              icon: <ProviderIcon slug={s.provider} />,
             }))}
-            onChange={(value) => updateParam("costSourceIds", value)}
+            onChange={(value) => change("costSourceIds", value)}
           />
           <MultiFilter
             label="Accounts"
             value={filters.accountIds}
-            options={(options?.accounts ?? []).map((a) => ({
+            options={accounts.map((a) => ({
               value: a.id,
               label: a.name === a.id ? a.id : `${a.name} (${a.id})`,
+              icon: <ProviderIcon slug={a.provider} />,
             }))}
-            onChange={(value) => updateParam("accountIds", value)}
+            onChange={(value) => change("accountIds", value)}
           />
           <MultiFilter
             label="Services"
             value={filters.services}
-            options={(options?.services ?? []).map((s) => ({
-              value: s,
-              label: s,
+            options={services.map((s) => ({
+              value: serviceKey(s.provider, s.service),
+              label: s.service,
+              icon: <ProviderIcon slug={s.provider} />,
             }))}
-            onChange={(value) => updateParam("services", value)}
+            onChange={(value) => change("services", value)}
           />
           {hasFilters ? (
             <Button variant="text" size="small" onClick={clearFilters}>

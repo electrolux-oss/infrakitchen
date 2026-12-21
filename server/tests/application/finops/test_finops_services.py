@@ -7,12 +7,14 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from application.finops.constants import SyncStatus
 from application.finops.cost_sources.schema import CostSourceCreate, CostSourceUpdate
 from application.finops.cost_sources.service import CostSourceService
-from application.finops.reports.schema import CostFilter, CostGranularity, CostGroupBy
+from application.finops.cost_items.model import FinopsCostItemMonthly
+from application.finops.reports.schema import CostFilter, CostGranularity, CostGroupBy, CostServiceRef
 from application.finops.reports.service import (
     OTHERS_KEY,
     CostReportService,
@@ -94,6 +96,18 @@ class TestCostFilter:
         with pytest.raises(ValueError):
             _ = CostFilter(date_from=date(2020, 1, 1), date_to=date(2026, 1, 1))
 
+    def test_services_are_scoped_to_their_provider(self):
+        table = FinopsCostItemMonthly
+        body = CostFilter(
+            date_from=date(2026, 1, 1),
+            date_to=date(2026, 2, 1),
+            services=[CostServiceRef(provider="aws", service="Compute")],
+        )
+        statement = CostReportService.apply_filter(select(table.service), table, table.usage_month, body)
+        compiled = statement.compile(dialect=postgresql.dialect())
+        assert "(finops_cost_items_monthly.provider, finops_cost_items_monthly.service) IN" in str(compiled)
+        assert ("aws", "Compute") in next(v for v in compiled.params.values() if isinstance(v, list))
+
 
 class TestCostReportService:
     async def test_report_queries(self):
@@ -104,7 +118,9 @@ class TestCostReportService:
         currencies.scalars.return_value.all.return_value = ["USD"]
         previous = Mock()
         previous.scalar_one.return_value = Decimal("4")
-        session.execute = AsyncMock(side_effect=[rows, currencies, previous])
+        first_data = Mock()
+        first_data.scalar_one_or_none.return_value = date(2026, 9, 10)
+        session.execute = AsyncMock(side_effect=[rows, currencies, previous, first_data])
 
         report = await CostReportService(session).report(
             CostFilter(date_from=date(2026, 10, 1), date_to=date(2026, 10, 31), providers=["aws"]),
@@ -115,6 +131,7 @@ class TestCostReportService:
         assert report.periods == [date(2026, 10, 1)]
         assert report.currencies == ["USD"]
         assert report.previous_total == 4.0
+        assert report.data_from == date(2026, 9, 10)
         assert report.total == 0
         main_sql = str(session.execute.await_args_list[0].args[0].compile(dialect=postgresql.dialect()))
         assert "FROM finops_cost_items_monthly JOIN finops_cost_sources" in main_sql
@@ -143,7 +160,9 @@ class TestCostReportService:
         currencies.scalars.return_value.all.return_value = ["USD"]
         previous = Mock()
         previous.scalar_one.return_value = 0
-        session.execute = AsyncMock(side_effect=[result, currencies, previous])
+        first_data = Mock()
+        first_data.scalar_one_or_none.return_value = None
+        session.execute = AsyncMock(side_effect=[result, currencies, previous, first_data])
 
         report = await CostReportService(session).report(
             CostFilter(date_from=date(2026, 10, 1), date_to=date(2026, 10, 2), cost_source_ids=[source_id]),

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { useConfig } from "../../common";
 import { notifyError } from "../../common/hooks/useNotification";
-import { DEFAULT_TOP_N } from "../constants";
+import { DEFAULT_TOP_N, parseServiceKey } from "../constants";
 import { COST_FILTER_OPTIONS_QUERY, COST_REPORT_QUERY } from "../graphql";
 import { CostFilterOptions, CostReport } from "../types";
 
@@ -31,7 +31,14 @@ export function useCostReport({
     const request = (topN: number | null) =>
       ikApi
         .graphqlRequest<{ costReport: CostReport }>(COST_REPORT_QUERY, {
-          filter: { dateFrom, dateTo, ...filters },
+          filter: {
+            dateFrom,
+            dateTo,
+            ...filters,
+            services: filters.services
+              .filter((key) => key.includes(":"))
+              .map(parseServiceKey),
+          },
           groupBy,
           granularity,
           topN,

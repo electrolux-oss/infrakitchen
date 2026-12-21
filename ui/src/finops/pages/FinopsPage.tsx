@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import PageContainer from "../../common/PageContainer";
 import { HeroCurrencyDollarIcon } from "../../icons";
 import { Tab, Tabs } from "../../ui";
+import { Annotations } from "../components/Annotations";
 import { Budgets } from "../components/Budgets";
 import { CostOverview } from "../components/CostOverview";
 import { CostSources } from "../components/CostSources";
@@ -10,6 +11,7 @@ import { CostSources } from "../components/CostSources";
 const TABS = [
   { value: "overview", label: "Overview" },
   { value: "budgets", label: "Budgets" },
+  { value: "annotations", label: "Annotations" },
   { value: "sources", label: "Sources" },
 ];
 
@@ -35,6 +37,7 @@ export const FinopsPage = () => {
         </Tabs>
         {current === "overview" ? <CostOverview /> : null}
         {current === "budgets" ? <Budgets /> : null}
+        {current === "annotations" ? <Annotations /> : null}
         {current === "sources" ? <CostSources /> : null}
       </div>
     </PageContainer>

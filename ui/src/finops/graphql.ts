@@ -39,6 +39,7 @@ export const COST_REPORT_QUERY = `
       previousTotal
       previousFrom
       previousTo
+      dataFrom
       series {
         key
         label
@@ -62,7 +63,10 @@ export const COST_FILTER_OPTIONS_QUERY = `
         name
         provider
       }
-      services
+      services {
+        provider
+        service
+      }
       costSources {
         id
         name
@@ -202,5 +206,43 @@ export const UPDATE_BUDGET_MUTATION = `
 export const DELETE_BUDGET_MUTATION = `
   mutation DeleteBudget($id: UUID!) {
     deleteBudget(id: $id)
+  }
+`;
+
+export const COST_ANNOTATIONS_QUERY = `
+  query CostAnnotations($dateFrom: Date, $dateTo: Date) {
+    costAnnotations(dateFrom: $dateFrom, dateTo: $dateTo) {
+      id
+      title
+      description
+      annotationDate
+      createdAt
+      creator {
+        id
+        identifier
+      }
+    }
+  }
+`;
+
+export const CREATE_ANNOTATION_MUTATION = `
+  mutation CreateCostAnnotation($input: AnnotationInput!) {
+    createCostAnnotation(input: $input) {
+      id
+    }
+  }
+`;
+
+export const UPDATE_ANNOTATION_MUTATION = `
+  mutation UpdateCostAnnotation($id: UUID!, $input: AnnotationInput!) {
+    updateCostAnnotation(id: $id, input: $input) {
+      id
+    }
+  }
+`;
+
+export const DELETE_ANNOTATION_MUTATION = `
+  mutation DeleteCostAnnotation($id: UUID!) {
+    deleteCostAnnotation(id: $id)
   }
 `;

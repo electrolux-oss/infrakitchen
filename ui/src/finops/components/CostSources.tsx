@@ -407,9 +407,11 @@ export function CostSources() {
       {
         field: "actions",
         headerName: "",
-        flex: 2,
+        width: 80,
         sortable: false,
+        resizable: false,
         hideable: false,
+        align: "right",
         renderCell: ({ row }) => (
           <PermissionWrapper
             requiredPermission="api:cost"
@@ -487,7 +489,7 @@ export function CostSources() {
               <h3 className="m-0 text-body2 font-semibold">
                 Integrations without cost tracking
               </h3>
-              <div className="min-w-0 overflow-hidden rounded-surface border border-divider bg-paper">
+              <div className="max-w-4xl min-w-0 overflow-hidden rounded-surface border border-divider bg-paper">
                 <DataTable
                   rows={available}
                   columns={availableColumns}
