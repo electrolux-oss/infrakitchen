@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.integrations.model import Integration
@@ -18,6 +18,7 @@ from .schema import (
     CostAccountOption,
     CostFilter,
     CostFilterOptions,
+    CostServiceRef,
     CostGranularity,
     CostGroupBy,
     CostPoint,
@@ -132,7 +133,9 @@ class CostReportService:
         if filter.account_ids:
             statement = statement.where(table.account_id.in_(filter.account_ids))
         if filter.services:
-            statement = statement.where(table.service.in_(filter.services))
+            statement = statement.where(
+                tuple_(table.provider, table.service).in_([(item.provider, item.service) for item in filter.services])
+            )
         return statement
 
     @staticmethod
@@ -197,6 +200,7 @@ class CostReportService:
             previous_total=await self.previous_total(filter, previous_from, previous_to),
             previous_from=previous_from,
             previous_to=previous_to,
+            data_from=await self.data_from(filter),
             series=series,
         )
 
@@ -204,6 +208,12 @@ class CostReportService:
         statement = self.apply_filter(select(table.currency).distinct(), table, period, filter)
         result = await self.session.execute(statement)
         return sorted(result.scalars().all())
+
+    async def data_from(self, filter: CostFilter) -> date | None:
+        table, period = self.table_for(CostGranularity.DAILY)
+        anywhere = filter.model_copy(update={"date_from": date(1970, 1, 1)})
+        statement = self.apply_filter(select(func.min(period)), table, period, anywhere)
+        return (await self.session.execute(statement)).scalar_one_or_none()
 
     async def previous_total(self, filter: CostFilter, previous_from: date, previous_to: date) -> float:
         previous = filter.model_copy(update={"date_from": previous_from, "date_to": previous_to})
@@ -224,6 +234,12 @@ class CostReportService:
             )
             return [str(value) for value in result.scalars().all()]
 
+        services = await self.session.execute(
+            select(table.provider, table.service)
+            .where(*in_range)
+            .group_by(table.provider, table.service)
+            .order_by(func.lower(table.service), table.service, table.provider)
+        )
         accounts = await self.session.execute(
             select(table.account_id, func.max(table.account_name), table.provider)
             .where(*in_range)
@@ -241,7 +257,7 @@ class CostReportService:
                 CostAccountOption(id=account_id, name=name, provider=provider)
                 for account_id, name, provider in accounts.all()
             ],
-            services=await distinct(table.service),
+            services=[CostServiceRef(provider=provider, service=service) for provider, service in services.all()],
             cost_sources=[
                 CostSourceOption(id=source_id, name=name, provider=provider)
                 for source_id, name, provider in sources.all()

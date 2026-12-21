@@ -163,6 +163,21 @@ export function formatDateRangeWithDays(from: string, to: string): string {
   return `${formatDateRange(from, to)} (${days} ${days === 1 ? "day" : "days"})`;
 }
 
+/** A service in the URL: provider slugs have no colon, service names may. */
+export const serviceKey = (provider: string, service: string) =>
+  `${provider}:${service}`;
+
+export function parseServiceKey(key: string) {
+  const split = key.indexOf(":");
+  return { provider: key.slice(0, split), service: key.slice(split + 1) };
+}
+
+/** Just the provider's icon, or nothing for an unknown provider. */
+export function ProviderIcon({ slug }: { slug: string | null | undefined }) {
+  const Icon = COST_PROVIDERS.find((p) => p.slug === slug)?.icon;
+  return Icon ? <Icon width="16" height="16" className="shrink-0" /> : null;
+}
+
 /** Provider name with its icon. */
 export function ProviderLabel({ slug }: { slug: string | null | undefined }) {
   const Icon = COST_PROVIDERS.find((p) => p.slug === slug)?.icon;

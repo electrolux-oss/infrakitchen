@@ -6,8 +6,9 @@ from typing import cast
 import strawberry
 from strawberry.scalars import JSON
 
+from application.finops.annotations.schema import AnnotationResponse
 from application.finops.budgets.schema import BudgetResponse
-from application.finops.constants import BUDGET_ENTITY_NAME, ENTITY_NAME
+from application.finops.constants import ANNOTATION_ENTITY_NAME, BUDGET_ENTITY_NAME, ENTITY_NAME
 from application.finops.cost_sources.schema import CostSourceResponse
 from application.finops.reports.schema import (
     CostFilterOptions,
@@ -18,6 +19,7 @@ from application.finops.reports.schema import (
     IntegrationCostSummary,
 )
 from core.config import Settings
+from graphql_api.modules.user.types import UserShortType
 
 
 @strawberry.enum(name="CostGroupBy")
@@ -137,6 +139,7 @@ class CostReportType:
     previous_total: float
     previous_from: date
     previous_to: date
+    data_from: date | None
     series: list[CostSeriesType]
 
     @classmethod
@@ -150,6 +153,7 @@ class CostReportType:
             previous_total=report.previous_total,
             previous_from=report.previous_from,
             previous_to=report.previous_to,
+            data_from=report.data_from,
             series=[CostSeriesType.from_pydantic(series) for series in report.series],
         )
 
@@ -169,10 +173,22 @@ class CostSourceOptionType:
 
 
 @strawberry.type
+class CostServiceRefType:
+    provider: str
+    service: str
+
+
+@strawberry.input
+class CostServiceRefInput:
+    provider: str
+    service: str
+
+
+@strawberry.type
 class CostFilterOptionsType:
     providers: list[str]
     accounts: list[CostAccountOptionType]
-    services: list[str]
+    services: list[CostServiceRefType]
     cost_sources: list[CostSourceOptionType]
 
     @classmethod
@@ -180,7 +196,7 @@ class CostFilterOptionsType:
         return cls(
             providers=options.providers,
             accounts=[CostAccountOptionType(id=a.id, name=a.name, provider=a.provider) for a in options.accounts],
-            services=options.services,
+            services=[CostServiceRefType(provider=s.provider, service=s.service) for s in options.services],
             cost_sources=[
                 CostSourceOptionType(id=s.id, name=s.name, provider=s.provider) for s in options.cost_sources
             ],
@@ -221,7 +237,7 @@ class CostFilterInput:
     providers: list[str] | None = None
     cost_source_ids: list[uuid.UUID] | None = None
     account_ids: list[str] | None = None
-    services: list[str] | None = None
+    services: list[CostServiceRefInput] | None = None
 
 
 @strawberry.input
@@ -314,3 +330,37 @@ class BudgetInput:
     amount: float
     scope_type: str = "all"
     scope_value: str = ""
+
+
+@strawberry.type
+class AnnotationType:
+    id: uuid.UUID
+    title: str
+    description: str
+    annotation_date: date
+    creator: UserShortType | None
+    created_at: datetime | None
+
+    @strawberry.field
+    def entity_name(self) -> str:
+        return ANNOTATION_ENTITY_NAME
+
+    @classmethod
+    def from_pydantic(cls, annotation: AnnotationResponse) -> "AnnotationType":
+        return cls(
+            id=annotation.id,
+            title=annotation.title,
+            description=annotation.description,
+            annotation_date=annotation.annotation_date,
+            creator=UserShortType(id=annotation.created_by, identifier=annotation.created_by_identifier)
+            if annotation.created_by
+            else None,
+            created_at=annotation.created_at,
+        )
+
+
+@strawberry.input
+class AnnotationInput:
+    title: str
+    annotation_date: date
+    description: str = ""

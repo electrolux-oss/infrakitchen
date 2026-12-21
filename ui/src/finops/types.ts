@@ -51,13 +51,14 @@ export interface CostReport {
   previousTotal: number;
   previousFrom: string;
   previousTo: string;
+  dataFrom: string | null;
   series: CostSeries[];
 }
 
 export interface CostFilterOptions {
   providers: string[];
   accounts: { id: string; name: string; provider: string }[];
-  services: string[];
+  services: { provider: string; service: string }[];
   costSources: { id: string; name: string; provider: string }[];
 }
 
@@ -109,4 +110,13 @@ export interface Budget {
   amount: number;
   currency: string;
   analytics: BudgetAnalytics | null;
+}
+
+export interface CostAnnotation {
+  id: string;
+  title: string;
+  description: string;
+  annotationDate: string;
+  createdAt: string | null;
+  creator: { id: string; identifier: string | null } | null;
 }

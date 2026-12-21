@@ -2,6 +2,7 @@ from enum import StrEnum
 
 ENTITY_NAME = "finops_cost_source"
 BUDGET_ENTITY_NAME = "finops_budget"
+ANNOTATION_ENTITY_NAME = "finops_annotation"
 # Casbin entity guarding everything cost related (api:cost)
 PERMISSION_ENTITY = "cost"
 

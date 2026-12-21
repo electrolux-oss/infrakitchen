@@ -78,6 +78,7 @@ const ENTITY_TYPE_DISPLAY_NAMES: Record<string, string> = {
   source_code_version: "Template Version",
   ai_assist: "AI Assist",
   ai_assist_settings: "AI Assist Settings",
+  finops_annotation: "FinOps Annotation",
   finops_budget: "FinOps Budget",
   finops_cost_source: "FinOps Cost Source",
 };

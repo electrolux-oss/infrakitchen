@@ -9,8 +9,10 @@ export function StatTile({
   detail,
   hint,
   badge,
+  icon,
 }: {
   badge?: ReactNode;
+  icon?: ReactNode;
   label: string;
   hint?: string;
   value: string;
@@ -23,6 +25,7 @@ export function StatTile({
         {hint ? <FieldInfo text={hint} /> : null}
       </span>
       <div className="flex min-w-0 items-center gap-2">
+        {icon}
         <span className="truncate text-h6 font-semibold text-fg tabular-nums">
           {value}
         </span>
