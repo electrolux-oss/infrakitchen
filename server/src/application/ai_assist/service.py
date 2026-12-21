@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -220,9 +219,7 @@ class AiAssistService:
         await self.crud.touch_conversation(conversation.id)
         return conversation, turn, message
 
-    async def usage(
-        self, requester: UserDTO, start: datetime, end: datetime
-    ) -> tuple[Sequence[Row[Any]], Sequence[Row[Any]]]:
+    async def usage(self, requester: UserDTO, start: datetime, end: datetime) -> tuple[Sequence[Any], Sequence[Any]]:
         """Token usage per user and per day. Only for those who set up AI integrations, as they pay for it."""
         if not await user_has_access_to_api(requester, "integration", "write"):
             raise AccessDenied("Access denied")

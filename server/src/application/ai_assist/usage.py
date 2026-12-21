@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import UUID, BigInteger, Date, Row, cast, desc, func, select
+from sqlalchemy import UUID, BigInteger, Date, cast, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -60,7 +60,7 @@ def _in_range(start: datetime, end: datetime) -> tuple[ColumnElement[bool], ...]
     )
 
 
-async def usage_by_user(session: AsyncSession, start: datetime, end: datetime) -> Sequence[Row[Any]]:
+async def usage_by_user(session: AsyncSession, start: datetime, end: datetime) -> Sequence[Any]:
     """Responses finished in the range, totalled per user, integration and model, heaviest first."""
     integration_id = _meta("integration_id")
     integration_name = _meta("integration_name")
@@ -98,7 +98,7 @@ async def usage_by_user(session: AsyncSession, start: datetime, end: datetime) -
     return (await session.execute(statement)).all()
 
 
-async def usage_by_day(session: AsyncSession, start: datetime, end: datetime) -> Sequence[Row[Any]]:
+async def usage_by_day(session: AsyncSession, start: datetime, end: datetime) -> Sequence[Any]:
     """Responses finished in the range, totalled per day (UTC)."""
     day = cast(func.timezone("UTC", AuditLog.created_at), Date).label("day")
     statement = (

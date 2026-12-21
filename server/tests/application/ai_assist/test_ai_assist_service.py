@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
@@ -9,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from application.ai_assist.crud import AiAssistCRUD
 from application.ai_assist.history import dump_blocks
-from application.ai_assist.model import AiAssistTurnStatus
+from application.ai_assist.model import AiAssistTurn, AiAssistTurnStatus
 from application.ai_assist.service import INTERRUPTED_TOOL_RESULT, AiAssistService
 from application.ai_assist.usage import record_turn_usage, usage_by_day, usage_by_user
 from application.general_settings.model import AiAssistSettingsDTO
@@ -288,7 +289,7 @@ async def test_usage_is_for_those_who_set_up_integrations():
 
         with patch("application.ai_assist.service.user_has_access_to_api", AsyncMock(return_value=True)) as access:
             assert await service.usage(_user(), start, end) == (["user"], ["day"])
-        assert access.await_args.args[1:] == ("integration", "write")
+        assert access.await_args and access.await_args.args[1:] == ("integration", "write")
         with patch("application.ai_assist.service.user_has_access_to_api", AsyncMock(return_value=True)):
             with pytest.raises(BusinessLogicError):
                 _ = await service.usage(_user(), end, start)
@@ -325,7 +326,7 @@ async def test_finished_response_is_recorded_in_the_audit_log():
     session.get = AsyncMock(return_value=SimpleNamespace(name="Team Bedrock"))
     session.flush = AsyncMock()
 
-    await record_turn_usage(session, turn)
+    await record_turn_usage(session, cast(AiAssistTurn, cast(object, turn)))
 
     log = session.add.call_args.args[0]
     assert (log.model, log.action, log.user_id, log.entity_id) == (
