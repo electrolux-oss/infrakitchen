@@ -44,6 +44,7 @@ import {
   filterNeedsAttention,
 } from "../graphPipeline";
 import { TemplateIndex, ProjectSummary, Category, GroupBy } from "../types";
+import { expandUnits, UNIT_PIECES_QUERY, type UnitPieces } from "../unitPieces";
 import { createLandscapeCache, useLandscapeData } from "../useLandscapeData";
 import { useNodeSelection } from "../useNodeSelection";
 
@@ -249,12 +250,38 @@ function Landscape({
   fullscreen: boolean;
   onFullscreenChange: (fullscreen: boolean) => void;
 }) {
+  const { ikApi, globalConfig } = useConfig();
+  const observedGraphEnabled = Boolean(globalConfig?.observed_graph);
   const [showText, setShowText] = useState(false);
+  const [expandedUnits, setExpandedUnits] = useState<Map<string, UnitPieces>>(
+    () => new Map(),
+  );
   const [search, setSearch] = useState("");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const canvasRef = useRef<GraphHandle>(null);
   const [canvasZoom, setCanvasZoom] = useState(1);
+
+  const toggleExpanded = useCallback(
+    async (unitId: string) => {
+      if (!observedGraphEnabled) return;
+      if (expandedUnits.has(unitId)) {
+        setExpandedUnits((cur) => {
+          const next = new Map(cur);
+          next.delete(unitId);
+          return next;
+        });
+        return;
+      }
+      const res = await ikApi.graphqlRequest<{
+        observedUnitGraph: UnitPieces | null;
+      }>(UNIT_PIECES_QUERY, { unitKind: "RESOURCE", unitId });
+      const data = res.observedUnitGraph;
+      if (!data) return;
+      setExpandedUnits((cur) => new Map(cur).set(unitId, data));
+    },
+    [ikApi, expandedUnits, observedGraphEnabled],
+  );
 
   const fit = useCallback(async () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -332,13 +359,23 @@ function Landscape({
       ? filterNeedsAttention(canvasNodes, links)
       : { nodes: canvasNodes, links };
   }, [alertsOnly, canvasNodes, layout]);
-  const graph = useMemo(
+  const baseGraph = useMemo(
     () =>
       groupBy !== "none"
         ? clusterGraph(visible.nodes, visible.links, groupOf, forcedOpen)
         : visible,
     [groupBy, visible, groupOf, forcedOpen],
   );
+  const graph = useMemo(
+    () => expandUnits(baseGraph.nodes, baseGraph.links, expandedUnits),
+    [baseGraph, expandedUnits],
+  );
+  const counts = useMemo(() => {
+    const pieces = graph.nodes.length - baseGraph.nodes.length;
+    return pieces
+      ? new Map(categoryCounts).set("cloud_object", pieces)
+      : categoryCounts;
+  }, [categoryCounts, graph, baseGraph]);
 
   // Hovering a legend entry lights that kind of node and dims the rest
   const [legendHover, setLegendHover] = useState<Category | null>(null);
@@ -372,11 +409,20 @@ function Landscape({
             id.slice(CLUSTER_PREFIX.length),
           ),
         }));
-      } else {
-        select(id, options);
+        return;
       }
+      select(id, options);
     },
     [groupBy, select],
+  );
+
+  const onCanvasExpand = useCallback(
+    (id: string) => {
+      if (observedGraphEnabled && nodeKindById.get(id) === "resource") {
+        void toggleExpanded(id);
+      }
+    },
+    [nodeKindById, toggleExpanded, observedGraphEnabled],
   );
 
   useEffect(() => {
@@ -418,6 +464,7 @@ function Landscape({
             maxZoom={MAX_ZOOM}
             onHover={setHoveredId}
             onSelect={onCanvasSelect}
+            onExpand={onCanvasExpand}
             onZoomChange={setCanvasZoom}
           />
         </Suspense>
@@ -448,7 +495,7 @@ function Landscape({
       />
       <GraphLegend
         hidden={hidden}
-        counts={categoryCounts}
+        counts={counts}
         onHover={setLegendHover}
         onToggle={(category) =>
           setHidden((current) => {

@@ -20,13 +20,14 @@ export function GraphCanvas({
   maxZoom,
   onHover,
   onSelect,
+  onExpand,
   onZoomChange,
   ref,
 }: GraphProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GraphController | null>(null);
   const latestRef = useRef({
-    callbacks: { onHover, onSelect, onZoomChange, minZoom, maxZoom },
+    callbacks: { onHover, onSelect, onExpand, onZoomChange, minZoom, maxZoom },
     nodes,
     links,
     view: {
@@ -44,12 +45,13 @@ export function GraphCanvas({
     latestRef.current.callbacks = {
       onHover,
       onSelect,
+      onExpand,
       onZoomChange,
       minZoom,
       maxZoom,
     };
     controllerRef.current?.setCallbacks(latestRef.current.callbacks);
-  }, [onHover, onSelect, onZoomChange, minZoom, maxZoom]);
+  }, [onHover, onSelect, onExpand, onZoomChange, minZoom, maxZoom]);
 
   useEffect(() => {
     latestRef.current.nodes = nodes;
