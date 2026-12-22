@@ -10,7 +10,7 @@ A workflow combines:
 
 - **Steps** (ordered list of resource provisioning tasks)
 - **Wiring Snapshot** (captured dependency rules from the blueprint)
-- **Variable Overrides** (runtime customizations per template)
+- **Variable Overrides** (runtime customizations per blueprint node)
 - **Integrations** (cloud credentials shared across all steps)
 - **Secrets** (sensitive data shared across all steps)
 - **Storage** (backend for OpenTofu/Terraform state)
@@ -55,9 +55,9 @@ Each workflow in InfraKitchen contains the following core properties:
 | **ID**                 | Unique identifier for the workflow                  | Auto-generated UUID                       |
 | **Status**             | Current execution status                            | `pending`, `in_progress`, `done`, `error` |
 | **Error Message**      | Description of failure if status is `error`         | Only present on failure                   |
-| **Steps**              | Ordered list of provisioning tasks                  | One per template in the blueprint         |
+| **Steps**              | Ordered list of provisioning tasks                  | One per template copy (node), with its name |
 | **Wiring Snapshot**    | Copy of blueprint wiring rules at execution time    | Immutable after creation                  |
-| **Variable Overrides** | Runtime variable customizations per template        | Merged with blueprint defaults            |
+| **Variable Overrides** | Runtime variable customizations per node            | Merged with blueprint defaults            |
 | **Creator**            | User who triggered the execution                    | Used for permissions and audit            |
 | **Started At**         | Timestamp when execution began                      | Set when first step starts                |
 | **Completed At**       | Timestamp when execution finished                   | Set on success or failure                 |

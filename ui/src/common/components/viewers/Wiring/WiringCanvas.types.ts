@@ -53,8 +53,12 @@ export interface WiringCanvasProps {
   wiring: WiringRule[];
   onWiringChange: (wiring: WiringRule[]) => void;
   templatePorts: Record<string, TemplatePorts>;
-  onTemplateAdd: (template: GenericTemplate) => void;
-  onTemplateRemove: (templateId: string) => void;
+  /** Returns the node id of the added copy, where a dropped template is placed. */
+  onTemplateAdd: (template: GenericTemplate) => string | void;
+  /** Called with the node id, the `id` of the selected template. */
+  onTemplateRemove: (nodeId: string) => void;
+  /** Renames a selected template; an empty name resets it. Without it nodes cannot be renamed. */
+  onTemplateRename?: (nodeId: string, name: string) => void;
   externalTemplates: WiringCanvasExternalTemplate[];
   onExternalTemplateAdd: (template: WiringCanvasExternalTemplate) => void;
   onExternalTemplateRemove: (templateId: string) => void;

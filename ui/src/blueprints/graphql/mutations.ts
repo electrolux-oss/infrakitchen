@@ -1,4 +1,5 @@
 import { WORKFLOW_FIELDS } from "../../workflows/graphql";
+import { GqlBlueprintNode } from "../nodes";
 
 export interface BlueprintUpdateMutationInput {
   name: string;
@@ -29,7 +30,7 @@ export const UPDATE_BLUEPRINT_MUTATION = `
 export interface BlueprintCreateMutationInput {
   name: string;
   description: string;
-  templateIds: string[];
+  nodes: GqlBlueprintNode[];
   externalTemplateIds: string[];
   wiring: Record<string, any>[];
   defaultVariables: Record<string, Record<string, any>>;
@@ -56,6 +57,7 @@ export interface BlueprintWorkflowCreateMutationInput {
   secretIds: string[];
   sourceCodeVersionOverrides: Record<string, string>;
   parentOverrides: Record<string, string[]>;
+  nameOverrides: Record<string, string>;
 }
 
 export const CREATE_BLUEPRINT_WORKFLOW_MUTATION = `

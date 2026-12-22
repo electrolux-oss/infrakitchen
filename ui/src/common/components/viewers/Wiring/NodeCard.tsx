@@ -4,6 +4,7 @@ import {
   HeroCircleStackIcon,
   HeroHashtagIcon,
   HeroLanguageIcon,
+  HeroPencilSquareIcon,
   HeroSquare3Stack3DIcon,
   HeroXMarkIcon,
 } from "../../../../icons";
@@ -164,6 +165,8 @@ export interface NodeCardProps {
   expanded: boolean;
   onToggleExpanded: () => void;
   onRemove: () => void;
+  /** Renames the node; an empty name resets it. Unset when the node cannot be renamed. */
+  onRename?: (name: string) => void;
   onConstantChange: (patch: { name?: string; defaultValue?: string }) => void;
   /** The canvas library's port element, placed on the card edge. */
   renderSocket: RenderSocket;
@@ -179,10 +182,13 @@ export function NodeCard({
   expanded,
   onToggleExpanded,
   onRemove,
+  onRename,
   onConstantChange,
   renderSocket,
   readOnly = false,
 }: NodeCardProps) {
+  const [renaming, setRenaming] = useState(false);
+  const canRename = Boolean(onRename) && !readOnly;
   const { step } = spec;
   const statusTone = step?.status
     ? (STATUS_CHIP_COLOR[step.status as ENTITY_STATUS] ?? "default")
@@ -307,9 +313,26 @@ export function NodeCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             {step?.order != null && <Label size="small" label={step.order} />}
-            <span className="truncate text-(length:--text-body2) leading-5 font-semibold">
-              {spec.kind === "constant" ? spec.title || "Unnamed" : spec.title}
-            </span>
+            {renaming ? (
+              <TitleInput
+                title={spec.title}
+                onDone={(name) => {
+                  setRenaming(false);
+                  if (name !== undefined && name !== spec.title) {
+                    onRename?.(name);
+                  }
+                }}
+              />
+            ) : (
+              <span
+                className="truncate text-(length:--text-body2) leading-5 font-semibold"
+                onDoubleClick={canRename ? () => setRenaming(true) : undefined}
+              >
+                {spec.kind === "constant"
+                  ? spec.title || "Unnamed"
+                  : spec.title}
+              </span>
+            )}
             {spec.kind === "constant" && spec.constantType && (
               <InlineCode disableCopy>{spec.constantType}</InlineCode>
             )}
@@ -347,19 +370,36 @@ export function NodeCard({
             </span>
           </Tooltip>
         ) : (
-          <Tooltip title="Remove from canvas">
-            <button
-              type="button"
-              aria-label={`Remove ${spec.title}`}
-              className={cn(
-                "nodrag grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-fg-muted opacity-0 transition group-hover/node:opacity-100 hover:bg-error/10 hover:text-error focus-visible:opacity-100",
-              )}
-              onPointerDown={stop}
-              onClick={onRemove}
-            >
-              <HeroXMarkIcon className="text-[16px]" />
-            </button>
-          </Tooltip>
+          <>
+            {canRename && (
+              <Tooltip title="Rename, e.g. to tell copies of a template apart">
+                <button
+                  type="button"
+                  aria-label={`Rename ${spec.title}`}
+                  className={cn(
+                    "nodrag grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-fg-muted opacity-0 transition group-hover/node:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100",
+                  )}
+                  onPointerDown={stop}
+                  onClick={() => setRenaming(true)}
+                >
+                  <HeroPencilSquareIcon className="text-[16px]" />
+                </button>
+              </Tooltip>
+            )}
+            <Tooltip title="Remove from canvas">
+              <button
+                type="button"
+                aria-label={`Remove ${spec.title}`}
+                className={cn(
+                  "nodrag grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-fg-muted opacity-0 transition group-hover/node:opacity-100 hover:bg-error/10 hover:text-error focus-visible:opacity-100",
+                )}
+                onPointerDown={stop}
+                onClick={onRemove}
+              >
+                <HeroXMarkIcon className="text-[16px]" />
+              </button>
+            </Tooltip>
+          </>
         )}
       </header>
 
@@ -475,6 +515,41 @@ const FIELD_CLASS = cn(
 
 /** Wait for a pause in typing before an edit reaches the form. */
 const COMMIT_DELAY = 300;
+
+/** Inline editor of a node title: Enter or leaving the field saves, Escape cancels. */
+function TitleInput({
+  title,
+  onDone,
+}: {
+  title: string;
+  /** Receives the new name, or undefined when cancelled. */
+  onDone: (name?: string) => void;
+}) {
+  const cancelledRef = useRef(false);
+  return (
+    <input
+      autoFocus
+      defaultValue={title}
+      aria-label="Name"
+      placeholder="Empty resets the name"
+      className={cn(FIELD_CLASS, "h-6 font-sans font-semibold")}
+      onPointerDown={stop}
+      onFocus={(e) => e.currentTarget.select()}
+      onKeyDown={(e) => {
+        // Keep Backspace/Delete from removing the selection on the canvas
+        e.stopPropagation();
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          cancelledRef.current = true;
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={(e) =>
+        onDone(cancelledRef.current ? undefined : e.currentTarget.value)
+      }
+    />
+  );
+}
 
 /** Name and value fields; edits are kept locally until props catch up. */
 function ConstantBody({

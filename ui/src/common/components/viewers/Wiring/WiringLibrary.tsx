@@ -93,7 +93,6 @@ function PanelToggle({
 }
 
 interface WiringLibraryProps {
-  selectedIds: Set<string>;
   externalTemplateIds: Set<string>;
   missingParentTemplates: WiringCanvasExternalTemplate[];
   onTemplateAdd: (template: GenericTemplate) => void;
@@ -103,7 +102,6 @@ interface WiringLibraryProps {
 
 /** Panel of things that can be dragged onto the wiring canvas. */
 export function WiringLibrary({
-  selectedIds,
   externalTemplateIds,
   missingParentTemplates,
   onTemplateAdd,
@@ -136,11 +134,8 @@ export function WiringLibrary({
   const matches = (name: string) => name.toLowerCase().includes(query);
 
   const availableTemplates = useMemo(
-    () =>
-      (templates ?? []).filter(
-        (t) => !selectedIds.has(t.id) && !externalTemplateIds.has(t.id),
-      ),
-    [templates, selectedIds, externalTemplateIds],
+    () => (templates ?? []).filter((t) => !externalTemplateIds.has(t.id)),
+    [templates, externalTemplateIds],
   );
   const shownTemplates = availableTemplates.filter((t) => matches(t.name));
   const parents = missingParentTemplates.filter(

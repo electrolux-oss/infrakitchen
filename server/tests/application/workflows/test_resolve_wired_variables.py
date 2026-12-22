@@ -83,7 +83,9 @@ async def test_resolves_outputs_of_step_completed_in_same_task():
     task.resource_service.get_by_id = AsyncMock(return_value=Mock(outputs=[output]))
     task.logger = Mock()
 
-    wired_vars, wired_config = await task._resolve_wired_variables(Mock(template_id=target_template_id))
+    wired_vars, wired_config = await task._resolve_wired_variables(
+        Mock(template_id=target_template_id, node_id=None, parent_resource_ids=[])
+    )
 
     assert wired_vars == {"vpc_id": "vpc-123"}
     assert wired_config == {}
@@ -138,7 +140,9 @@ async def test_dependency_config_of_step_resource_feeds_variable_and_output_feed
     service = Mock(dependency_config=[_entry("service_name", "checkout")], outputs=[_entry("team", "payments")])
     task = _task(workflow, {service_rid: service})
 
-    wired_vars, wired_config = await task._resolve_wired_variables(Mock(template_id=target_tid))
+    wired_vars, wired_config = await task._resolve_wired_variables(
+        Mock(template_id=target_tid, node_id=None, parent_resource_ids=[])
+    )
 
     assert wired_vars == {"service_account_name": "checkout"}
     assert wired_config == {"owner": "payments"}
@@ -186,7 +190,9 @@ async def test_external_template_source_is_read_from_selected_parent_resource():
     task.logger = Mock()
 
     with patch("application.workflows.task.WorkflowResponse.model_validate", return_value=workflow):
-        wired_vars, wired_config = await task._resolve_wired_variables(Mock(template_id=target_tid))
+        wired_vars, wired_config = await task._resolve_wired_variables(
+            Mock(template_id=target_tid, node_id=None, parent_resource_ids=[])
+        )
 
     assert wired_vars == {"name": "checkout", "endpoint": "db:5432"}
     assert wired_config == {}
@@ -205,3 +211,44 @@ def test_wiring_rule_without_types_keeps_output_to_variable():
     )
 
     assert (rule.source_type, rule.target_type) == ("output", "variable")
+
+
+@pytest.mark.asyncio
+async def test_external_template_source_prefers_the_parent_selected_for_the_step():
+    """Copies of a template may sit under different resources of the same external template."""
+    from application.workflows.task import WorkflowTask
+
+    external_tid, target_tid = uuid4(), uuid4()
+    first_rid, own_rid = uuid4(), uuid4()
+    wiring = [
+        WiringRule(
+            source_template_id=external_tid,
+            source_output="vpc_id",
+            target_template_id=target_tid,
+            target_variable="vpc_id",
+        )
+    ]
+    target_step = WorkflowStepResponse(id=uuid4(), template_id=target_tid, position=0, status=ModelStatus.PENDING)
+    workflow = WorkflowResponse(
+        id=uuid4(),
+        action=WorkflowAction.CREATE,
+        status=ModelStatus.IN_PROGRESS,
+        steps=[target_step],
+        wiring_snapshot=wiring,
+        created_at=datetime.now(),
+    )
+
+    task = WorkflowTask.__new__(WorkflowTask)
+    task.workflow_pydantic = workflow
+    other_step = Mock(parent_resource_ids=[Mock(id=first_rid, template_id=external_tid)])
+    step = Mock(template_id=target_tid, node_id=None, parent_resource_ids=[Mock(id=own_rid, template_id=external_tid)])
+    task.workflow_instance = Mock(steps=[other_step, step])
+    task.resource_service = Mock()
+    task.resource_service.get_by_id = AsyncMock(return_value=Mock(outputs=[_entry("vpc_id", "vpc-own")]))
+    task.logger = Mock()
+
+    with patch("application.workflows.task.WorkflowResponse.model_validate", return_value=workflow):
+        wired_vars, _ = await task._resolve_wired_variables(step)
+
+    assert wired_vars == {"vpc_id": "vpc-own"}
+    task.resource_service.get_by_id.assert_awaited_with(own_rid)

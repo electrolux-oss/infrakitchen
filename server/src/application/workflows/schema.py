@@ -5,7 +5,7 @@ import uuid
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from application.integrations.schema import IntegrationShort
-from application.resources.schema import ResourceShort
+from application.resources.schema import ResourceShort, StringWithPattern
 from application.secrets.schema import SecretShort
 from application.source_code_versions.schema import SourceCodeVersionShort
 from application.templates.schema import TemplateShort
@@ -31,16 +31,30 @@ class WiringRule(BaseModel):
         default="variable",
         description="Whether target_variable names an input variable or a required dependency config variable",
     )
+    source_node_id: uuid.UUID | None = Field(
+        default=None, description="Blueprint node producing the value, defaults to source_template_id"
+    )
+    target_node_id: uuid.UUID | None = Field(
+        default=None, description="Blueprint node consuming the value, defaults to target_template_id"
+    )
+
+    @property
+    def source_node(self) -> uuid.UUID:
+        return self.source_node_id or self.source_template_id
+
+    @property
+    def target_node(self) -> uuid.UUID:
+        return self.target_node_id or self.target_template_id
 
 
 class WorkflowRequest(BaseModel):
     variable_overrides: dict[str, dict[str, Any]] = Field(
         default_factory=dict,
-        description="Per-template variable overrides keyed by template_id",
+        description="Per-node variable overrides keyed by node_id (the template_id for a single copy)",
     )
     dependency_config_overrides: dict[str, dict[str, Any]] = Field(
         default_factory=dict,
-        description="Per-template dependency config values keyed by template_id",
+        description="Per-node dependency config values keyed by node_id",
     )
     workspace_id: uuid.UUID | None = Field(
         default=None,
@@ -60,16 +74,24 @@ class WorkflowRequest(BaseModel):
     )
     source_code_version_overrides: dict[str, uuid.UUID] = Field(
         default_factory=dict,
-        description="Per-template source code version overrides keyed by template_id",
+        description="Per-node source code version overrides keyed by node_id",
     )
     parent_overrides: dict[str, list[uuid.UUID]] = Field(
         default_factory=dict,
-        description="Per-template parent resource IDs for templates with external parents",
+        description="Per-node parent resource IDs for templates with external parents",
+    )
+    # Validated like a resource name, so a bad pattern fails here instead of halfway through the run
+    name_overrides: dict[str, StringWithPattern] = Field(
+        default_factory=dict,
+        description="Per-node resource name patterns replacing the template naming convention",
     )
 
 
 class WorkflowStepCreate(BaseModel):
     template_id: uuid.UUID
+    node_id: uuid.UUID | None = None
+    node_label: str | None = None
+    resource_name: str | None = None
     position: int
     status: str = ModelStatus.PENDING
     resolved_variables: dict[str, Any] = Field(default_factory=dict)
@@ -113,6 +135,9 @@ class WorkflowStepResponse(BaseModel):
     id: uuid.UUID
     template_id: uuid.UUID
     template: TemplateShort | None = None
+    node_id: uuid.UUID | None = None
+    node_label: str | None = None
+    resource_name: str | None = None
     resource_id: uuid.UUID | None = None
     resource: ResourceShort | None = None
     position: int

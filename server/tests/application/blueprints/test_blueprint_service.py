@@ -2,8 +2,9 @@ import pytest
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-from application.blueprints.model import Blueprint
+from application.blueprints.model import Blueprint, BlueprintNode
 from application.blueprints.schema import BlueprintCreate, BlueprintUpdate
+from application.blueprints.schema import BlueprintNode as BlueprintNodeSchema
 from application.blueprints.service import BlueprintService
 from application.workflows.schema import WiringRule, WorkflowRequest
 from core.base_models import PatchBodyModel
@@ -64,7 +65,6 @@ class TestGetAll:
             id=uuid4(),
             name="Blueprint 2",
             description="Second blueprint",
-            templates=[],
             wiring=[],
             default_variables={},
             configuration={},
@@ -202,6 +202,40 @@ class TestCreate:
         assert exc.value is error
         mock_blueprint_crud.create.assert_awaited_once()
 
+    @pytest.mark.asyncio
+    async def test_create_rejects_a_copy_whose_parent_copy_is_not_wired(
+        self, mock_blueprint_service, mock_blueprint_crud, mocked_blueprint, mocked_template, mocked_user
+    ):
+        from application.templates.model import Template
+
+        redis = Template(id=uuid4(), name="Redis", template="redis", parents=[])
+        TestCreateWorkflow._two_vpcs_with_redis(mocked_blueprint, mocked_template, redis)
+        mocked_blueprint.wiring = []
+        mock_blueprint_crud.create.return_value = mocked_blueprint
+        mock_blueprint_crud.get_by_id.return_value = mocked_blueprint
+
+        with pytest.raises(ValueError, match="Connect exactly one of the 'Test Template' copies to 'Redis'"):
+            await mock_blueprint_service.create_blueprint(
+                BlueprintCreate(name="b", template_ids=[uuid4()]), UserDTO.model_validate(mocked_user)
+            )
+
+    @pytest.mark.asyncio
+    async def test_create_rejects_nodes_with_the_same_name(
+        self, mock_blueprint_service, mock_blueprint_crud, mocked_blueprint, mocked_template, mocked_user
+    ):
+        tid = mocked_template.id
+        mocked_blueprint.nodes = [
+            BlueprintNode(node_id=node_id, template_id=tid, template=mocked_template, label="Cache")
+            for node_id in [tid, uuid4()]
+        ]
+        mock_blueprint_crud.create.return_value = mocked_blueprint
+        mock_blueprint_crud.get_by_id.return_value = mocked_blueprint
+
+        with pytest.raises(ValueError, match="named 'Cache'"):
+            await mock_blueprint_service.create_blueprint(
+                BlueprintCreate(name="b", template_ids=[tid]), UserDTO.model_validate(mocked_user)
+            )
+
 
 class TestUpdate:
     @pytest.mark.asyncio
@@ -249,6 +283,50 @@ class TestUpdate:
             await mock_blueprint_service.update_blueprint(BLUEPRINT_ID, blueprint_update, user_dto)
 
         assert exc.value is error
+
+    @pytest.mark.asyncio
+    async def test_update_of_nodes_keeps_the_stored_external_templates(
+        self, mock_blueprint_service, mock_blueprint_crud, mocked_blueprint, mocked_template, mocked_user
+    ):
+        from application.templates.model import Template
+
+        tid, external_tid = mocked_template.id, uuid4()
+        mocked_blueprint.external_nodes = [
+            BlueprintNode(
+                node_id=external_tid,
+                template_id=external_tid,
+                template=Template(id=external_tid, name="Environment", cloud_resource_types=[], abstract=False),
+                is_external=True,
+            )
+        ]
+        mock_blueprint_crud.get_by_id.return_value = mocked_blueprint
+        mock_blueprint_crud.update.return_value = mocked_blueprint
+
+        update = BlueprintUpdate(nodes=[BlueprintNodeSchema(node_id=tid, template_id=tid, label="Main")])
+        await mock_blueprint_service.update_blueprint(mocked_blueprint.id, update, UserDTO.model_validate(mocked_user))
+
+        update_call = mock_blueprint_crud.update.await_args
+        assert update_call is not None
+        body = update_call.args[1]
+        assert body["nodes"] == [{"node_id": tid, "template_id": tid, "label": "Main"}]
+        assert body["external_template_ids"] == [external_tid]
+
+    @pytest.mark.asyncio
+    async def test_update_rejects_a_template_both_in_the_blueprint_and_external(
+        self, mock_blueprint_service, mock_blueprint_crud, mocked_blueprint, mocked_template, mocked_user
+    ):
+        tid = mocked_template.id
+        mocked_blueprint.external_nodes = [
+            BlueprintNode(node_id=tid, template_id=tid, template=mocked_template, is_external=True)
+        ]
+        mock_blueprint_crud.get_by_id.return_value = mocked_blueprint
+
+        update = BlueprintUpdate(nodes=[BlueprintNodeSchema(node_id=tid, template_id=tid)])
+        with pytest.raises(ValueError, match="both in the blueprint and an external input"):
+            await mock_blueprint_service.update_blueprint(
+                mocked_blueprint.id, update, UserDTO.model_validate(mocked_user)
+            )
+        mock_blueprint_crud.update.assert_not_awaited()
 
 
 class TestPatch:
@@ -536,11 +614,14 @@ class TestCreateWorkflow:
             created_at=mocked_blueprint.created_at,
             updated_at=mocked_blueprint.updated_at,
             cloud_resource_types=[],
-            configuration={},
+            configuration={"naming_convention": "template2-{name}"},
             labels=[],
             description="",
         )
-        mocked_blueprint.templates = [mocked_template, template_2]
+        mocked_blueprint.nodes = [
+            BlueprintNode(node_id=t.id, template_id=t.id, template=t, position=i, is_external=False)
+            for i, t in enumerate([mocked_template, template_2])
+        ]
 
         mock_blueprint_crud.get_by_id.return_value = mocked_blueprint
         mock_workflow_service.create = AsyncMock(return_value=mocked_workflow)
@@ -560,6 +641,100 @@ class TestCreateWorkflow:
         assert len(body["steps"]) == 2
         step_template_ids = [s["template_id"] for s in body["steps"]]
         assert step_template_ids.index(str(template_id_1)) < step_template_ids.index(str(template_id_2))
+
+    @staticmethod
+    def _two_vpcs_with_redis(blueprint, vpc_template, redis_template):
+        vpc_template.configuration = {"naming_convention": "vpc-{name}"}
+        redis_template.configuration = {"naming_convention": "redis-{vpc_name}-{name}"}
+        redis_template.parents = [vpc_template]
+        vpc_a, vpc_b, redis_a, redis_b = vpc_template.id, uuid4(), redis_template.id, uuid4()
+        blueprint.nodes = [
+            BlueprintNode(node_id=node_id, template_id=template.id, template=template, position=i, is_external=False)
+            for i, (node_id, template) in enumerate(
+                [(vpc_a, vpc_template), (vpc_b, vpc_template), (redis_a, redis_template), (redis_b, redis_template)]
+            )
+        ]
+        blueprint.wiring = [
+            {
+                "source_template_id": str(vpc_template.id),
+                "source_node_id": str(source),
+                "source_output": "vpc_name",
+                "target_template_id": str(redis_template.id),
+                "target_node_id": str(target),
+                "target_variable": "vpc_name",
+            }
+            for source, target in [(vpc_a, redis_a), (vpc_b, redis_b)]
+        ]
+        return vpc_a, vpc_b, redis_a, redis_b
+
+    @pytest.mark.asyncio
+    async def test_create_workflow_with_copies_of_a_template(
+        self,
+        mock_blueprint_service,
+        mock_blueprint_crud,
+        mock_workflow_service,
+        mock_workflow_crud,
+        mocked_blueprint,
+        mocked_workflow,
+        mocked_template,
+        mock_user_dto,
+    ):
+        from application.templates.model import Template
+
+        redis = Template(id=uuid4(), name="Redis", template="redis", parents=[])
+        vpc_a, vpc_b, redis_a, redis_b = self._two_vpcs_with_redis(mocked_blueprint, mocked_template, redis)
+        mock_blueprint_crud.get_by_id.return_value = mocked_blueprint
+        mock_workflow_service.create = AsyncMock(return_value=mocked_workflow)
+        mock_workflow_crud.get_by_id.return_value = mocked_workflow
+
+        request = WorkflowRequest(
+            variable_overrides={
+                str(vpc_a): {"name": "a"},
+                str(vpc_b): {"name": "b"},
+                str(redis_a): {"name": "cache"},
+                str(redis_b): {"name": "cache"},
+            },
+            name_overrides={str(vpc_b): "vpc-second"},
+        )
+        await mock_blueprint_service.create_workflow(mocked_blueprint.id, request, mock_user_dto)
+
+        steps = {s["node_id"]: s for s in mock_workflow_service.create.call_args[0][0]["steps"]}
+        assert set(steps) == {str(vpc_a), str(vpc_b), str(redis_a), str(redis_b)}
+        assert steps[str(redis_b)]["template_id"] == str(redis.id)
+        assert steps[str(vpc_b)]["resource_name"] == "vpc-second"
+        assert steps[str(vpc_b)]["node_label"] == "Test Template (2)"
+        assert steps[str(redis_a)]["node_label"] == "Redis"
+        assert steps[str(redis_b)]["position"] > steps[str(vpc_b)]["position"]
+
+    @pytest.mark.asyncio
+    async def test_create_workflow_rejects_copies_with_the_same_name(
+        self,
+        mock_blueprint_service,
+        mock_blueprint_crud,
+        mocked_blueprint,
+        mocked_template,
+        mock_user_dto,
+    ):
+        from application.templates.model import Template
+
+        redis = Template(id=uuid4(), name="Redis", template="redis", parents=[])
+        vpc_a, vpc_b, _, _ = self._two_vpcs_with_redis(mocked_blueprint, mocked_template, redis)
+        mock_blueprint_crud.get_by_id.return_value = mocked_blueprint
+
+        request = WorkflowRequest(variable_overrides={str(vpc_a): {"name": "same"}, str(vpc_b): {"name": "same"}})
+        with pytest.raises(ValueError, match="would both be named 'vpc-same'"):
+            await mock_blueprint_service.create_workflow(mocked_blueprint.id, request, mock_user_dto)
+
+    @pytest.mark.asyncio
+    async def test_create_workflow_rejects_a_name_already_taken(
+        self, mock_blueprint_service, mock_blueprint_crud, mock_resource_crud, mocked_blueprint, mock_user_dto
+    ):
+        mock_blueprint_crud.get_by_id.return_value = mocked_blueprint
+        mock_resource_crud.count.return_value = 1
+
+        request = WorkflowRequest(variable_overrides={str(mocked_blueprint.nodes[0].node_id): {"name": "x"}})
+        with pytest.raises(ValueError, match="Resource name 'test-x' of 'Test Template' is already taken"):
+            await mock_blueprint_service.create_workflow(mocked_blueprint.id, request, mock_user_dto)
 
     @pytest.mark.asyncio
     async def test_create_workflow_missing_required_constant_raises(
@@ -819,7 +994,7 @@ class TestResolveVariablesForStep:
     def test_defaults_only(self):
         tid = uuid4()
         result = BlueprintService._resolve_variables_for_step(
-            template_id=tid,
+            node_id=tid,
             default_variables={str(tid): {"region": "us-west-2"}},
             variable_overrides={},
             wiring_rules=[],
@@ -830,7 +1005,7 @@ class TestResolveVariablesForStep:
     def test_override_takes_precedence(self):
         tid = uuid4()
         result = BlueprintService._resolve_variables_for_step(
-            template_id=tid,
+            node_id=tid,
             default_variables={str(tid): {"region": "us-west-2"}},
             variable_overrides={str(tid): {"region": "eu-west-1"}},
             wiring_rules=[],
@@ -850,7 +1025,7 @@ class TestResolveVariablesForStep:
             )
         ]
         result = BlueprintService._resolve_variables_for_step(
-            template_id=target_tid,
+            node_id=target_tid,
             default_variables={},
             variable_overrides={},
             wiring_rules=wiring,
@@ -870,7 +1045,7 @@ class TestResolveVariablesForStep:
             )
         ]
         result = BlueprintService._resolve_variables_for_step(
-            template_id=target_tid,
+            node_id=target_tid,
             default_variables={},
             variable_overrides={str(target_tid): {"vpc_id": "vpc-override"}},
             wiring_rules=wiring,
@@ -881,7 +1056,7 @@ class TestResolveVariablesForStep:
     def test_no_matching_template(self):
         tid = uuid4()
         result = BlueprintService._resolve_variables_for_step(
-            template_id=tid,
+            node_id=tid,
             default_variables={},
             variable_overrides={},
             wiring_rules=[],

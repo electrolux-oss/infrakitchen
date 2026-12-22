@@ -16,6 +16,7 @@ import { HeroPencilSquareIcon } from "../../icons";
 import { HeroEyeIcon } from "../../icons";
 import { Button } from "../../ui";
 import { GqlBlueprint } from "../graphql";
+import { toNodeTemplates, toNodeWiring } from "../nodes";
 
 import { BlueprintSidebar } from "./BlueprintSidebar";
 import { BlueprintWiringEditor } from "./BlueprintWiringEditor";
@@ -77,8 +78,14 @@ export const BlueprintContent = () => {
                   />
                 ) : (
                   <WiringDiagram
-                    templates={blueprint.templates}
-                    wiring={[...blueprint.wiring, ...constantWires]}
+                    templates={toNodeTemplates(
+                      blueprint.nodes,
+                      blueprint.templates,
+                    )}
+                    wiring={toNodeWiring([
+                      ...blueprint.wiring,
+                      ...constantWires,
+                    ])}
                     externalTemplates={externalTemplates}
                     constants={constants}
                     height="fill"

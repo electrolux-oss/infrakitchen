@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from application.blueprints.crud import BlueprintCRUD
-from application.blueprints.model import Blueprint
+from application.blueprints.model import Blueprint, BlueprintNode
 from application.blueprints.schema import BlueprintResponse
 from application.blueprints.service import BlueprintService
 
@@ -28,6 +28,7 @@ def mock_blueprint_service(
     mock_blueprint_crud,
     mock_workflow_service,
     mock_integration_service,
+    mock_resource_crud,
     mock_revision_handler,
     mock_event_sender,
     mock_audit_log_handler,
@@ -36,6 +37,7 @@ def mock_blueprint_service(
         crud=mock_blueprint_crud,
         workflow_service=mock_workflow_service,
         integration_service=mock_integration_service,
+        resource_crud=mock_resource_crud,
         revision_handler=mock_revision_handler,
         event_sender=mock_event_sender,
         audit_log_handler=mock_audit_log_handler,
@@ -44,11 +46,20 @@ def mock_blueprint_service(
 
 @pytest.fixture
 def mocked_blueprint(mocked_user, mocked_template):
+    mocked_template.configuration = {"naming_convention": "test-{name}"}
     return Blueprint(
         id=uuid4(),
         name="Test Blueprint",
         description="A test blueprint",
-        templates=[mocked_template],
+        nodes=[
+            BlueprintNode(
+                node_id=mocked_template.id,
+                template_id=mocked_template.id,
+                template=mocked_template,
+                position=0,
+                is_external=False,
+            )
+        ],
         wiring=[],
         default_variables={},
         configuration={},

@@ -24,7 +24,7 @@ def mock_resource_crud():
     crud.session.execute = AsyncMock()
     crud.get_by_id = AsyncMock()
     crud.get_all = AsyncMock()
-    crud.count = AsyncMock()
+    crud.count = AsyncMock(return_value=0)
     crud.create = AsyncMock()
     crud.update = AsyncMock()
     crud.patch = AsyncMock()

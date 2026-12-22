@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { Control, useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 
+import { SelectedResource } from "../../common/components/dialogs/CascadeActionDialog";
 import { WiringRule } from "../../common/components/viewers/Wiring/types";
 import { useConfig } from "../../common/context/ConfigContext";
 import CreatePageContainer from "../../common/CreatePageContainer";
@@ -15,11 +16,12 @@ import { Button } from "../../ui";
 import { BlueprintFormFields } from "../components/BlueprintFormFields";
 import { CREATE_BLUEPRINT_MUTATION, GqlBlueprint } from "../graphql";
 import { useBlueprintForm } from "../hooks/useBlueprintForm";
+import { fromNodeWiring, toNodes } from "../nodes";
 import { BlueprintCreateRequest } from "../types";
 
 /** Router state to open the page with templates already selected. */
 export interface BlueprintCreatePrefill {
-  templateIds?: string[];
+  resources?: SelectedResource[];
   name?: string;
 }
 
@@ -39,7 +41,6 @@ export const BlueprintCreatePage = () => {
     defaultValues: {
       name: "",
       description: "",
-      templateIds: [],
       externalTemplateIds: [],
       wiring: [],
       defaultVariables: {},
@@ -62,8 +63,7 @@ export const BlueprintCreatePage = () => {
     prefilledRef.current = true;
     const prefill = locationState;
     if (prefill?.name) setValue("name", prefill.name);
-    if (prefill?.templateIds?.length)
-      void prefillTemplates(prefill.templateIds);
+    if (prefill?.resources?.length) void prefillTemplates(prefill.resources);
   }, [locationState, prefillTemplates, setValue]);
 
   const onSubmit = useCallback(
@@ -79,14 +79,17 @@ export const BlueprintCreatePage = () => {
       const input = {
         name: data.name,
         description: data.description,
-        templateIds: data.templateIds,
+        nodes: toNodes(form.selectedTemplates),
         externalTemplateIds: form.externalTemplates.map((t) => t.id),
-        wiring: templateWiring,
+        wiring: fromNodeWiring(templateWiring, form.selectedTemplates),
         defaultVariables: data.defaultVariables,
         configuration: {
           ...data.configuration,
           constants: form.constants,
-          constant_wires: constantWiring,
+          constant_wires: fromNodeWiring(
+            constantWiring,
+            form.selectedTemplates,
+          ),
         },
         labels: data.labels,
       };
@@ -106,7 +109,14 @@ export const BlueprintCreatePage = () => {
           notifyError(error);
         });
     },
-    [ikApi, navigate, linkPrefix, form.externalTemplates, form.constants],
+    [
+      ikApi,
+      navigate,
+      linkPrefix,
+      form.externalTemplates,
+      form.constants,
+      form.selectedTemplates,
+    ],
   );
 
   return (
@@ -140,6 +150,7 @@ export const BlueprintCreatePage = () => {
         onConstantDefaultValueUpdate={form.handleConstantDefaultValueUpdate}
         onTemplateAdd={form.handleTemplateAdd}
         onTemplateRemove={form.handleTemplateRemove}
+        onTemplateRename={form.handleTemplateRename}
         onWiringChange={(newWiring: WiringRule[]) =>
           setValue("wiring", newWiring)
         }
