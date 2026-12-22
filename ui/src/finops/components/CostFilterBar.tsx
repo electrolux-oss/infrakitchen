@@ -1,5 +1,6 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { SavedViewToggle } from "../../common/components/filter_panel/SavedViewToggle";
 import {
   Button,
   MenuItem,
@@ -41,6 +42,40 @@ function FilterField({
   );
 }
 
+const SEARCH_MIN_OPTIONS = 6;
+
+function MenuSearch({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  // the menu moves focus to its first item after mounting; take it back
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => ref.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <input
+      ref={ref}
+      type="search"
+      value={value}
+      placeholder="Search…"
+      aria-label="Search options"
+      className="mt-1 h-8 w-full rounded-md border border-divider bg-transparent px-2 text-body2 outline-none focus:border-grey-800"
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        // keep the space bar and typing out of the menu's item handling
+        if (!["ArrowDown", "Escape", "Tab"].includes(event.key)) {
+          event.stopPropagation();
+        }
+      }}
+    />
+  );
+}
+
 function MultiFilter({
   label,
   value,
@@ -52,7 +87,12 @@ function MultiFilter({
   options: { value: string; label: string; icon?: ReactNode }[];
   onChange: (value: string[]) => void;
 }) {
+  const [search, setSearch] = useState("");
   if (!options.length) return null;
+  const query = search.trim().toLowerCase();
+  const visible = query
+    ? options.filter((option) => option.label.toLowerCase().includes(query))
+    : options;
   // no selection means no filter, which the list shows as everything ticked
   const allValues = options.map((option) => option.value);
   const isAll = value.length === 0 || value.length === options.length;
@@ -67,6 +107,7 @@ function MultiFilter({
       aria-label={label}
       menuClassName="w-72"
       displayEmpty
+      onClose={() => setSearch("")}
       value={ticked}
       onChange={(event) => emit(event.target.value as string[])}
       renderValue={(selected) =>
@@ -111,8 +152,16 @@ function MultiFilter({
             }}
           />
         </label>
+        {options.length >= SEARCH_MIN_OPTIONS ? (
+          <MenuSearch value={search} onChange={setSearch} />
+        ) : null}
       </li>
-      {options.map((option) => (
+      {visible.length === 0 ? (
+        <li role="none" className="px-3 py-2 text-caption text-fg-muted">
+          No matches
+        </li>
+      ) : null}
+      {visible.map((option) => (
         <MenuItem
           key={option.value}
           value={option.value}
@@ -170,6 +219,12 @@ export function CostFilterBar({
     updateParam,
     clearFilters,
     selectPreset,
+    hasSavedView,
+    isSavedView,
+    hasUnsavedView,
+    saveView,
+    clearSavedView,
+    restoreView,
   } = state;
 
   // Each filter only offers what fits the others' selections, through the
@@ -227,6 +282,19 @@ export function CostFilterBar({
       if (kept.length !== next[other].length) updateParam(other, kept);
     }
   };
+
+  const savedViewActions = (
+    <div className="ml-auto">
+      <SavedViewToggle
+        hasSaved={hasSavedView}
+        isSaved={isSavedView}
+        hasUnsaved={hasUnsavedView}
+        onSave={saveView}
+        onUnsave={clearSavedView}
+        onRestore={restoreView}
+      />
+    </div>
+  );
 
   return (
     <>
@@ -339,7 +407,7 @@ export function CostFilterBar({
         </Tooltip>
       </div>
       <FilterField label="Filters">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
           <MultiFilter
             label="Providers"
             value={filters.providers}
@@ -386,6 +454,7 @@ export function CostFilterBar({
             </Button>
           ) : null}
           {loading ? <Spinner size={20} /> : null}
+          {savedViewActions}
         </div>
       </FilterField>
     </>
