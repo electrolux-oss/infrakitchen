@@ -26,5 +26,9 @@
   {
     "name": "AI Assist",
     "enabled": false
+  },
+  {
+    "name": "Observed Graph",
+    "enabled": false
   }
 ]

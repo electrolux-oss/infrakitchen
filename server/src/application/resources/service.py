@@ -1121,6 +1121,9 @@ class ResourceService:
             await self.resource_temp_state_handler.delete_by_resource_id(resource_id=existing_resource.id)
 
         await self.favorite_service.delete_all_by_component(component_type="resource", component_id=resource_id)
+        from application.observed_graph.dependencies import get_observed_graph_service
+
+        await get_observed_graph_service(self.crud.session).clear_unit("resource", existing_resource.id)
 
         await delete_entity(existing_resource)
         await self.audit_log_handler.create_log(

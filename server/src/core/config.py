@@ -120,6 +120,7 @@ class InfrakitchenConfig(metaclass=SingletonMeta):
     mcp: bool = False
     finops: bool = False
     ai_assist: bool = False
+    observed_graph: bool = False
     server_version: str = BUILD_INFO["version"]
     git_commit: str = BUILD_INFO["git_commit"]
     git_commit_short: str = BUILD_INFO["git_commit_short"]
