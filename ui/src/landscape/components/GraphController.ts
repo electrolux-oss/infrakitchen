@@ -15,7 +15,7 @@ import { nodeIconSvg } from "./nodeIcons";
 
 type Callbacks = Pick<
   GraphProps,
-  "onHover" | "onSelect" | "onZoomChange" | "minZoom" | "maxZoom"
+  "onHover" | "onSelect" | "onExpand" | "onZoomChange" | "minZoom" | "maxZoom"
 >;
 
 export interface ViewState {
@@ -357,6 +357,11 @@ export class GraphController {
     };
     canvas.addEventListener("pointerup", (e) => release(e, false));
     canvas.addEventListener("pointercancel", (e) => release(e, true));
+    canvas.addEventListener("dblclick", (e) => {
+      const { x, y } = local(e);
+      const id = this.pick(x, y);
+      if (id) this.callbacks.onExpand?.(id);
+    });
     canvas.addEventListener("pointerleave", () => {
       if (this.drag || this.hoverId === null) return;
       this.hoverId = null;

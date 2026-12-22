@@ -71,6 +71,7 @@ class ResourceDriftTask(ResourceTask):
             await self.save_failure(error)
             raise ExitWithoutSave(error) from e
 
+        await self.capture_observed_graph()
         await self.clean_workspace()
         resource_id = self.resource_instance.id
         status = DriftStatus.DRIFTED if result.summary["drifted"] else DriftStatus.IN_SYNC

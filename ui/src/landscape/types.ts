@@ -65,6 +65,7 @@ export interface GqlLandscapeService extends GqlLandscapeProject {
 export type NodeKind =
   | "project"
   | "resource"
+  | "cloud_object"
   | "service"
   | "repository"
   | "template"
@@ -134,6 +135,7 @@ export const CATEGORIES: { key: Category; label: string; color: string }[] = [
   },
   { key: "project", label: "Project", color: "hsl(280, 60%, 55%)" },
   { key: "resource", label: "Resource", color: "hsl(215, 80%, 55%)" },
+  { key: "cloud_object", label: "Cloud Piece", color: "hsl(172, 65%, 45%)" },
   { key: "service", label: "Service", color: "hsl(150, 55%, 42%)" },
   { key: "template", label: "Template", color: "hsl(340, 70%, 58%)" },
 ];
@@ -145,6 +147,7 @@ export const CATEGORY_COLOR = Object.fromEntries(
 export const ENTITY_TYPE: Record<NodeKind, string> = {
   project: "project",
   resource: "resource",
+  cloud_object: "resource",
   service: "service",
   repository: "source_code",
   template: "template",

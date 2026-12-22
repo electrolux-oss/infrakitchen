@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import shutil
@@ -6,6 +7,11 @@ import tempfile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.integrations.model import IntegrationDTO
+from application.observed_graph.service import (
+    OBSERVED_GRAPH_CAPTURE_TIMEOUT_SECONDS,
+    capture_unit_snapshot_isolated,
+    is_observed_graph_enabled,
+)
 from application.executors.crud import ExecutorCRUD
 from application.executors.service import ExecutorService
 from application.secrets.model import SecretDTO
@@ -232,10 +238,37 @@ class ExecutorTask:
             await self.tf_client.init_tf_workspace()
 
     async def post_create_task_run(self):
-        pass
+        await self.capture_observed_graph()
+
+    async def capture_observed_graph(self) -> None:
+        """Capture the latest observed graph snapshot in an isolated session; never fails the parent task."""
+        if self.source_code_instance is None:
+            return
+        iac_tool = self.source_code_instance.source_code_language
+        if iac_tool != "opentofu" or self.tf_client is None:
+            return
+        try:
+            async with asyncio.timeout(OBSERVED_GRAPH_CAPTURE_TIMEOUT_SECONDS):
+                if not await is_observed_graph_enabled():
+                    return
+                raw_state = await self.tf_client.show_state_json()
+                await capture_unit_snapshot_isolated(
+                    unit_kind="executor",
+                    unit_id=self.executor_instance.id,
+                    iac_tool=iac_tool,
+                    raw_state=raw_state,
+                )
+        except TimeoutError:
+            logger.warning(
+                "Observed graph capture timed out after %ss on executor %s",
+                OBSERVED_GRAPH_CAPTURE_TIMEOUT_SECONDS,
+                self.executor_instance.id,
+            )
+        except Exception as exc:
+            logger.warning("Failed to pull state for observed graph on executor %s: %s", self.executor_instance.id, exc)
 
     async def post_destroy_task_run(self):
-        pass
+        await self.capture_observed_graph()
 
     async def clean_workspace(self):
         if self.workspace_path is not None:

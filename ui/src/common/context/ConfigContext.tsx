@@ -117,6 +117,7 @@ export const ConfigProvider = ({
             services
             finops
             aiAssist
+            observedGraph
             cloudProviderRegistry
             gitProviderRegistry
             notificationProviderRegistry
@@ -153,6 +154,7 @@ export const ConfigProvider = ({
         services: gql.services,
         finops: gql.finops,
         ai_assist: gql.aiAssist,
+        observed_graph: gql.observedGraph,
         cloud_provider_registry: gql.cloudProviderRegistry,
         git_provider_registry: gql.gitProviderRegistry,
         container_registry_provider_registry:
