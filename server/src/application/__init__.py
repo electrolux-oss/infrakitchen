@@ -12,6 +12,7 @@ from .source_code_versions import (
 from .resources import Outputs, ResourceDTO, Variables
 from .common import DependencyConfig, DependencyTag
 from .general_settings.model import GeneralSettings
+from .observed_graph.model import ObservedUnitObject, ObservedUnitSnapshot
 from .resource_drifts.model import DriftSettings, ResourceDrift
 from .resource_temp_state.model import ResourceTempState
 from .storages import StorageDTO
@@ -48,6 +49,8 @@ __all__ = [
     "ResourceDTO",
     "DriftSettings",
     "GeneralSettings",
+    "ObservedUnitObject",
+    "ObservedUnitSnapshot",
     "ResourceDrift",
     "ResourceTempState",
     "SourceCodeDTO",
