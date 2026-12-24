@@ -25,11 +25,21 @@ import {
   transformValidationRulesByVariable,
   VALIDATION_RULES_BY_VARIABLE_FIELDS,
 } from "../../../validation_rules/graphql";
-import { GqlResource, RESOURCE_VARIABLE_SCHEMA_QUERY } from "../../graphql";
+import {
+  GqlResource,
+  RESOURCE_TEMPLATE_INPUT_SOURCES_QUERY,
+  RESOURCE_VARIABLE_SCHEMA_QUERY,
+} from "../../graphql";
 import { ResourceVariableSchema, VariableInput } from "../../types";
 import { buildValidationRuleMaps } from "../../utils/validationRules";
 
 import { ResourceVariableForm } from "./ResourceVariablesForm";
+import {
+  groupReferencesByParent,
+  SourceParentBox,
+  SourceReference,
+  TemplateAncestor,
+} from "./SourceParentBox";
 
 interface VariablesFormData {
   variables: VariableInput[];
@@ -178,7 +188,10 @@ export const ResourceVariablesEditDialog = ({
 
           return {
             name: schemaVariable.name,
-            value: savedVariable ? savedVariable.value : schemaVariable.value,
+            value:
+              savedVariable && !schemaVariable.inheritedFrom
+                ? savedVariable.value
+                : schemaVariable.value,
             sensitive: schemaVariable.sensitive,
             type: schemaVariable.type,
             description: schemaVariable.description,
@@ -311,9 +324,148 @@ export const ResourceVariablesEditDialog = ({
     notifyError(new Error("Please fill in all required fields"));
   }, []);
 
+  const [inputSources, setInputSources] = useState<{
+    references: SourceReference[];
+    ancestors: TemplateAncestor[];
+  }>({ references: [], ancestors: [] });
+  const templateId = resource.template?.id;
+  useEffect(() => {
+    if (!open || !templateId) return;
+    let cancelled = false;
+    ikApi
+      .graphqlRequest<{
+        templatePorts: {
+          template: { id: string };
+          references: SourceReference[];
+          ancestors: TemplateAncestor[];
+        }[];
+      }>(RESOURCE_TEMPLATE_INPUT_SOURCES_QUERY, { templateIds: [templateId] })
+      .then(({ templatePorts }) => {
+        if (cancelled) return;
+        const ports = templatePorts.find(
+          (item) => String(item.template.id) === String(templateId),
+        );
+        setInputSources({
+          references: ports?.references ?? [],
+          ancestors: ports?.ancestors ?? [],
+        });
+      })
+      .catch(notifyError);
+    return () => {
+      cancelled = true;
+    };
+  }, [ikApi, open, templateId]);
+
+  const sourceGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { templateName: string; resourceNames: string[] }
+    >();
+    for (const parent of resource.parents ?? []) {
+      const parentTemplateId = parent.template?.id;
+      if (!parentTemplateId) continue;
+      const group = groups.get(String(parentTemplateId)) ?? {
+        templateName: parent.template?.name ?? parent.name,
+        resourceNames: [],
+      };
+      group.resourceNames.push(parent.name);
+      groups.set(String(parentTemplateId), group);
+    }
+    const referencesByParent = groupReferencesByParent(
+      inputSources.references,
+      inputSources.ancestors,
+      [...groups.keys()],
+      new Set(schema.map((variable) => variable.name)),
+    );
+    return [...groups.entries()]
+      .map(([parentTemplateId, group]) => ({
+        ...group,
+        templateId: parentTemplateId,
+        references: referencesByParent[parentTemplateId] ?? [],
+      }))
+      .filter((group) => group.references.length > 0)
+      .sort((left, right) =>
+        left.templateName.localeCompare(right.templateName),
+      );
+  }, [resource.parents, inputSources, schema]);
+
+  const sourcedInputs = useMemo(
+    () =>
+      new Set(
+        sourceGroups.flatMap((group) =>
+          group.references.map((reference) => reference.inputConfigName),
+        ),
+      ),
+    [sourceGroups],
+  );
+
+  const savedValueByName = useMemo(
+    () =>
+      Object.fromEntries(
+        savedVariables.map((variable) => [variable.name, variable.value]),
+      ) as Record<string, unknown>,
+    [savedVariables],
+  );
+
+  const renderField = (
+    field: (typeof fields)[number],
+    index: number,
+    inheritedVia?: string,
+  ) => {
+    const variableStatus = variableStatusByName[field.name];
+    const schemaVariable = schemaObject[field.name] || {
+      name: field.name,
+      type: field.type || "string",
+      description: field.description || "",
+      options: [],
+      required: false,
+      restricted: false,
+      sensitive: field.sensitive || false,
+      frozen: false,
+      unique: false,
+      value: field.value ?? null,
+      index,
+    };
+    const hasSavedValue =
+      !!schemaVariable.inheritedFrom &&
+      Object.prototype.hasOwnProperty.call(savedValueByName, field.name);
+
+    return (
+      <ResourceVariableForm
+        key={field.id}
+        index={index}
+        edit_mode={!allowFrozenVariableChanges}
+        variable={schemaVariable}
+        inheritedVia={inheritedVia}
+        savedValue={
+          hasSavedValue ? { value: savedValueByName[field.name] } : undefined
+        }
+        status={variableStatus}
+        validationSummary={
+          variableStatus === "deleted"
+            ? null
+            : validationRuleSummaryByVariable[field.name] || null
+        }
+        validationRule={
+          variableStatus === "deleted"
+            ? null
+            : validationRuleByVariable[field.name] || null
+        }
+      />
+    );
+  };
+
+  const otherFields = fields
+    .map((field, index) => ({ field, index }))
+    .filter(
+      ({ field }) =>
+        variableStatusByName[field.name] === "deleted" ||
+        !sourcedInputs.has(field.name),
+    );
+
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Edit Input Variables</DialogTitle>
+      <DialogTitle>Edit Configuration</DialogTitle>
       <DialogContent>
         <div className="mt-2 mb-6">
           <p className="m-0 mb-2 text-body2 text-fg-muted">
@@ -367,44 +519,43 @@ export const ResourceVariablesEditDialog = ({
           <FormProvider {...methods}>
             {(schema.length > 0 || fields.length > 0) && (
               <div>
-                {fields.map((field, index) =>
-                  (() => {
-                    const variableStatus = variableStatusByName[field.name];
-                    const schemaVariable = schemaObject[field.name] || {
-                      name: field.name,
-                      type: field.type || "string",
-                      description: field.description || "",
-                      options: [],
-                      required: false,
-                      restricted: false,
-                      sensitive: field.sensitive || false,
-                      frozen: false,
-                      unique: false,
-                      value: field.value ?? null,
-                      index,
-                    };
-
-                    return (
-                      <ResourceVariableForm
-                        key={field.id}
-                        index={index}
-                        edit_mode={!allowFrozenVariableChanges}
-                        variable={schemaVariable}
-                        status={variableStatus}
-                        validationSummary={
-                          variableStatus === "deleted"
-                            ? null
-                            : validationRuleSummaryByVariable[field.name] ||
-                              null
-                        }
-                        validationRule={
-                          variableStatus === "deleted"
-                            ? null
-                            : validationRuleByVariable[field.name] || null
-                        }
-                      />
-                    );
-                  })(),
+                {sourceGroups.map((group) => (
+                  <SourceParentBox
+                    key={group.templateId}
+                    templateName={group.templateName}
+                    references={group.references}
+                    picker={
+                      <p className="m-0 text-body2 text-fg">
+                        <span className="text-fg-muted">Resource: </span>
+                        {group.resourceNames.join(", ")}
+                      </p>
+                    }
+                  >
+                    {fields.map((field, index) => {
+                      if (variableStatusByName[field.name] === "deleted") {
+                        return null;
+                      }
+                      const reference = group.references.find(
+                        (item) => item.inputConfigName === field.name,
+                      );
+                      if (!reference) return null;
+                      return renderField(
+                        field,
+                        index,
+                        reference.sourceTemplateName
+                          ? group.resourceNames.join(", ")
+                          : undefined,
+                      );
+                    })}
+                  </SourceParentBox>
+                ))}
+                {sourceGroups.length > 0 && otherFields.length > 0 && (
+                  <p className="m-0 mb-1.5 text-subtitle2 font-semibold text-fg">
+                    Input Variables
+                  </p>
+                )}
+                {otherFields.map(({ field, index }) =>
+                  renderField(field, index),
                 )}
               </div>
             )}

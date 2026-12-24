@@ -606,8 +606,10 @@ class ResourceService:
                         raise EntityWrongState("Storage is not provisioned")
 
             # validate configuration variables
-            if resource.source_code_version_id:
-                source_code_version_id = resource.source_code_version_id
+            source_code_version_id = resource.source_code_version_id or (
+                existing_resource.source_code_version_id if "variables" in resource.model_fields_set else None
+            )
+            if source_code_version_id:
                 source_code_version = await self.service_source_code_version.get_by_id(source_code_version_id)
                 if source_code_version is None:
                     raise ValueError("Invalid source_code version ID")
@@ -1236,6 +1238,8 @@ class ResourceService:
 
         project = await self.project_service.crud.get_by_id(project_id) if project_id else None
         project_dependency_config = project.dependency_config if project is not None else []
+        project_dependency_tags = project.dependency_tags if project is not None else []
+        project_name = project.name if project is not None else None
 
         validation_rules_map = await self.validation_rule_service.get_rules_map_for_template(
             template_id=resource_scv.template.id
@@ -1248,6 +1252,8 @@ class ResourceService:
                 [],
                 validation_rules_map,
                 project_dependency_config=project_dependency_config,
+                project_dependency_tags=project_dependency_tags,
+                project_name=project_name,
             )
 
         parents_lists: list[list[ResourceWithConfigs]] = await asyncio.gather(
@@ -1274,6 +1280,8 @@ class ResourceService:
             parent_scvs,
             validation_rules_map,
             project_dependency_config=project_dependency_config,
+            project_dependency_tags=project_dependency_tags,
+            project_name=project_name,
         )
         return sorted(schema, key=lambda item: item.index)
 

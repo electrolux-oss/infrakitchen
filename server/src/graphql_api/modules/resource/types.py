@@ -134,6 +134,19 @@ class ValidationRuleResponseType:
 
 
 @strawberry.type
+class DependencySourceType:
+    kind: str
+    name: str
+
+
+@strawberry.type
+class InheritedTagType:
+    name: str
+    value: strawberry.scalars.JSON | None
+    source: DependencySourceType
+
+
+@strawberry.type
 class ResourceVariableSchemaType:
     name: str
     type: str
@@ -144,6 +157,9 @@ class ResourceVariableSchemaType:
     unique: bool
     sensitive: bool
     restricted: bool
+    inherited_from: str | None
+    config_source: DependencySourceType | None
+    inherited_tags: list[InheritedTagType]
     value: strawberry.scalars.JSON | None
     index: int
     validation_rules: list[ValidationRuleResponseType]

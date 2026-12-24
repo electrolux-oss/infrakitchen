@@ -1,8 +1,9 @@
 import logging
 from collections import defaultdict
 from collections.abc import Sequence
+import json
 import re
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import UUID
 
 
@@ -11,7 +12,9 @@ from application.projects.functions import merge_project_permissions
 from application.projects.model import Project
 from application.resources.model import Resource
 from application.resources.schema import (
+    DependencySource,
     DependencyType,
+    InheritedTag,
     ResourceCreate,
     ResourceResponse,
     ResourceVariableSchema,
@@ -228,14 +231,39 @@ def merge_tags_or_configs(tags: Sequence[DependencyType], *args: Sequence[Depend
     return result
 
 
-def get_merged_dependency_config(parents: list[ResourceWithConfigs]) -> dict[str, Any]:
-    parsed_config: dict[str, Any] = {}
+def _inherited_items(items: Sequence[Any] | None, skip_none: bool) -> list[tuple[str, Any]]:
+    result: list[tuple[str, Any]] = []
+    for item in items or []:
+        if isinstance(item, dict):
+            inherited, name, value = item.get("inherited_by_children", False), item.get("name"), item.get("value")
+        else:
+            inherited = getattr(item, "inherited_by_children", False)
+            name, value = getattr(item, "name", None), getattr(item, "value", None)
+        if inherited and name is not None and not (skip_none and value is None):
+            result.append((name, value))
+    return result
+
+
+def merge_dependencies_with_sources(
+    parents: list[ResourceWithConfigs],
+    project_items: Sequence[Any] | None,
+    field: Literal["dependency_config", "dependency_tags"],
+    project_name: str | None = None,
+) -> dict[str, tuple[Any, DependencySource]]:
+    """
+    Merges the project's items (lowest priority), then each parent's, keeping where every value came from.
+    Only items marked inherited_by_children are passed down; config items without a value are skipped.
+    """
+    skip_none = field == "dependency_config"
+    merged: dict[str, tuple[Any, DependencySource]] = {}
+    project_source = DependencySource(kind="project", name=project_name or "project")
+    for name, value in _inherited_items(project_items, skip_none):
+        merged[name] = (value, project_source)
     for parent in parents:
-        if not parent.dependency_config:
-            continue
-        dependency_config = [config for config in parent.dependency_config if config.inherited_by_children is True]
-        parsed_config.update({config.name: config.value for config in dependency_config if config.value is not None})
-    return parsed_config
+        parent_source = DependencySource(kind="resource", name=parent.name)
+        for name, value in _inherited_items(getattr(parent, field), skip_none):
+            merged[name] = (value, parent_source)
+    return merged
 
 
 def get_merged_tags_with_project(
@@ -245,34 +273,11 @@ def get_merged_tags_with_project(
     """
     Retrieves and merges tags from the project (lowest priority), then parent resources.
     Project tags act as defaults that parent resource tags can override.
-
-    Args:
-        parents: A list of parent resources with their configurations.
-        project_tags: Tags from the project (list of DependencyTag-like dicts or objects).
-
-    Returns:
-        dict[str, str]: A dictionary containing the merged tags.
     """
-    parsed_tags: dict[str, str] = {}
-
-    # Project tags as lowest-priority defaults
-    if project_tags:
-        for tag in project_tags:
-            if hasattr(tag, "inherited_by_children"):
-                if tag.inherited_by_children:
-                    parsed_tags[tag.name] = tag.value
-            elif isinstance(tag, dict):
-                if tag.get("inherited_by_children", False):
-                    parsed_tags[tag["name"]] = tag["value"]
-
-    # Parent resource tags override project tags
-    for parent in parents:
-        if not parent.dependency_tags:
-            continue
-        dependency_tags = [tag for tag in parent.dependency_tags if tag.inherited_by_children is True]
-        parsed_tags.update({tag.name: tag.value for tag in dependency_tags})
-
-    return parsed_tags
+    return {
+        name: value
+        for name, (value, _) in merge_dependencies_with_sources(parents, project_tags, "dependency_tags").items()
+    }
 
 
 def get_merged_dependency_config_with_project(
@@ -283,19 +288,12 @@ def get_merged_dependency_config_with_project(
     Retrieves config from the project (lowest priority), then parent resources.
     Project config acts as defaults that parent resource config can override.
     """
-    parsed_config: dict[str, Any] = {}
-
-    if project_dependency_config:
-        for config in project_dependency_config:
-            if hasattr(config, "inherited_by_children"):
-                if config.inherited_by_children and config.value is not None:
-                    parsed_config[config.name] = config.value
-            elif isinstance(config, dict):
-                if config.get("inherited_by_children", False) and config.get("value") is not None:
-                    parsed_config[config["name"]] = config["value"]
-
-    parsed_config.update(get_merged_dependency_config(parents))
-    return parsed_config
+    return {
+        name: value
+        for name, (value, _) in merge_dependencies_with_sources(
+            parents, project_dependency_config, "dependency_config"
+        ).items()
+    }
 
 
 async def add_resource_parent_policy(
@@ -354,6 +352,8 @@ def get_resource_variable_schema(
     parent_scvs: list[SourceCodeVersionWithConfigs],
     validation_rules_map: dict[str, list[ValidationRuleResponse]] | None = None,
     project_dependency_config: list[Any] | None = None,
+    project_dependency_tags: list[Any] | None = None,
+    project_name: str | None = None,
 ) -> list[ResourceVariableSchema]:
     """
     Retrieves the schema for the resource variables.
@@ -399,6 +399,14 @@ def get_resource_variable_schema(
     for ref in scv_template_references:
         refs_by_output[ref.output_config_name].append(ref)
 
+    for parent in parents:
+        for ref in scv_template_references:
+            if ref.reference_template_id != parent.template_id:
+                continue
+            variable = schema_by_name.get(ref.input_config_name)
+            if variable is not None:
+                variable.inherited_from = parent.name
+
     # Set default values from referenced parent resources.
     for parent in parents:
         if not parent.source_code_version_id:
@@ -418,12 +426,24 @@ def get_resource_variable_schema(
                         variable = schema_by_name.get(ref.input_config_name)
                         if variable is not None:
                             variable.value = output_value
+                            variable.inherited_from = parent.name
 
     # set default values from project dependency config first, then parent dependency configs
-    config_map = get_merged_dependency_config_with_project(parents, project_dependency_config)
+    config_map = merge_dependencies_with_sources(parents, project_dependency_config, "dependency_config", project_name)
     for variable in schema:
         if variable.name in config_map:
-            variable.value = config_map[variable.name]
+            value, variable.config_source = config_map[variable.name]
+            variable.value = coerce_config_value(variable.type, value)
+            variable.inherited_from = None
+
+    tags_variable = schema_by_name.get("tags")
+    if tags_variable is not None:
+        tags_variable.inherited_tags = [
+            InheritedTag(name=name, value=value, source=source)
+            for name, (value, source) in merge_dependencies_with_sources(
+                parents, project_dependency_tags, "dependency_tags", project_name
+            ).items()
+        ]
 
     return schema
 
@@ -445,6 +465,18 @@ def validate_variable_against_rules(variable_from_schema: ResourceVariableSchema
             )
 
 
+def check_inherited_value_present(variable_from_schema: ResourceVariableSchema) -> None:
+    if (
+        variable_from_schema.inherited_from is not None
+        and variable_from_schema.required
+        and variable_from_schema.value is None
+    ):
+        raise ValueError(
+            f"Variable '{variable_from_schema.name}' takes its value from {variable_from_schema.inherited_from}, "
+            "which has no value for it yet."
+        )
+
+
 # check_required_variables and check_variable_type functions are used to validate the resource variables
 def check_required_variables(variable_from_schema: ResourceVariableSchema, value: Any) -> None:
     if variable_from_schema.required and value is None:
@@ -455,6 +487,29 @@ def check_required_variables(variable_from_schema: ResourceVariableSchema, value
         raise ValueError(f"Variable '{variable_from_schema.name}' is required but provided an empty object.")
     if variable_from_schema.type == "array" and value == []:
         raise ValueError(f"Variable '{variable_from_schema.name}' is required but provided an empty array.")
+
+
+def coerce_config_value(variable_type: str, value: Any) -> Any:
+    """Dependency config values are stored as strings; convert one to the input's type when it parses cleanly."""
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    try:
+        if variable_type == "number":
+            return int(text)
+        if variable_type == "float":
+            return float(text)
+        if variable_type == "boolean":
+            if text.lower() in ("true", "false"):
+                return text.lower() == "true"
+            return value
+        if variable_type in ("array", "object"):
+            parsed = json.loads(text)
+            expected = list if variable_type == "array" else dict
+            return parsed if isinstance(parsed, expected) else value
+    except ValueError:
+        return value
+    return value
 
 
 def check_variable_type(variable: ResourceVariableSchema, value: Any) -> bool:
@@ -518,8 +573,9 @@ async def validate_resource_variables_on_create(
 
         resource_variable = resource_variables_dict.get(variable.name)
 
-        if variable.restricted:
+        if variable.restricted or variable.inherited_from is not None:
             # If the variable is restricted, we do not allow changes and keep the original value
+            check_inherited_value_present(variable)
             validate_variable_against_rules(variable, variable.value)
             variables.append(
                 Variables(
@@ -613,8 +669,17 @@ async def update_resource_variables_on_patch(
         patched_variable.type = variable.type
         patched_variable.sensitive = variable.sensitive
 
-        if variable.restricted:
+        if variable.restricted or variable.inherited_from is not None:
             # If the variable is restricted, we do not allow changes and keep the original value
+            if (
+                variable.inherited_from is not None
+                and variable.frozen
+                and not allow_frozen_variable_changes
+                and resource_variable
+                and resource_variable.value != variable.value
+            ):
+                raise ValueError(f"Variable '{variable.name}' is frozen and cannot take the parent's new value.")
+            check_inherited_value_present(variable)
             validate_variable_against_rules(variable, variable.value)
             variables.append(
                 Variables(
