@@ -338,7 +338,14 @@ async def add_resource_parent_subscriptions(
 
     subscription_filter = {"entity_id__in": [f"{parent_id}" for parent_id in parent_ids], "entity_type": "resource"}
     parent_subscriptions = await subscription_service.get_all(filter=subscription_filter)
+    existing_subscriptions = await subscription_service.get_all(
+        filter={"entity_id": f"{resource_id}", "entity_type": "resource"}
+    )
+    subscribed_user_ids = {str(subscription.user_id) for subscription in existing_subscriptions}
     for parent_subscription in parent_subscriptions:
+        if str(parent_subscription.user_id) in subscribed_user_ids:
+            continue
+        subscribed_user_ids.add(str(parent_subscription.user_id))
         await subscription_service.create(
             entity_id=resource_id,
             entity_type="resource",

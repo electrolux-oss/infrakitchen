@@ -225,6 +225,7 @@ class ResourceUpdate(BaseModel):
     dependency_tags: list[DependencyTag] | None = Field(default=None)
     dependency_config: list[DependencyConfig] | None = Field(default=None)
     labels: list[str] | None = Field(default=None)
+    parents: list[uuid.UUID] | None = Field(default=None)
     workspace_id: OptionalUUID = Field(
         default=cast(Any, MISSING),
     )

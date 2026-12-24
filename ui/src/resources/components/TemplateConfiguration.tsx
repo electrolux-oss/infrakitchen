@@ -110,10 +110,17 @@ export const ResourceVariablesEditor = ({
   const { saveField } = useResourceFieldEditor(resource);
 
   const handleVariablesSave = useCallback(
-    async (variables: VariableInput[], sourceCodeVersionId?: string | null) => {
+    async (
+      variables: VariableInput[],
+      sourceCodeVersionId?: string | null,
+      parentIds?: string[],
+    ) => {
       const input: ResourceUpdateFieldInput = { variables };
       if (sourceCodeVersionId !== undefined) {
         input.sourceCodeVersionId = sourceCodeVersionId;
+      }
+      if (parentIds !== undefined) {
+        input.parents = parentIds;
       }
       await saveField(input);
     },

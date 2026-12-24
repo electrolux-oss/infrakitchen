@@ -28,14 +28,20 @@ import {
 import { GqlResource, RESOURCE_VARIABLE_SCHEMA_QUERY } from "../../graphql";
 import { ResourceVariableSchema, VariableInput } from "../../types";
 import { buildValidationRuleMaps } from "../../utils/validationRules";
+import { ResourceParentsEditor } from "../ResourceParentsEditor";
 
-import { ResourceVariableForm } from "./ResourceVariablesForm";
+import { ResourceVariableForm, VariableStatus } from "./ResourceVariablesForm";
 
 interface VariablesFormData {
   variables: VariableInput[];
 }
 
-type VariableStatus = "existing" | "new" | "deleted";
+const sameValue = (left: unknown, right: unknown) =>
+  JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+
+const sameIds = (left: string[], right: string[]) =>
+  left.length === right.length &&
+  [...left].sort().join("|") === [...right].sort().join("|");
 
 export interface ResourceVariablesEditDialogProps {
   open: boolean;
@@ -44,6 +50,7 @@ export interface ResourceVariablesEditDialogProps {
   onSave: (
     variables: VariableInput[],
     sourceCodeVersionId?: string | null,
+    parentIds?: string[],
   ) => Promise<void>;
 }
 
@@ -60,6 +67,9 @@ export const ResourceVariablesEditDialog = ({
   const [loadingSchema, setLoadingSchema] = useState(false);
   const [variableStatusByName, setVariableStatusByName] = useState<
     Record<string, VariableStatus>
+  >({});
+  const [previousValueByName, setPreviousValueByName] = useState<
+    Record<string, unknown>
   >({});
   const [validationRuleSummaryByVariable, setValidationRuleSummaryByVariable] =
     useState<Record<string, string>>({});
@@ -114,6 +124,22 @@ export const ResourceVariablesEditDialog = ({
     ],
   );
 
+  const hasPendingParents =
+    pendingChanges !== null &&
+    Object.prototype.hasOwnProperty.call(pendingChanges, "parents");
+
+  const initialParentIds = useMemo(
+    () =>
+      hasPendingParents
+        ? ((pendingChanges?.parents as string[] | null) ?? []).map(String)
+        : (resource.parents ?? []).map((parent) => String(parent.id)),
+    [hasPendingParents, pendingChanges, resource.parents],
+  );
+  const [selectedParentIds, setSelectedParentIds] =
+    useState<string[]>(initialParentIds);
+  const parentsChanged = !sameIds(selectedParentIds, initialParentIds);
+  const [hasStaleParents, setHasStaleParents] = useState(false);
+
   const effectiveVersionId = selectedVersionId;
   const selectedVersion = useMemo(
     () =>
@@ -156,7 +182,10 @@ export const ResourceVariablesEditDialog = ({
   const schemaObject = getSchemaObject(schema);
 
   const reconcileVariables = useCallback(
-    (schemaList: ResourceVariableSchema[]) => {
+    (
+      schemaList: ResourceVariableSchema[],
+      previousSchemaList: ResourceVariableSchema[] | null,
+    ) => {
       const savedByName = savedVariables.reduce(
         (acc, variable) => {
           acc[variable.name] = variable;
@@ -165,20 +194,39 @@ export const ResourceVariablesEditDialog = ({
         {} as Record<string, VariableInput>,
       );
       const schemaByName = getSchemaObject(schemaList);
+      const previousSchemaByName = previousSchemaList
+        ? getSchemaObject(previousSchemaList)
+        : {};
       const statusByName: Record<string, VariableStatus> = {};
+      const previousValues: Record<string, unknown> = {};
 
       const mergedVariables = [...schemaList]
         .sort((left, right) => left.index - right.index)
         .map((schemaVariable) => {
           const savedVariable = savedByName[schemaVariable.name];
+          const previousSchemaVariable =
+            previousSchemaByName[schemaVariable.name];
+          const followsNewParents =
+            !!savedVariable &&
+            !!previousSchemaVariable &&
+            sameValue(savedVariable.value, previousSchemaVariable.value) &&
+            !sameValue(savedVariable.value, schemaVariable.value);
 
-          statusByName[schemaVariable.name] = savedVariable
-            ? "existing"
-            : "new";
+          statusByName[schemaVariable.name] = !savedVariable
+            ? "new"
+            : followsNewParents
+              ? "updated"
+              : "existing";
+          if (followsNewParents) {
+            previousValues[schemaVariable.name] = savedVariable.value;
+          }
 
           return {
             name: schemaVariable.name,
-            value: savedVariable ? savedVariable.value : schemaVariable.value,
+            value:
+              savedVariable && !followsNewParents
+                ? savedVariable.value
+                : schemaVariable.value,
             sensitive: schemaVariable.sensitive,
             type: schemaVariable.type,
             description: schemaVariable.description,
@@ -194,34 +242,43 @@ export const ResourceVariablesEditDialog = ({
         mergedVariables.push(savedVariable);
       });
 
-      return { mergedVariables, statusByName };
+      return { mergedVariables, statusByName, previousValues };
     },
     [getSchemaObject, savedVariables],
   );
 
   const loadSchema = useCallback(
-    async (versionId: string | null) => {
+    async (versionId: string | null, parentIds: string[]) => {
       if (!versionId) return;
 
-      setLoadingSchema(true);
-      try {
+      const fetchSchema = async (ids: string[]) => {
         const { resourceVariableSchema } = await ikApi.graphqlRequest<{
           resourceVariableSchema: ResourceVariableSchema[];
         }>(RESOURCE_VARIABLE_SCHEMA_QUERY, {
           sourceCodeVersionId: versionId,
-          parentResourceIds: resource.parents?.map((p) => p.id) || [],
+          parentResourceIds: ids,
           projectId: resource.project?.id || null,
         });
-        const schemaResponse = resourceVariableSchema.map((variable) => ({
+        return resourceVariableSchema.map((variable) => ({
           ...variable,
           description: variable.description || "",
         }));
+      };
+
+      setLoadingSchema(true);
+      try {
+        const parentsDiffer = !sameIds(parentIds, initialParentIds);
+        const [schemaResponse, previousSchema] = await Promise.all([
+          fetchSchema(parentIds),
+          parentsDiffer ? fetchSchema(initialParentIds) : null,
+        ]);
         setSchema(schemaResponse);
 
-        const { mergedVariables, statusByName } =
-          reconcileVariables(schemaResponse);
+        const { mergedVariables, statusByName, previousValues } =
+          reconcileVariables(schemaResponse, previousSchema);
         reset({ variables: mergedVariables });
         setVariableStatusByName(statusByName);
+        setPreviousValueByName(previousValues);
 
         // Load validation rules
         const templateId = resource.template?.id;
@@ -256,8 +313,8 @@ export const ResourceVariablesEditDialog = ({
     },
     [
       ikApi,
+      initialParentIds,
       reconcileVariables,
-      resource.parents,
       resource.project?.id,
       resource.template?.id,
       reset,
@@ -265,17 +322,18 @@ export const ResourceVariablesEditDialog = ({
   );
 
   useEffect(() => {
+    setSelectedParentIds(initialParentIds);
     if (open) {
       setSelectedVersionId(initialVersionId);
       reset({ variables: savedVariables });
     }
-  }, [initialVersionId, open, reset, savedVariables]);
+  }, [initialParentIds, initialVersionId, open, reset, savedVariables]);
 
   useEffect(() => {
     if (open && effectiveVersionId) {
-      loadSchema(effectiveVersionId);
+      loadSchema(effectiveVersionId, selectedParentIds);
     }
-  }, [open, effectiveVersionId, loadSchema]);
+  }, [open, effectiveVersionId, selectedParentIds, loadSchema]);
 
   const handleSave = useCallback(
     async (data: VariablesFormData) => {
@@ -296,6 +354,7 @@ export const ResourceVariablesEditDialog = ({
         await onSave(
           filteredVariables,
           versionChanged ? selectedVersionId : undefined,
+          parentsChanged ? selectedParentIds : undefined,
         );
         onClose();
       } catch {
@@ -304,7 +363,15 @@ export const ResourceVariablesEditDialog = ({
         setSaving(false);
       }
     },
-    [onSave, onClose, variableStatusByName, versionChanged, selectedVersionId],
+    [
+      onSave,
+      onClose,
+      variableStatusByName,
+      versionChanged,
+      selectedVersionId,
+      parentsChanged,
+      selectedParentIds,
+    ],
   );
 
   const handleInvalid = useCallback(() => {
@@ -313,9 +380,23 @@ export const ResourceVariablesEditDialog = ({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Edit Input Variables</DialogTitle>
+      <DialogTitle>Edit Configuration</DialogTitle>
       <DialogContent>
         <div className="mt-2 mb-6">
+          <p className="m-0 mb-2 text-body2 text-fg-muted">
+            Select the parent resources. Inputs that take their value from the
+            parents are updated to the new parents&apos; values.
+          </p>
+          {open && (
+            <ResourceParentsEditor
+              resource={resource}
+              value={selectedParentIds}
+              onChange={setSelectedParentIds}
+              onStaleSelectionChange={setHasStaleParents}
+            />
+          )}
+        </div>
+        <div className="mb-6">
           <p className="m-0 mb-2 text-body2 text-fg-muted">
             Select a template version. Variables will be reconfigured based on
             the selected version&apos;s schema.
@@ -391,6 +472,7 @@ export const ResourceVariablesEditDialog = ({
                         edit_mode={!allowFrozenVariableChanges}
                         variable={schemaVariable}
                         status={variableStatus}
+                        previousValue={previousValueByName[field.name]}
                         validationSummary={
                           variableStatus === "deleted"
                             ? null
@@ -426,7 +508,9 @@ export const ResourceVariablesEditDialog = ({
         <Button
           variant="contained"
           onClick={handleSubmit(handleSave, handleInvalid)}
-          disabled={saving || loadingSchema || !effectiveVersionId}
+          disabled={
+            saving || loadingSchema || !effectiveVersionId || hasStaleParents
+          }
         >
           Save
         </Button>

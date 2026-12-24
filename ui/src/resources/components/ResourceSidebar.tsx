@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Entity, UserAvatarList } from "../../common";
 import { DownloadSourceCodeButton } from "../../common/components/buttons/DownloadSourceCodeButton";
@@ -26,6 +26,8 @@ import ReferenceInput from "../../common/components/inputs/ReferenceInput";
 import { CountLabel, StatusLabel } from "../../common/components/labels";
 import { Labels } from "../../common/components/labels/Labels";
 import { useConfig } from "../../common/context";
+import { useEntityProvider } from "../../common/context/EntityContext";
+import { notifyError } from "../../common/hooks/useNotification";
 import { usePendingScheduledAction } from "../../common/hooks/usePendingScheduledAction";
 import { SubscribeNotificationButton } from "../../notifications/components/SubscribeNotificationButton";
 import { ToolSelect, toolLabel } from "../../tools";
@@ -37,6 +39,7 @@ import { useResourceFieldEditor } from "../hooks/useResourceFieldEditor";
 import { useResourceNotificationDialog } from "../hooks/useResourceNotificationDialog";
 
 import { ResourceInfrastructureSection } from "./ResourceInfrastructureSection";
+import { ResourceParentsEditor } from "./ResourceParentsEditor";
 
 export interface ResourceSidebarProps {
   resource: GqlResource;
@@ -95,6 +98,15 @@ export const ResourceSidebar = ({
   const projectOwners = resource.project?.owners ?? [];
   const parents = resource.parents ?? [];
   const children = resource.children ?? [];
+
+  const { pendingChanges } = useEntityProvider();
+  const hasPendingParents =
+    pendingChanges !== null &&
+    Object.prototype.hasOwnProperty.call(pendingChanges, "parents");
+  const editableParentIds = hasPendingParents
+    ? ((pendingChanges?.parents as string[] | null) ?? []).map(String)
+    : parents.map((parent) => String(parent.id));
+  const hasStaleParentsRef = useRef(false);
 
   return (
     <EntitySidebar ariaLabel="Resource details">
@@ -309,19 +321,71 @@ export const ResourceSidebar = ({
       )}
 
       <SidebarSection title="Relations">
-        <CommonField
-          name={
-            <CountLabel label="Parents" count={parents.length} size="small" />
-          }
-          value={
-            parents.length ? (
-              <RelatedResources resources={parents} />
-            ) : (
-              <PlaceholderText />
-            )
-          }
-          span="full"
-        />
+        {resource.abstract === false ? (
+          <CommonField
+            name={
+              <div className="flex items-center gap-1">
+                <CountLabel
+                  label="Parents"
+                  count={parents.length}
+                  size="small"
+                />
+                {canEdit && (
+                  <span className="-my-1.5 inline-flex">
+                    <EditAffordance
+                      onClick={onEditVariables}
+                      ariaLabel="Change parents"
+                      title="Change parents"
+                    />
+                  </span>
+                )}
+              </div>
+            }
+            value={withPendingChange(
+              parents.length ? <RelatedResources resources={parents} /> : null,
+              "parents",
+            )}
+            span="full"
+          />
+        ) : (
+          <CommonEditableField<string[]>
+            name={`Parents (${parents.length})`}
+            canEdit={canEdit}
+            value={editableParentIds}
+            isEqual={(a, b) =>
+              a.length === b.length &&
+              [...a].sort().join() === [...b].sort().join()
+            }
+            ariaLabel="Edit parents"
+            display={withPendingChange(
+              parents.length ? <RelatedResources resources={parents} /> : null,
+              "parents",
+            )}
+            onSave={async (value) => {
+              if (hasStaleParentsRef.current) {
+                const error = new Error(
+                  "Remove the parents whose template is no longer a parent template before saving.",
+                );
+                notifyError(error);
+                throw error;
+              }
+              await saveField({ parents: value });
+            }}
+            renderEditor={({ value, onChange }) => (
+              <div className="pt-5">
+                <ResourceParentsEditor
+                  resource={resource}
+                  value={value}
+                  onChange={onChange}
+                  onStaleSelectionChange={(hasStale) => {
+                    hasStaleParentsRef.current = hasStale;
+                  }}
+                />
+              </div>
+            )}
+            span="full"
+          />
+        )}
         <CommonField
           name={
             <CountLabel label="Children" count={children.length} size="small" />
