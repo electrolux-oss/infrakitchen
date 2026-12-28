@@ -167,6 +167,16 @@ class OtfClient:
         self.logger.add_result(drift={key: value for key, value in result.summary.items() if key != "changes"})
         return result
 
+    async def show_state_json(self) -> dict[str, Any]:
+        """Pull the current v4 state JSON via `tofu state pull` without loading provider schemas or logging values."""
+        raw = await self._run_command(["state", "pull"], log_stdout=False)
+        if not raw or not raw.strip():
+            raise ValueError("`tofu state pull` returned empty output")
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            raise ValueError("`tofu state pull` did not return a JSON object")
+        return parsed
+
     async def get_output(self) -> dict[str, Any]:
         """
         Get Tofu output.

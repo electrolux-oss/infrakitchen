@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import shutil
@@ -7,6 +8,11 @@ import aiofiles
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.integrations.model import IntegrationDTO
+from application.observed_graph.service import (
+    OBSERVED_GRAPH_CAPTURE_TIMEOUT_SECONDS,
+    capture_unit_snapshot_isolated,
+    is_observed_graph_enabled,
+)
 from application.resources.crud import ResourceCRUD
 from application.resources.functions import get_merged_dependency_config_with_project, get_merged_tags_with_project
 from application.resources.service import ResourceService
@@ -407,12 +413,41 @@ class ResourceTask:
                 )
             self.resource_instance.outputs = [output.model_dump() for output in outputs]
             self.logger.add_result(outputs=len(outputs))
+            await self.capture_observed_graph()
+
+    async def capture_observed_graph(self) -> None:
+        """Capture the latest observed graph snapshot in an isolated session; never fails the parent task."""
+        if self.source_code_instance is None:
+            return
+        iac_tool = self.source_code_instance.source_code_language
+        if iac_tool != "opentofu" or self.tf_client is None:
+            return
+        try:
+            async with asyncio.timeout(OBSERVED_GRAPH_CAPTURE_TIMEOUT_SECONDS):
+                if not await is_observed_graph_enabled():
+                    return
+                raw_state = await self.tf_client.show_state_json()
+                await capture_unit_snapshot_isolated(
+                    unit_kind="resource",
+                    unit_id=self.resource_instance.id,
+                    iac_tool=iac_tool,
+                    raw_state=raw_state,
+                )
+        except TimeoutError:
+            logger.warning(
+                "Observed graph capture timed out after %ss on resource %s",
+                OBSERVED_GRAPH_CAPTURE_TIMEOUT_SECONDS,
+                self.resource_instance.id,
+            )
+        except Exception as exc:
+            logger.warning("Failed to pull state for observed graph on resource %s: %s", self.resource_instance.id, exc)
 
     async def post_destroy_task_run(self):
         assert self.source_code_instance is not None, "Source Code instance is not defined"
         code_language = self.source_code_instance.source_code_language
         if code_language == "opentofu":
             self.resource_instance.outputs = []
+        await self.capture_observed_graph()
 
     async def clean_workspace(self):
         if self.workspace_path is not None:

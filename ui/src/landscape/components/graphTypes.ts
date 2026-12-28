@@ -47,6 +47,8 @@ export interface GraphProps {
   onHover: (id: string | null) => void;
   /** `newTab` is set for modified clicks (Cmd/Ctrl/Shift/Alt), as in tables. */
   onSelect: (id: string | null, options?: { newTab: boolean }) => void;
+  /** Double-click on a node. */
+  onExpand?: (id: string) => void;
   onZoomChange: (zoom: number) => void;
   ref?: Ref<GraphHandle>;
 }

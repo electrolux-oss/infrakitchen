@@ -28,6 +28,7 @@ class GlobalConfigType:
     services: bool
     finops: bool
     ai_assist: bool
+    observed_graph: bool
     cloud_provider_registry: list[str]
     git_provider_registry: list[str]
     notification_provider_registry: list[str]
@@ -154,6 +155,7 @@ class ConfigQuery:
             services=config.services,
             finops=config.finops,
             ai_assist=config.ai_assist,
+            observed_graph=config.observed_graph,
             cloud_provider_registry=cloud_provider_registry,
             git_provider_registry=git_provider_registry,
             notification_provider_registry=notification_provider_registry,

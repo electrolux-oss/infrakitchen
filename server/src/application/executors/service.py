@@ -436,6 +436,9 @@ class ExecutorService:
             raise EntityNotFound("Executor not found")
 
         await self.favorite_service.delete_all_by_component(component_type="executor", component_id=executor_id)
+        from application.observed_graph.dependencies import get_observed_graph_service
+
+        await get_observed_graph_service(self.crud.session).clear_unit("executor", existing_executor.id)
 
         await delete_entity(existing_executor)
         # the executor and its revisions are gone afterwards, so the row keeps a snapshot

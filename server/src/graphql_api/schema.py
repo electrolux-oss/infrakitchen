@@ -95,6 +95,7 @@ from graphql_api.modules.announcement.queries import AnnouncementQuery
 from graphql_api.modules.announcement.mutations import AnnouncementMutation
 from graphql_api.modules.finops.queries import FinopsQuery
 from graphql_api.modules.finops.mutations import FinopsMutation
+from graphql_api.modules.observed_graph.queries import ObservedGraphQuery
 
 
 @strawberry.type
@@ -148,6 +149,7 @@ class Query(
     AiAssistSettingsQuery,
     AnnouncementQuery,
     FinopsQuery,
+    ObservedGraphQuery,
 ):
     pass
 
