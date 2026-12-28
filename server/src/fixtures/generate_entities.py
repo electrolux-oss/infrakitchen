@@ -28,6 +28,7 @@ from fixtures.executors import insert_executors
 from fixtures.finops import insert_finops
 from fixtures.insert_secrets import insert_secrets
 from fixtures.integrations import insert_env_integrations, insert_integrations
+from fixtures.observed_graph import insert_observed_graph
 from fixtures.resources import insert_resources
 from fixtures.services import insert_services
 
@@ -129,6 +130,7 @@ async def create_fixtures(drop_tables: bool = False):
         await insert_batch_operations(session, envs, user)
         await insert_services(session, user)
         await insert_finops(session, user)
+        await insert_observed_graph(session)
         logger.info("Fixtures created successfully.")
 
 
