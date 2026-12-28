@@ -4,15 +4,19 @@ from core.constants.model import ModelState, ModelStatus
 from core.errors import EntityWrongState
 
 
-async def reject_entity(entity_instance: BaseEntity):
+async def reject_entity(
+    entity_instance: BaseEntity,
+    *,
+    previous_state: ModelState | None = None,
+    previous_status: ModelStatus | None = None,
+):
     if entity_instance.state == ModelState.PROVISION:
-        # initial state for entity
         entity_instance.status = ModelStatus.REJECTED
 
     elif entity_instance.state == ModelState.DESTROY:
-        # destroy reject return to the previous state provisioned
-        entity_instance.status = ModelStatus.DONE
-        entity_instance.state = ModelState.PROVISIONED
+        # Destroy requests pending before the migration have no saved state or status.
+        entity_instance.state = previous_state or ModelState.PROVISIONED
+        entity_instance.status = previous_status or ModelStatus.DONE
 
 
 async def approve_entity(entity_instance: BaseEntity, abstract: bool = False):

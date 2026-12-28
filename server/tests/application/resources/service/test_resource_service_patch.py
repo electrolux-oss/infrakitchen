@@ -862,6 +862,8 @@ class TestPatchAction:
         existing_resource.id = resource_id
         existing_resource.status = ModelStatus.APPROVAL_PENDING
         existing_resource.state = ModelState.DESTROY
+        existing_resource.pre_destroy_state = ModelState.PROVISION
+        existing_resource.pre_destroy_status = ModelStatus.ERROR
 
         mock_resource_crud.get_by_id.return_value = existing_resource
 
@@ -879,6 +881,8 @@ class TestPatchAction:
 
         assert result.status == ModelStatus.READY
         assert result.state == ModelState.DESTROY
+        assert existing_resource.pre_destroy_state is None
+        assert existing_resource.pre_destroy_status is None
 
     @pytest.mark.asyncio
     async def test_patch_resource_does_not_exist(self, mock_resource_service, mock_resource_crud):
@@ -1026,6 +1030,46 @@ class TestPatchAction:
     # Destroy action
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
+        "state,status",
+        [
+            (ModelState.PROVISION, ModelStatus.ERROR),
+            (ModelState.PROVISIONED, ModelStatus.ERROR),
+            (ModelState.PROVISIONED, ModelStatus.READY),
+            (ModelState.PROVISIONED, ModelStatus.DONE),
+        ],
+    )
+    async def test_reject_destroy_restores_previous_state_and_status(
+        self,
+        state,
+        status,
+        mock_resource_service,
+        mock_resource_crud,
+        mocked_resource_temp_state_handler,
+        mocked_resource,
+        mocked_user,
+        monkeypatch,
+    ):
+        monkeypatch.setattr(InfrakitchenConfig(), "approval_flow", True)
+        mocked_resource.state = state
+        mocked_resource.status = status
+        mock_resource_crud.get_by_id.return_value = mocked_resource
+        mocked_resource_temp_state_handler.get_by_resource_id.return_value = None
+        mock_resource_service.publish_notification_event = AsyncMock()
+
+        pending = await mock_resource_service.patch_action(
+            mocked_resource.id, PatchBodyModel(action=ModelActions.DESTROY), mocked_user
+        )
+        assert (pending.state, pending.status) == (ModelState.DESTROY, ModelStatus.APPROVAL_PENDING)
+
+        restored = await mock_resource_service.patch_action(
+            mocked_resource.id, PatchBodyModel(action=ModelActions.REJECT), mocked_user
+        )
+        assert (restored.state, restored.status) == (state, status)
+        assert mocked_resource.pre_destroy_state is None
+        assert mocked_resource.pre_destroy_status is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
         "state,status,expected_state,expected_status, disabled_approval_flow_feature",
         [
             (ModelState.PROVISIONED, ModelStatus.DONE, ModelState.DESTROY, ModelStatus.READY, True),
@@ -1085,6 +1129,9 @@ class TestPatchAction:
 
         assert result.status == expected_status
         assert result.state == expected_state
+        if disabled_approval_flow_feature:
+            assert existing_resource.pre_destroy_state is None
+            assert existing_resource.pre_destroy_status is None
         InfrakitchenConfig().approval_flow = True
 
     @pytest.mark.asyncio

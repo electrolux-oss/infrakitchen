@@ -164,8 +164,9 @@ The Approval step is only active when the "Approval Flow" feature flag is enable
 
 **If Rejected**:
 
-- Status: `approval_pending` → `rejected`
-- Workflow stops, resource remains in current state
+- Initial provisioning moves from `approval_pending` to `rejected`.
+- Rejecting an edit discards the proposed changes.
+- Rejecting a destroy restores the state and status from before the request. For example, a failed initial provisioning returns to `provision / error`.
 
 ## Provision
 
@@ -395,8 +396,8 @@ The Destroy step removes infrastructure from the cloud provider while keeping th
 ### What Happens
 
 1. Validates no child resources exist in `provisioned` state
-2. Sets state to `destroy` and status to `ready`
-3. If approval flow: request approval
+2. Sets state to `destroy` and status to `approval_pending` if approval is required, or `ready` otherwise
+3. If approval is required, waits for approval before moving to `ready`
 4. Sets status to `in_progress`
 5. Executes `terraform destroy`
 6. Removes all cloud resources
@@ -405,7 +406,7 @@ The Destroy step removes infrastructure from the cloud provider while keeping th
 
 ### Prerequisites
 
-- Resource must be in `provisioned` state
+- Resource must be in `provisioned` state or have failed initial provisioning (`provision / error`)
 - No child resources in `provisioned` state
 - User must have admin permissions
 

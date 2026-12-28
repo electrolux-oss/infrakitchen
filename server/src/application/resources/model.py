@@ -122,6 +122,14 @@ class Resource(BaseEntity):
         default=ModelStatus.QUEUED,
     )
 
+    # Kept only while a destroy request awaits approval.
+    pre_destroy_state: Mapped[ModelState | None] = mapped_column(
+        SQLAlchemyEnum(ModelState, name="model_state", native_enum=False)
+    )
+    pre_destroy_status: Mapped[ModelStatus | None] = mapped_column(
+        SQLAlchemyEnum(ModelStatus, name="model_status", native_enum=False)
+    )
+
     # last drift check, written only by the drift check task. Never loaded eagerly: GraphQL reads it
     # through a dataloader, the relation exists for list filters (drift__status)
     drift: Mapped[ResourceDrift | None] = relationship(

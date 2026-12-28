@@ -803,7 +803,13 @@ class ResourceService:
             await self.resource_temp_state_handler.delete_by_resource_id(resource_id=pydantic_resource.id)
 
         elif pydantic_resource.status == ModelStatus.APPROVAL_PENDING and pydantic_resource.state == ModelState.DESTROY:
-            await reject_entity(existing_resource)
+            await reject_entity(
+                existing_resource,
+                previous_state=existing_resource.pre_destroy_state,
+                previous_status=existing_resource.pre_destroy_status,
+            )
+            existing_resource.pre_destroy_state = None
+            existing_resource.pre_destroy_status = None
 
         elif (
             pydantic_resource.status == ModelStatus.APPROVAL_PENDING and pydantic_resource.state == ModelState.PROVISION
@@ -901,6 +907,8 @@ class ResourceService:
 
         elif pydantic_resource.state == ModelState.DESTROY and pydantic_resource.status == ModelStatus.APPROVAL_PENDING:
             await approve_entity(existing_resource, abstract=existing_resource.abstract)
+            existing_resource.pre_destroy_state = None
+            existing_resource.pre_destroy_status = None
 
         else:
             raise ValueError(
@@ -940,6 +948,9 @@ class ResourceService:
                 )
 
         await destroy_entity(existing_resource)
+        if existing_resource.status == ModelStatus.APPROVAL_PENDING:
+            existing_resource.pre_destroy_state = pydantic_resource.state
+            existing_resource.pre_destroy_status = pydantic_resource.status
         await self._trigger_workspace_sync(existing_resource, ModelActions.DESTROY, requester=requester)
 
     async def action_recreate(self, existing_resource: Resource, requester: UserDTO):
