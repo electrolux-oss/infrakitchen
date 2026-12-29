@@ -98,7 +98,7 @@ Use when resource was destroyed or rejected:
 ## Destroy vs Delete
 
 - **Destroy**: Removes cloud infra; keeps resource record (state becomes `destroyed`).
-- **Delete**: Permanently removes the record after destruction or [before provisioning](../concepts/resource-workflows#delete).
+- **Delete**: Permanently removes record (see [Delete prerequisites](../concepts/resource-workflows#delete)). Cannot undo.
 
 Destroy rules:
 
@@ -113,19 +113,18 @@ When creating an abstract resource:
 - Skip integrations, template version, workspace, variables.
 - Use it to group and propagate tags/configs.
 - Can have children (abstract or provisioned).
-- No infrastructure apply is needed. See [abstract resource transitions](../concepts/resource-workflows#abstract-resources).
+- No Provision / Destroy — only Create, Update, Delete.
 
 ## Lifecycle Cheat Sheet
 
-Read the [resource state chart](../concepts/resource-workflows#resource-state-machine) together with the [available actions](../concepts/resource-workflows#available-actions).
-
-| If you see | Next step |
-| --- | --- |
-| `provision / error` | Fix the failed initial apply and retry, or request Destroy to clean up partial infrastructure. |
-| `provisioned / error` | Review the failed operation before applying again. |
-| `destroy / approval_pending` | Approve to allow removal or reject to restore the previous state and status. |
-| `destroy / ready` or `destroy / error` | Apply to continue destruction or use Recreate to cancel it. |
-| `destroyed / done` | Recreate from the saved definition or delete the record. |
+| Action      | Start State      | End State        | Notes |
+|-------------|------------------|------------------|-------|
+| Provision   | provision        | provisioned      | Runs IaC apply. |
+| Update      | provisioned      | provisioned      | Temp state preview. |
+| Recreate    | destroyed or rejected | provision | Apply after approval if required. |
+| Dry Run     | provision/provisioned (pre\-apply) | unchanged | Preview only. |
+| Destroy     | provisioned or failed initial provision | destroyed | Runs IaC destroy after approval and Apply. |
+| Delete      | destroyed or eligible provision status | (removed) | Final cleanup. |
 
 ## Best Practices
 

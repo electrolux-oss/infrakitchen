@@ -19,9 +19,11 @@ Once provisioned, resources run real infrastructure in your cloud accounts.
 
 ## Resource Lifecycle
 
-The **state** describes the lifecycle stage. The **status** describes progress within that stage. For example, `destroy / ready` means the next Apply will remove infrastructure. Only a successful destroy moves the resource to `destroyed / done`.
+Resources move through these stages: **Create → Provision → Update → Destroy → Delete**.
 
-See the [resource state chart](resource-workflows#resource-state-machine) for the paths through creation, failed applies, destruction and recovery.
+**States:** `provision` → `provisioned` → `destroy` → `destroyed`
+
+For the complete status reference, state constraints, and step-by-step workflows, see [Resource Workflows](resource-workflows#state-constraints).
 
 ## Resource Properties
 
@@ -151,11 +153,22 @@ Abstract resources are ideal for:
 
 ## Managing Resources
 
-Check the [available actions by state and status](resource-workflows#available-actions) before choosing an operation.
+Resources support various lifecycle actions based on their current state.
 
-- **Plan** previews the operation. **Apply** runs it using the approved configuration.
-- **Destroy** requests infrastructure removal. **Delete** removes the InfraKitchen record.
-- **Reject** reverses a pending destroy request. **Recreate** can [cancel a ready or failed destroy](resource-workflows#cancelling-a-destroy) or restart provisioning after rejection or destruction.
+| Action        | When Available             | Description                                     |
+| :------------ | :------------------------- | :---------------------------------------------- |
+| **Provision** | State: `provision`         | Execute infrastructure code to create resources |
+| **Dry Run**   | Before provisioning        | Preview changes without applying                |
+| **Update**    | State: `provisioned`       | Modify existing infrastructure                  |
+| **Recreate**  | After rejection or destruction, or during a ready or failed destroy | Restart provisioning or [cancel a destroy](resource-workflows#cancelling-a-destroy) |
+| **Destroy**   | `provisioned` or `provision / error` | Remove infrastructure from cloud                |
+| **Delete**    | [Eligible provision or destroyed status](resource-workflows#delete) | Permanently remove resource from InfraKitchen   |
+| **Approve**   | Status: `approval_pending` | Approve pending operation (if approval enabled) |
+| **Reject**    | Status: `approval_pending` | Reject pending operation                        |
+
+:::tip[Workflow Details]
+For step-by-step processes, state transitions, and approval flows, see the [detailed workflow documentation](resource-workflows).
+:::
 
 ## Resource Variables
 
@@ -317,7 +330,7 @@ Resource actions are controlled by role-based access control:
 | **Provision/Update** | Write access               |
 | **Destroy**          | Write access (single resource) |
 | **Delete**           | [Depends on state and status](resource-workflows#delete) |
-| **Approve**          | Resource or project admin, including project owners |
+| **Approve**          | Owner (if approval flow)   |
 
 Permissions can be configured at:
 

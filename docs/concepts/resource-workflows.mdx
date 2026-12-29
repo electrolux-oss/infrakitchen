@@ -2,89 +2,13 @@
 title: Resource Workflows
 ---
 
-## Resource State Machine
-
-The resource badge shows **state** (the lifecycle stage) followed by **status** (progress within that stage). Two resources can show the same status and need different recovery steps.
-
-- `PROVISION [ERROR]` means initial provisioning failed. Some infrastructure may already exist.
-- `PROVISIONED [ERROR]` means the resource reached `provisioned` before a later operation failed.
-
-### State Constraints
-
-The chart shows how a concrete resource changes state. The filled circle marks creation and the double circle marks deletion of the record. A failed apply keeps the current state and sets the status to `error`. A successful update stays in `provisioned`. **Plan** leaves both values unchanged.
-
-```mermaid
-stateDiagram-v2
-    [*] --> provision : Create
-    provision --> provisioned : First apply succeeds
-    provision --> destroy : Destroy after failed apply
-    provisioned --> destroy : Request destroy
-    destroy --> provision : Reject to provision / error
-    destroy --> provisioned : Reject to provisioned
-    destroy --> provisioned : Cancel with Recreate
-    destroy --> destroyed : Destroy succeeds
-    destroyed --> provision : Recreate
-    provision --> [*] : Delete before apply
-    destroyed --> [*] : Delete record
-```
-
-**Apply** runs the operation for the current state. In `provision` it creates infrastructure, in `provisioned` it updates infrastructure, and in `destroy` it **removes infrastructure**. Submitting Apply queues a task. The resource can keep its current status until a worker starts the task and sets `in_progress`.
-
-### Status Tracking
-
-| Status | What it means |
-| --- | --- |
-| `approval_pending` | Creation or destruction is waiting for a decision. |
-| `rejected` | Initial provisioning was declined. Recreate can resubmit it. |
-| `ready` | The current operation can be applied. |
-| `queued` | A task is waiting for a worker. Queueing a task does not always change the resource badge. |
-| `in_progress` | A worker is executing the operation. |
-| `done` | The operation completed successfully. Check the state to see whether infrastructure was provisioned or destroyed. |
-| `error` | The operation failed. Check the logs before retrying. |
-| `pending` | The operation is waiting for a prerequisite. |
-| `unknown` | InfraKitchen cannot determine the current status. |
-
-### Available Actions
-
-Use this table to choose the next step for a single concrete resource. It lists common actions with write access and the additional actions available to admins. InfraKitchen combines resource and project permissions. The creator also has write access while the state is `provision`.
-
-| State | Status | Write access | Additional admin actions |
-| --- | --- | --- | --- |
-| `provision` | `approval_pending` | Plan, Edit, Delete | Approve, Reject |
-| `provision` | `rejected` | Recreate | Delete |
-| `provision` | `ready` | Plan, Apply, Edit, Delete | — |
-| `provision` | `error` | Plan, Apply, Edit, Destroy | — |
-| `provisioned` | `ready`, `done`, `error` | Plan, Apply, Edit, Destroy | — |
-| `destroy` | `approval_pending` | Plan | Approve, Reject |
-| `destroy` | `ready`, `error` | Plan, Apply, Edit, Recreate | — |
-| `destroyed` | `done` | Recreate | Delete |
-| Any | `queued` | Wait | Retry |
-| Any | `in_progress` | Monitor the run | — |
-
-A proposed edit lives in a [temporary state](#temporary-state-workflow). The resource can still show `provisioned / done` while an admin can approve or reject the edit. Resolve pending edits and check [child dependencies](#dependency-checks) before requesting Destroy. [Cascade actions](#cascade-actions) have additional checks for the resource tree.
-
-### Rejecting a Destroy
-
-With approval enabled, each destroy request enters `destroy / approval_pending`. **Reject** restores the pair saved when the request was made. **Approve** moves the resource to `destroy / ready` and clears the saved pair.
-
-| Before Destroy | After Reject | Why it matters |
-| --- | --- | --- |
-| `provision / error` | `provision / error` | The first apply still needs attention. |
-| `provisioned / error` | `provisioned / error` | The previous failure remains visible. |
-| `provisioned / ready` | `provisioned / ready` | The resource still needs an apply. |
-| `provisioned / done` | `provisioned / done` | The last successful result still stands. |
-
-Destroy requests already pending when the database was upgraded to save these values have no saved pair. Rejecting one of those requests returns the resource to `provisioned / done`.
-
-Once a destroy is ready to run or has failed, use [Recreate](#cancelling-a-destroy) to cancel it. This always leads to `provisioned / ready` because another apply may be needed to restore infrastructure.
-
 ## Workflow Overview
 
-These examples follow one concrete resource through creation, an update and removal. Each execution succeeds. See the [state chart](#resource-state-machine) for recovery paths.
+The resource workflow consists of primary steps that guide a resource from creation to deletion. The workflow differs based on whether the approval flow feature is enabled or disabled. See the [state chart](#state-constraints) and [available actions](#available-actions) for failure and recovery paths.
 
 ### With Approval Flow Enabled
 
-In this example, an admin reviews the initial request, a proposed update and the destroy request.
+When approval flow is enabled, all provisioning, update, and destroy operations require explicit approval from resource owners before execution:
 
 ```mermaid
 ---
@@ -96,7 +20,7 @@ graph TD
     A[1. Create Resource] --> B[2. Request Approval]
     B --> C{Owner Decision}
     C -->|Approved| D[3. Provision]
-    C -->|Rejected| E[Provision rejected]
+    C -->|Rejected| E[Creation rejected]
     D --> F[Resource Provisioned]
 
     F --> G[4. Request Update]
@@ -126,7 +50,7 @@ graph TD
 
 ### With Approval Flow Disabled
 
-Creation and destruction skip the approval step. Run **Apply** when ready. This example assumes the update needs no review.
+With approval flow disabled, creation and destruction skip review. Run **Apply** to execute the operation.
 
 ```mermaid
 ---
@@ -135,7 +59,7 @@ config:
     fontFamily: "ui-sans-serif, system-ui, sans-serif"
 ---
 graph TD
-    A[1. Create Resource] --> B[2. Apply]
+    A[1. Create Resource] --> B[2. Provision]
     B --> C[Resource Provisioned]
 
     C --> D[3. Request Update]
@@ -143,7 +67,7 @@ graph TD
     E --> C
 
     C --> F[5. Request Destroy]
-    F --> G[6. Apply Destroy]
+    F --> G[6. Execute Destroy]
     G --> H[Resource Destroyed]
     H --> I[7. Delete Record]
     I --> J[End]
@@ -163,7 +87,7 @@ The Create step initializes a new resource in InfraKitchen's database without pr
 - Checks parent resources are in `provisioned` state
 - Inherits dependency tags and configs from parent resources
 - Set initial state to `provision`
-- Set initial status to `approval_pending` when approval is required, otherwise `ready` for concrete resources
+- Set initial status to `approval_pending` if approval is required, otherwise `ready` for concrete resources
 - Create resource record in database
 - Initialize revision number to 1
 - Assign permissions based on creator
@@ -193,7 +117,7 @@ When a resource is created, it automatically inherits from its parents:
 ### State Transitions
 
 - **Before**: N/A
-- **After creation**: `provision / approval_pending` or `provision / ready` for a concrete resource
+- **Final**: State `provision`, Status: `approval_pending` or `ready` for concrete resources
 
 ### Validation Checks
 
@@ -206,7 +130,7 @@ When a resource is created, it automatically inherits from its parents:
 
 ## Approval (Conditional)
 
-The **Approval Flow** feature flag controls whether creation and destruction require review. Project settings can allow selected metadata edits without review.
+The Approval step is only active when the "Approval Flow" feature flag is enabled. It provides a manual review and approval gate before provisioning.
 
 ### When Triggered
 
@@ -216,7 +140,7 @@ The **Approval Flow** feature flag controls whether creation and destruction req
 
 ### What Happens
 
-- Sets `approval_pending` for creation and destruction. Edits awaiting review use a separate temporary state.
+- Sets status to `approval_pending` for creation or destruction. Proposed edits use a separate temporary state.
 - Notifies resource owner
 - Waits for owner decision
 - Records approval/rejection decision
@@ -235,7 +159,7 @@ The **Approval Flow** feature flag controls whether creation and destruction req
 
 **If Approved**:
 
-- For concrete resources, approving creation or destruction changes `approval_pending` to `ready`.
+- Status: `approval_pending` → `ready`
 - Workflow continues to next step
 
 **If Rejected**:
@@ -261,7 +185,7 @@ The Provision step executes the actual infrastructure as code to create resource
 
 ### Prerequisites
 
-- Resource must be in `provision` with status `ready` or `error` (retry)
+- Resource must be in `provision` state with `ready` status or `error` for a retry
 - If approval flow enabled, resource must be approved
 - Parent resources must be in `provisioned` state
 - Cloud integrations must be valid
@@ -287,7 +211,7 @@ The plan shows:
 
 ### State Transitions
 
-- **Before**: State: `provision`, Status: `ready` or `error`
+- **Before**: State: `provision`, Status: `ready`
 - **During**: State: `provision`, Status: `in_progress`
 - **Success**: State: `provisioned`, Status: `done`
 - **Failure**: State: `provision`, Status: `error`
@@ -436,7 +360,24 @@ Discarded temporary states are permanently deleted and cannot be recovered.
 
 ## Recreate
 
-After a rejected creation (`provision / rejected`) or a completed destroy (`destroyed / done`), **Recreate** reuses the resource definition and returns it to `provision`. If approval is enabled, the status becomes `approval_pending`. Otherwise it becomes `ready`. Once ready, [apply the resource](#provision) to provision it again.
+The Recreate step makes it possible to re-provision a resource that has been previously rejected or destroyed.
+
+### What Happens
+
+1. Sets state to `provision` and status to `approval_pending` if approval is required, otherwise `ready`
+2. Once approved or ready, select **Apply** to queue provisioning
+3. The worker sets status to `in_progress`
+4. Executes `terraform apply`
+5. Extracts new outputs
+6. Updates resource record
+
+### State Transitions
+
+- **Before**: State: `destroyed`, Status: `done` OR State: `provision`, Status: `rejected`
+- **Initiated**: State: `provision`, Status: `approval_pending` or `ready`
+- **During Provision**: State: `provision`, Status: `in_progress`
+- **Success**: State: `provisioned`, Status: `done`
+- **Failure**: State: `provision`, Status: `error`
 
 ### Cancelling a destroy
 
@@ -503,6 +444,7 @@ If dependencies exist, destroy is blocked with error:
 
 - **Before**: `provisioned` with `ready`, `done` or `error`, or `provision / error`
 - **Initiated**: `destroy / approval_pending` if approval is required, otherwise `destroy / ready`
+- **Rejected**: [Restores the previous state and status](#rejecting-a-destroy)
 - **During**: State: `destroy`, Status: `in_progress`
 - **Success**: State: `destroyed`, Status: `done`
 - **Failure**: State: `destroy`, Status: `error`
@@ -598,11 +540,20 @@ To apply a resource that is waiting for approval, approve it first, then run Cas
 
 ## Delete
 
-**Delete** permanently removes the resource record. It does not run OpenTofu or Terraform.
+The Delete step permanently removes the resource record from InfraKitchen's database.
+
+### What Happens
+
+1. Checks the resource state and status
+2. Removes permissions
+3. Records the deletion in the audit log
+4. Deletes database record
+5. Removes parent/child relationships
+
+### Prerequisites
 
 - With write access, you can delete a resource in `provision / approval_pending` or `provision / ready`.
 - Admins can also delete a resource in `provision / rejected` or `destroyed / done`.
-- After a failed first apply, some infrastructure may already exist. Use [Destroy](#destroy) to clean it up before deleting the record.
 
 ### What Gets Deleted
 
@@ -617,6 +568,11 @@ To apply a resource that is waiting for approval, approve it first, then run Cas
 - Audit logs (archived)
 - Historical activity logs
 - Reference in other resources' history (as "deleted resource")
+
+### State Transitions
+
+- **Before**: `destroyed / done` or an [eligible provision status](#available-actions)
+- **Final**: Resource deleted, no longer exists
 
 ### Irreversibility
 
@@ -638,12 +594,105 @@ Delete operation is permanent and cannot be undone. The resource cannot be recov
 - Historical context is valuable
 - Rollback might be needed
 
+## State Constraints
+
+The resource badge shows **state** (the lifecycle stage) followed by **status** (progress within that stage). Two resources can show the same status and need different recovery steps.
+
+- `PROVISION [ERROR]` means initial provisioning failed. Some infrastructure may already exist.
+- `PROVISIONED [ERROR]` means the resource reached `provisioned` before a later operation failed.
+
+The chart shows how a concrete resource changes state. The filled circle marks creation and the double circle marks deletion of the record. A failed apply keeps the current state and sets the status to `error`. A successful update stays in `provisioned`. **Plan** leaves both values unchanged.
+
+```mermaid
+stateDiagram-v2
+    [*] --> provision : Create
+    provision --> provisioned : First apply succeeds
+    provision --> destroy : Destroy after failed apply
+    provisioned --> destroy : Request destroy
+    destroy --> provision : Reject to provision / error
+    destroy --> provisioned : Reject to provisioned
+    destroy --> provisioned : Cancel with Recreate
+    destroy --> destroyed : Destroy succeeds
+    destroyed --> provision : Recreate
+    provision --> [*] : Delete before apply
+    destroyed --> [*] : Delete record
+```
+
+**Apply** runs the operation for the current state. In `provision` it creates infrastructure, in `provisioned` it updates infrastructure, and in `destroy` it **removes infrastructure**. Submitting Apply queues a task. The resource can keep its current status until a worker starts the task and sets `in_progress`.
+
+The table summarizes the main transitions. The available actions depend on status and permissions.
+
+| Current State   | Allowed Next States              | Available Actions          |
+| :-------------- | :------------------------------- | :------------------------- |
+| **provision**   | `provisioned`, `provision`, `destroy`, or deletion | Provision, Retry, Recreate, Destroy, Delete |
+| **provisioned** | `provisioned`, `destroy`         | Update, Destroy            |
+| **destroy**     | `destroyed`, `provisioned`, `provision` | Approve, Reject, Apply, Recreate |
+| **destroyed**   | `provision`, (none - for delete) | Recreate, Delete           |
+
+### Available Actions
+
+Use this table to choose the next step for a single concrete resource. It lists common actions with write access and the additional actions available to admins. InfraKitchen combines resource and project permissions. The creator also has write access while the state is `provision`.
+
+| State | Status | Write access | Additional admin actions |
+| --- | --- | --- | --- |
+| `provision` | `approval_pending` | Plan, Edit, Delete | Approve, Reject |
+| `provision` | `rejected` | Recreate | Delete |
+| `provision` | `ready` | Plan, Apply, Edit, Delete | — |
+| `provision` | `error` | Plan, Apply, Edit, Destroy | — |
+| `provisioned` | `ready`, `done`, `error` | Plan, Apply, Edit, Destroy | — |
+| `destroy` | `approval_pending` | Plan | Approve, Reject |
+| `destroy` | `ready`, `error` | Plan, Apply, Edit, Recreate | — |
+| `destroyed` | `done` | Recreate | Delete |
+| Any | `queued` | Wait | Retry |
+| Any | `in_progress` | Monitor the run | — |
+
+A proposed edit lives in a [temporary state](#temporary-state-workflow). The resource can still show `provisioned / done` while an admin can approve or reject the edit. Resolve pending edits and check [child dependencies](#dependency-checks) before requesting Destroy. [Cascade actions](#cascade-actions) have additional checks for the resource tree.
+
+### Rejecting a Destroy
+
+With approval enabled, each destroy request enters `destroy / approval_pending`. **Reject** restores the pair saved when the request was made. **Approve** moves the resource to `destroy / ready` and clears the saved pair.
+
+| Before Destroy | After Reject | Why it matters |
+| --- | --- | --- |
+| `provision / error` | `provision / error` | The first apply still needs attention. |
+| `provisioned / error` | `provisioned / error` | The previous failure remains visible. |
+| `provisioned / ready` | `provisioned / ready` | The resource still needs an apply. |
+| `provisioned / done` | `provisioned / done` | The last successful result still stands. |
+
+Destroy requests already pending when the database was upgraded to save these values have no saved pair. Rejecting one of those requests returns the resource to `provisioned / done`.
+
+Once a destroy is ready to run or has failed, use [Recreate](#cancelling-a-destroy) to cancel it. This always leads to `provisioned / ready` because another apply may be needed to restore infrastructure.
+
+## Status Tracking
+
+Resource statuses provide real-time operation state:
+
+| Status               | Meaning                     | Available User Actions |
+| :------------------- | :-------------------------- | :--------------------- |
+| **ready**            | Ready for next operation    | Execute action         |
+| **queued**           | Waiting in execution queue  | Wait                   |
+| **in_progress**      | Currently executing         | Monitor logs           |
+| **done**             | Successfully completed      | View results           |
+| **error**            | Failed with error           | Review logs, retry     |
+| **approval_pending** | Awaiting owner approval     | Approve/reject         |
+| **pending**          | Waiting for prerequisite    | Check dependencies     |
+| **rejected**         | Approval was rejected       | Modify and resubmit    |
+| **unknown**          | Status cannot be determined | Check system health    |
+
 ## Workflow Variations
 
 ### Abstract Resources
 
-Abstract resources group related resources and pass configuration to children. They skip Plan and Apply. Approving creation moves them directly to `provisioned / done`. Approving destruction moves them directly to `destroyed / done`.
+Abstract resources skip provisioning steps:
+
+1. Create (no provision step)
+2. Update metadata, tags, and configs only
+3. Approve destruction without an infrastructure apply, then delete the record
 
 ### Resources Without Approval Flow
 
-With approval disabled, creating or recreating a concrete resource sets `provision / ready`. Requesting destruction sets `destroy / ready`. Run **Apply** to execute the operation. Abstract resources reach `provisioned / done` immediately on creation.
+When approval flow is disabled:
+
+1. Create → `provision / ready` → Apply
+2. Update → Apply the approved configuration
+3. Destroy → `destroy / ready` → Apply
