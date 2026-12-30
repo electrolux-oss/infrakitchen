@@ -26,8 +26,10 @@ export interface CreateMenuOption {
   path: string;
   /** Navigation state the create page reads to prefill its form. */
   state?: CreatePrefillState;
-  /** Shown only with write access to this permission resource. */
+  /** Shown only with access to this permission resource. */
   permission: string;
+  /** Required action level for `permission`; defaults to `"write"`. */
+  permissionAction?: "read" | "write" | "admin";
 }
 
 /**
@@ -68,7 +70,10 @@ export const CreateMenuButton = ({
   );
 
   const allowed = options.filter((option) =>
-    checkActionPermission(option.permission, "write"),
+    checkActionPermission(
+      option.permission,
+      option.permissionAction ?? "write",
+    ),
   );
   if (allowed.length === 0) return null;
 

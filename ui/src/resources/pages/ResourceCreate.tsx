@@ -724,9 +724,14 @@ const ResourceCreatePageInner = () => {
                         "template",
                         "configuration",
                         "abstract",
+                        "policyRestricted",
+                        "canCreateResource",
                         "parents.id",
                         "parents.name",
                       ]}
+                      getOptionDisabled={(option: any) =>
+                        option.canCreateResource === false
+                      }
                       buffer={buffer}
                       setBuffer={setBuffer}
                       error={!!errors.templateId}

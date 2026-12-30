@@ -33,9 +33,12 @@ const TemplatePageContent = () => {
     <EntityContainer
       titleIcon={entityIcons.template}
       titleAdornment={
-        entity?.abstract ? (
+        entity?.abstract || entity?.policyRestricted ? (
           <>
-            <Label tone="info" label="ABSTRACT" />
+            {entity?.abstract && <Label tone="info" label="ABSTRACT" />}
+            {entity?.policyRestricted && (
+              <Label tone="warning" label="POLICY RESTRICTED" />
+            )}
             <EntityStatusChip status={entity.status} state={entity.state} />
           </>
         ) : undefined

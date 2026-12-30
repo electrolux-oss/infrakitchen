@@ -71,6 +71,7 @@ def mocked_template(mocked_user):
         parents=[],
         children=[],
         abstract=False,
+        policy_restricted=False,
         created_at=datetime.now(),
         updated_at=datetime.now(),
         cloud_resource_types=[],

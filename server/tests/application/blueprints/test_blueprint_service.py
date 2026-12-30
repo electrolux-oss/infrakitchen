@@ -533,6 +533,7 @@ class TestCreateWorkflow:
             parents=[],
             children=[],
             abstract=False,
+            policy_restricted=False,
             created_at=mocked_blueprint.created_at,
             updated_at=mocked_blueprint.updated_at,
             cloud_resource_types=[],

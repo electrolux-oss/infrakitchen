@@ -7,6 +7,7 @@ export interface TemplateUpdateMutationInput {
   cloudResourceTypes: string[];
   configuration: Record<string, any>;
   labels: string[];
+  policyRestricted: boolean;
 }
 
 /**

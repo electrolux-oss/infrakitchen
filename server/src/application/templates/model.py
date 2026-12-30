@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from application.templates.schema import TemplateConfig
 from core.base_models import Base, BaseRevision
-from sqlalchemy import UUID, Column, DateTime, ForeignKey, JSON, Table, func
+from sqlalchemy import UUID, Boolean, Column, DateTime, ForeignKey, JSON, Table, false, func
 from sqlalchemy import Enum as SQLAlchemyEnum
 
 from core.constants.model import ModelStatus
@@ -48,6 +48,7 @@ class Template(BaseRevision):
     )
     cloud_resource_types: Mapped[list[str]] = mapped_column(JSON, default=list)
     abstract: Mapped[bool] = mapped_column(default=False)
+    policy_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     configuration: Mapped[dict[str, Any]] = mapped_column(JSON)
 
     labels: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -76,6 +77,7 @@ class TemplateDTO(BaseModel):
     ] = Field(default=ModelStatus.ENABLED)
 
     abstract: bool = Field(default=False)
+    policy_restricted: bool = Field(default=False)
     revision_number: int = Field(default=1)
     created_by: UserDTO | uuid.UUID = Field()
 

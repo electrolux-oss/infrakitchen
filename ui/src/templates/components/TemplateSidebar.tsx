@@ -6,6 +6,7 @@ import {
 } from "../../common/components/cards/EntitySidebar";
 import { SidebarDetailsSection } from "../../common/components/cards/SidebarDetailsSection";
 import { InlineCode } from "../../common/components/code/InlineCode";
+import { BooleanInlineField } from "../../common/components/editors/BooleanInlineField";
 import { CommonEditableField } from "../../common/components/editors/CommonEditableField";
 import { EditableDescriptionField } from "../../common/components/editors/EditableDescriptionField";
 import { EditableNameField } from "../../common/components/editors/EditableNameField";
@@ -113,6 +114,14 @@ export const TemplateSidebar = ({ template }: TemplateSidebarProps) => {
       </SidebarSection>
 
       <SidebarSection title="Configuration">
+        <BooleanInlineField
+          name="Policy Restricted"
+          info="When enabled, resources can only be created from this template by super-admins or users and roles added in the Policies tab."
+          canEdit={canEdit}
+          value={Boolean(template.policyRestricted)}
+          onSave={(value) => saveField({ policyRestricted: value })}
+          span="full"
+        />
         <CommonEditableField<string | null>
           name={"Naming Convention"}
           canEdit={canEdit}

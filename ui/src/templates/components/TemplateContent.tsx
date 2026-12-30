@@ -11,6 +11,7 @@ import { TopologyTab } from "../../common/components/graph/TopologyTab";
 import { CountLabel } from "../../common/components/labels";
 import { MarkdownViewer } from "../../common/components/viewers/MarkdownViewer";
 import { useEntityProvider } from "../../common/context/EntityContext";
+import { EntityPoliciesTab } from "../../permissions/components/policies/EntityPoliciesTab";
 import { EntityResources } from "../../resources/components/EntityResources";
 import { Revision } from "../../revision/Revision";
 import { EntitySourceCodeVersions } from "../../source_code_versions/components/EntitySourceCodeVersions";
@@ -19,7 +20,7 @@ import { Card, CardContent } from "../../ui";
 import { TemplateSidebar } from "./TemplateSidebar";
 
 export const TemplateContent = () => {
-  const { entity } = useEntityProvider();
+  const { entity, userEntityPermissions } = useEntityProvider();
 
   const fixedFilters = useMemo(
     () => ({ template_id: [entity?.id] }),
@@ -76,6 +77,19 @@ export const TemplateContent = () => {
         <TopologyTab entity_id={entity.id} entity_name={entity.entityName} />
       ),
     },
+    ...(entity.policyRestricted
+      ? [
+          {
+            label: "Policies",
+            content: (
+              <EntityPoliciesTab
+                entityId={entity.id}
+                entityName={entity.entityName}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       label: "Audit",
       content: <Audit entityId={entity.id} showRevisionColumn />,
@@ -96,7 +110,10 @@ export const TemplateContent = () => {
 
   return (
     <EntitySidebarLayout sidebar={<TemplateSidebar template={entity} />}>
-      <TabbedContent tabs={tabs} />
+      <TabbedContent
+        tabs={tabs}
+        userEntityPermissions={userEntityPermissions}
+      />
     </EntitySidebarLayout>
   );
 };

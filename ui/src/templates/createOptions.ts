@@ -8,15 +8,18 @@ import { ENTITY_STATUS } from "../utils/constants";
 export const templateCreateOptions = (template: {
   id?: string;
   status?: string | null;
+  canCreateResource?: boolean | null;
 }): CreateMenuOption[] =>
   template.id &&
-  String(template.status ?? "").toLowerCase() !== ENTITY_STATUS.DISABLED
+  String(template.status ?? "").toLowerCase() !== ENTITY_STATUS.DISABLED &&
+  template.canCreateResource !== false
     ? [
         {
           label: "Resource",
           path: "resources/create",
           state: { template_id: template.id },
           permission: "api:resource",
+          permissionAction: "read",
         },
       ]
     : [];

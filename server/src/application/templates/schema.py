@@ -30,6 +30,7 @@ class TemplateShort(BaseModel):
     name: str
     cloud_resource_types: list[str] = Field(default_factory=list)
     abstract: bool = Field(default=False)
+    policy_restricted: bool = Field(default=False)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -62,6 +63,7 @@ class TemplateCreate(BaseModel):
     configuration: TemplateConfig = Field(default_factory=TemplateConfig)
     labels: list[str] = Field(default_factory=list)
     abstract: bool = Field(default=False)
+    policy_restricted: bool = Field(default=False)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -87,6 +89,7 @@ class TemplateUpdate(BaseModel):
     cloud_resource_types: list[str] | None = Field(default=None)
     configuration: TemplateConfig | None = Field(default=None)
     labels: list[str] | None = Field(default=None)
+    policy_restricted: bool | None = Field(default=None)
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -119,6 +122,7 @@ class TemplateResponse(BaseModel):
     ] = Field(default=ModelStatus.ENABLED)
 
     abstract: bool = Field(default=False)
+    policy_restricted: bool = Field(default=False)
     revision_number: int = Field(default=1)
     creator: UserShort | None = Field(default=None)
 

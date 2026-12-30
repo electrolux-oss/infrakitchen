@@ -43,4 +43,5 @@ export interface TemplateCreateRequest {
   cloudResourceTypes: string[];
   configuration: TemplateConfig;
   abstract: boolean;
+  policyRestricted: boolean;
 }

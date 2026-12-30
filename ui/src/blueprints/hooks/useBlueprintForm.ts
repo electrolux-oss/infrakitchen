@@ -475,6 +475,7 @@ export function useBlueprintForm({ setValue, watch }: UseBlueprintFormOptions) {
                 id: template.id,
                 name: template.name,
                 abstract: template.abstract,
+                policyRestricted: template.policyRestricted ?? false,
                 cloudResourceTypes: null,
                 entityName: "template",
               },
