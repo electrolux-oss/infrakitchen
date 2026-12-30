@@ -519,6 +519,119 @@ class TestCreate:
                 await mock_resource_service.create(resource_create, mocked_user)
 
     @pytest.mark.asyncio
+    async def test_create_policy_restricted_template_denied(
+        self,
+        mock_resource_service,
+        mock_resource_crud,
+        mock_template_crud,
+        template_response,
+        mocked_resource,
+        mocked_user_response,
+        monkeypatch,
+    ):
+        template_response.abstract = True
+        template_response.policy_restricted = True
+        mock_template_crud.get_by_id.return_value = template_response
+
+        mock_access = AsyncMock(return_value=False)
+        monkeypatch.setattr("application.resources.service.user_has_access_to_entity", mock_access)
+
+        resource_create = ResourceCreate(
+            name=mocked_resource.name,
+            template_id=template_response.id,
+        )
+
+        with pytest.raises(AccessDenied, match="permission to create a resource from template"):
+            await mock_resource_service.create_resource(resource_create, mocked_user_response)
+
+        mock_access.assert_awaited_once_with(mocked_user_response, template_response.id, "read", "template")
+        mock_resource_crud.create.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_create_policy_restricted_template_allowed(
+        self,
+        mock_resource_service,
+        mock_resource_crud,
+        mock_template_crud,
+        template_response,
+        mocked_resource,
+        resource_response,
+        mocked_user_response,
+        monkeypatch,
+    ):
+        template_response.abstract = True
+        template_response.policy_restricted = True
+        mocked_resource.abstract = True
+        resource_response.abstract = True
+        mock_template_crud.get_by_id.return_value = template_response
+
+        mock_access = AsyncMock(return_value=True)
+        monkeypatch.setattr("application.resources.service.user_has_access_to_entity", mock_access)
+
+        new_resource = Resource(
+            name=mocked_resource.name,
+            template_id=template_response.id,
+            created_by=mocked_user_response.id,
+            revision_number=1,
+        )
+        mock_resource_crud.create.return_value = new_resource
+        mock_resource_crud.get_by_id.return_value = mocked_resource
+        monkeypatch.setattr(ResourceResponse, "model_validate", Mock(return_value=resource_response))
+
+        resource_create = ResourceCreate(
+            name=mocked_resource.name,
+            template_id=template_response.id,
+        )
+
+        result = await mock_resource_service.create_resource(resource_create, mocked_user_response)
+
+        mock_access.assert_awaited_once_with(mocked_user_response, template_response.id, "read", "template")
+        mock_resource_crud.create.assert_awaited_once()
+        assert result == mocked_resource
+
+    @pytest.mark.asyncio
+    async def test_create_unrestricted_template_skips_policy_check(
+        self,
+        mock_resource_service,
+        mock_resource_crud,
+        mock_template_crud,
+        template_response,
+        mocked_resource,
+        resource_response,
+        mocked_user_response,
+        monkeypatch,
+    ):
+        template_response.abstract = True
+        template_response.policy_restricted = False
+        mocked_resource.abstract = True
+        resource_response.abstract = True
+        mock_template_crud.get_by_id.return_value = template_response
+
+        mock_access = AsyncMock(return_value=False)
+        monkeypatch.setattr("application.resources.service.user_has_access_to_entity", mock_access)
+
+        new_resource = Resource(
+            name=mocked_resource.name,
+            template_id=template_response.id,
+            created_by=mocked_user_response.id,
+            revision_number=1,
+        )
+        mock_resource_crud.create.return_value = new_resource
+        mock_resource_crud.get_by_id.return_value = mocked_resource
+        monkeypatch.setattr(ResourceResponse, "model_validate", Mock(return_value=resource_response))
+
+        resource_create = ResourceCreate(
+            name=mocked_resource.name,
+            template_id=template_response.id,
+        )
+
+        result = await mock_resource_service.create_resource(resource_create, mocked_user_response)
+
+        mock_access.assert_not_awaited()
+        mock_resource_crud.create.assert_awaited_once()
+        assert result == mocked_resource
+
+    @pytest.mark.asyncio
     async def test_create_resource_with_allowed_provider_integration_types_failure(
         self,
         mock_resource_service,

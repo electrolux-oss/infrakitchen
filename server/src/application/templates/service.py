@@ -8,6 +8,7 @@ from core.constants.model import ModelActions
 from core.base_models import PatchBodyModel
 from core.database import FieldSpec, to_dict
 from core.errors import DependencyError, EntityWrongState, EntityNotFound
+from core.permissions.service import PermissionService
 from core.revisions.handler import RevisionHandler
 from core.utils.event_sender import EventSender
 from core.utils.model_tools import has_field_changes, model_db_dump
@@ -41,11 +42,13 @@ class TemplateService:
         revision_handler: RevisionHandler,
         event_sender: EventSender,
         audit_log_handler: AuditLogHandler,
+        permission_service: PermissionService | None = None,
     ):
         self.crud: TemplateCRUD = crud
         self.revision_handler: RevisionHandler = revision_handler
         self.event_sender: EventSender = event_sender
         self.audit_log_handler: AuditLogHandler = audit_log_handler
+        self.permission_service: PermissionService | None = permission_service
 
     async def get_by_id(self, template_id: str | UUID) -> TemplateResponse | None:
         template = await self.crud.get_by_id(template_id)
@@ -225,6 +228,8 @@ class TemplateService:
 
         await self.audit_log_handler.create_log(template_id, requester.id, ModelActions.DELETE)
         await self.revision_handler.delete_revisions(template_id)
+        if self.permission_service is not None:
+            await self.permission_service.delete_entity_permissions("template", template_id)
         await self.crud.delete(existing_template)
 
     async def get_ancestors(self, template_ids: list[UUID]) -> dict[UUID, list[TemplateAncestor]]:

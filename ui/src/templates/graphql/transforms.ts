@@ -10,6 +10,7 @@ type GqlTemplateShortFieldTypes = {
   id: string;
   name: string;
   abstract: boolean;
+  policyRestricted: boolean;
   cloudResourceTypes: string[] | null;
   entityName: string;
 };
@@ -27,6 +28,8 @@ type GqlTemplateDetailFieldTypes = {
   template: string;
   cloudResourceTypes: string[] | null;
   abstract: boolean;
+  policyRestricted: boolean;
+  canCreateResource: boolean;
   configuration: Record<string, any> | null;
   labels: string[] | null;
   status: string;

@@ -26,6 +26,7 @@ class TemplateCreateInput:
     configuration: JSON | None = None
     labels: list[str] = strawberry.field(default_factory=list)
     abstract: bool = False
+    policy_restricted: bool = False
 
 
 @strawberry_pydantic.input(model=TemplateUpdate, all_fields=False)
@@ -38,6 +39,7 @@ class TemplateUpdateInput:
     cloud_resource_types: list[str] | None = None
     configuration: JSON | None = None
     labels: list[str] | None = None
+    policy_restricted: bool | None = None
 
 
 @strawberry.input

@@ -44,6 +44,7 @@ export const TemplateCreatePage = () => {
         required_configuration_variables: [],
       },
       abstract: false,
+      policyRestricted: false,
     },
     mode: "onChange",
   });
@@ -230,6 +231,24 @@ export const TemplateCreatePage = () => {
                   Abstract templates represent reusable entities such as Org,
                   Team, or Project. They do not provision infrastructure
                   directly, but provide values for other templates.
+                </span>
+              </div>
+            )}
+          />
+          <Controller
+            name="policyRestricted"
+            control={control}
+            render={({ field }) => (
+              <div>
+                <FormControlLabel
+                  className="-ml-[3.5px]"
+                  control={<Switch {...field} checked={field.value} />}
+                  label="Policy restricted Template"
+                />
+                <span className="mt-1 mb-2 block text-caption text-fg-muted">
+                  Restrict resource creation from this template to super-admins
+                  and users or roles explicitly added in this template&apos;s
+                  Policies tab.
                 </span>
               </div>
             )}

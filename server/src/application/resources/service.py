@@ -43,7 +43,7 @@ from core.config import InfrakitchenConfig
 from core.constants import ModelStatus, ModelState
 from core.constants.model import EventType, ModelActions
 from core.database import FieldSpec, to_dict
-from core.errors import DependencyError, EntityExistsError, EntityNotFound, EntityWrongState
+from core.errors import AccessDenied, DependencyError, EntityExistsError, EntityNotFound, EntityWrongState
 from core.logs.service import LogService
 from core.permissions.model import Permission
 from core.permissions.schema import EntityPolicyCreate
@@ -54,7 +54,7 @@ from application.favorites.service import FavoriteService
 from core.revisions.handler import RevisionHandler
 from core.tasks.service import TaskEntityService
 from core.users.accounts import primary_user_id
-from core.users.functions import require_entity_write_access, user_entity_permissions
+from core.users.functions import require_entity_write_access, user_entity_permissions, user_has_access_to_entity
 from core.users.model import UserDTO
 from core.utils.entity_state_handler import (
     delete_entity,
@@ -269,6 +269,11 @@ class ResourceService:
 
         if template.status != ModelStatus.ENABLED:
             raise EntityWrongState("Template is not enabled")
+
+        if template.policy_restricted and not await user_has_access_to_entity(
+            requester, template.id, "read", "template"
+        ):
+            raise AccessDenied(f"You don't have permission to create a resource from template {template.name}")
 
         if resource.project_id is not None:
             _ = require_enabled_project(await self.project_service.crud.get_by_id(resource.project_id))

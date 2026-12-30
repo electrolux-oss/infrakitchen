@@ -23,7 +23,11 @@ def build_template_query_options(fields: FieldSpec | None = None) -> list[Any]:
             joinedload(Template.creator),
         ]
 
-    opts: list[Any] = build_load_only(Template, set(fields.keys()))
+    column_keys = set(fields.keys())
+    if "can_create_resource" in column_keys or "canCreateResource" in column_keys:
+        column_keys.add("policy_restricted")
+
+    opts: list[Any] = build_load_only(Template, column_keys)
 
     if "children" in fields:
         nested = fields["children"]

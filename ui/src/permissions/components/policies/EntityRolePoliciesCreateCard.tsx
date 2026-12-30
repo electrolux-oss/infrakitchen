@@ -201,7 +201,7 @@ export const EntityRolePolicyCreateCard = (
             </FormControl>
           )}
         />
-        {entityId && !roleName && entityName !== "integration" && (
+        {entityId && !roleName && entityName === "resource" && (
           <Controller
             name="inheritsChildren"
             control={control}
