@@ -16,6 +16,7 @@ export interface GenericTemplate {
   id: string;
   name: string;
   abstract: boolean;
+  policyRestricted: boolean;
   entityName: string;
   cloudResourceTypes: string[] | null;
   /** Unset when unknown; null or "" when the template has no naming convention. */

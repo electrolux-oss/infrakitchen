@@ -60,6 +60,7 @@ const toGenericTemplate = (t: LibraryTemplate): GenericTemplate => ({
   id: t.id,
   name: t.name,
   abstract: t.abstract,
+  policyRestricted: t.policyRestricted,
   entityName: t.entityName,
   cloudResourceTypes: t.cloudResourceTypes,
   namingConvention: t.configuration?.naming_convention ?? null,

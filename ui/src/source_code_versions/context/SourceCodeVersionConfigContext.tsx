@@ -64,6 +64,7 @@ function flattenTemplates(
     templates.push({
       id: tree.id,
       name: tree.name,
+      policyRestricted: false, // Not provided in the tree response
       abstract: false, // Not provided in the tree response, assuming false as default
       cloudResourceTypes: [], // Not provided in the tree response, using empty array as default
       entityName: "template",
