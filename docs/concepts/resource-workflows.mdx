@@ -162,10 +162,12 @@ The Approval step is only active when the "Approval Flow" feature flag is enable
 - Status: `approval_pending` → `ready`
 - Workflow continues to next step
 
-**If Rejected**:
+**If initial provisioning is rejected**:
 
 - Status: `approval_pending` → `rejected`
 - Workflow stops, resource remains in current state
+
+**If a destroy request is rejected**, InfraKitchen always sets the resource to `provisioned / done`, even if the first apply failed (`provision / error`). Rejection does not rerun Apply or verify that provisioning succeeded.
 
 ## Provision
 
@@ -405,7 +407,7 @@ The Destroy step removes infrastructure from the cloud provider while keeping th
 
 ### Prerequisites
 
-- Resource must be in `provisioned` state
+- Resource must be in `provisioned` state or have failed initial provisioning (`provision / error`)
 - No child resources in `provisioned` state
 - User must have admin permissions
 
@@ -442,8 +444,8 @@ If dependencies exist, destroy is blocked with error:
 
 ### State Transitions
 
-- **Before**: State: `provisioned`, Status: `done`
-- **Initiated**: State: `destroy`, Status: `ready`
+- **Before**: `provisioned` with status `done`, `ready` or `error`, or `provision / error`
+- **Initiated**: `destroy / approval_pending` if approval is required, otherwise `destroy / ready`
 - **During**: State: `destroy`, Status: `in_progress`
 - **Success**: State: `destroyed`, Status: `done`
 - **Failure**: State: `destroy`, Status: `error`
