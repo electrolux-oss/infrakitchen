@@ -15,7 +15,6 @@ import {
   ListItemIcon,
   ListItemText,
   Tooltip,
-  usePermissionProvider,
 } from "@/index";
 
 export interface DashboardSidebarPageItemProps {
@@ -32,11 +31,26 @@ export interface DashboardSidebarPageItemProps {
   selected?: boolean;
   disabled?: boolean;
   nestedNavigation?: React.ReactNode;
-  permissionKey?: string;
-  /** Needed on `permissionKey`; read access when omitted. */
-  permissionAction?: string;
+  pinned?: boolean;
+  onPin?: () => void;
 }
-
+export function PinIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-4"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill={filled ? "currentColor" : "none"}
+    >
+      <path d="M14 2.75a1.5 1.5 0 0 1 2.12 0l5.13 5.13a1.5 1.5 0 0 1-2.12 2.12l-.38-.38-3.5 4.88a5 5 0 0 1-1 5.5L4 9.75a5 5 0 0 1 5.5-1l4.88-3.5L14 4.87a1.5 1.5 0 0 1 0-2.12Z" />
+      <path d="m9.125 14.875-6.375 6.375" />
+    </svg>
+  );
+}
 export default function DashboardSidebarPageItem({
   id,
   title,
@@ -49,8 +63,8 @@ export default function DashboardSidebarPageItem({
   selected = false,
   disabled = false,
   nestedNavigation,
-  permissionKey,
-  permissionAction,
+  pinned,
+  onPin,
 }: DashboardSidebarPageItemProps) {
   const sidebarContext = React.use(DashboardSidebarContext);
   if (!sidebarContext) {
@@ -66,7 +80,6 @@ export default function DashboardSidebarPageItem({
   const [isHovered, setIsHovered] = React.useState(false);
   const [flyoutTop, setFlyoutTop] = React.useState<number>();
   const flyoutPaperRef = React.useRef<HTMLDivElement>(null);
-  const { permissions, checkActionPermission } = usePermissionProvider();
 
   // Align the flyout with the hovered item; shift it up if the submenu would
   // overflow the bottom of the viewport.
@@ -123,24 +136,11 @@ export default function DashboardSidebarPageItem({
     };
   }, [onPageItemClick]);
 
-  if (
-    permissionKey &&
-    permissionAction &&
-    !checkActionPermission(`api:${permissionKey}`, permissionAction)
-  ) {
-    return null;
-  }
-
-  if (
-    permissionKey &&
-    !permissions[`api:${permissionKey}`] &&
-    !permissions["*"]
-  ) {
-    return null;
-  }
-
+  const showPin = onPin && !mini;
   const itemClassName = cn(
     SIDEBAR_ITEM_CLASS,
+    showPin &&
+      "group-hover/row:pr-7 group-focus-within/row:pr-7 [@media(hover:none)]:pr-7",
     mini && "h-[34px]",
     selected && SIDEBAR_ITEM_SELECTED_CLASS,
     disabled && "pointer-events-none opacity-40",
@@ -170,6 +170,7 @@ export default function DashboardSidebarPageItem({
       {!mini ? (
         <ListItemText
           className={cn("z-1 whitespace-nowrap", action && "flex-none")}
+          primaryClassName="truncate"
           primary={title}
         />
       ) : null}
@@ -227,7 +228,7 @@ export default function DashboardSidebarPageItem({
   return (
     <React.Fragment>
       <li
-        className="block overflow-x-hidden"
+        className="group/row relative block overflow-x-hidden"
         {...(nestedNavigation && mini
           ? {
               onMouseEnter: handleMiniMouseEnter,
@@ -241,6 +242,21 @@ export default function DashboardSidebarPageItem({
         >
           {button}
         </Tooltip>
+        {showPin && (
+          <button
+            type="button"
+            aria-label={`${pinned ? "Unpin" : "Pin"} ${title}`}
+            title={pinned ? "Unpin" : "Pin"}
+            onClick={onPin}
+            className={cn(
+              "absolute top-1/2 right-0 z-10 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-fg-muted hover:text-primary focus-visible:text-primary",
+              "pointer-events-none opacity-0 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100",
+              pinned && "text-primary",
+            )}
+          >
+            <PinIcon filled={pinned} />
+          </button>
+        )}
         {nestedNavigation && mini && isHovered ? (
           <div
             className="fixed z-[1300] pl-1.5 transition-[opacity,scale] duration-200 ease-out starting:scale-75 starting:opacity-0"

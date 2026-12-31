@@ -3,14 +3,21 @@ import * as React from "react";
 import { matchPath, useLocation } from "react-router";
 
 import DashboardSidebarContext from "../../context/DashboardSidebarContext";
+import { useAuth } from "../auth/AuthContext";
 
-import { DashboardAdminSidebar } from "./DashboardAdminSidebar";
 import DashboardSidebarDividerItem from "./DashboardSidebarDividerItem";
-import DashboardSidebarPageItem from "./DashboardSidebarPageItem";
+import DashboardSidebarPageItem, { PinIcon } from "./DashboardSidebarPageItem";
 import DashboardSidebarToggleItem from "./DashboardSidebarToggleItem";
-import { drawerTransition } from "./mixins";
+import { drawerTransition, SIDEBAR_ITEM_CLASS } from "./mixins";
 
+import { useHasPermission } from "@/common/wrappers/PermissionWrapper";
 import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from "@/constants";
+import {
+  usePermissionProvider,
+  useLocalStorage,
+  HeroCog6ToothIcon,
+  HeroFingerPrintIcon,
+} from "@/index";
 import { breakpointUp, useMediaQuery } from "@/index";
 import {
   HeroRectangleGroupIcon,
@@ -27,6 +34,11 @@ import {
   HeroPuzzlePieceIcon,
   HeroFolderIcon,
   HeroBookOpenIcon,
+  HeroEyeIcon,
+  HeroEyeSlashIcon,
+  Tooltip,
+  ListItemIcon,
+  ListItemText,
   HeroArrowTopRightOnSquareIcon,
   HeroSquare3Stack3DIcon,
   HeroKeyIcon,
@@ -46,6 +58,34 @@ import {
 import { cn } from "@/index";
 import { useConfig } from "@/index";
 
+interface SidebarPage {
+  id: string;
+  title: string;
+  icon: React.ReactNode;
+  href: string;
+  label?: string;
+  permissionKey?: string;
+  permissionAction?: string;
+  enabled?: boolean;
+}
+const configurations = [
+  "integrations",
+  "source_codes",
+  "workspaces",
+  "storages",
+  "secrets",
+  "tools",
+];
+const operations = ["tasks", "workflows", "workers"];
+const management = [
+  "users",
+  "roles",
+  "audit_logs",
+  "auth_providers",
+  "worker_templates",
+  "ai_assist_usage",
+  "admin",
+];
 export interface DashboardSidebarProps {
   expanded?: boolean;
   setExpanded: (expanded: boolean) => void;
@@ -107,399 +147,427 @@ export default function DashboardSidebar({
     [setExpanded],
   );
 
-  // undefined = auto (expand when a child route is active); once the user
-  // toggles a group, their explicit choice wins until they toggle again.
-  const [nestedExpanded, setNestedExpanded] = React.useState<
-    Record<string, boolean | undefined>
-  >({
-    templates: true,
-    configurations: undefined,
-    operations: undefined,
-    management: undefined,
-  });
-
-  const handlePageItemClick = React.useCallback(
-    (itemId: string, hasNestedNavigation: boolean) => {
-      if (hasNestedNavigation) {
-        // Group parent: toggle its children.
-        setNestedExpanded((prev) => ({ ...prev, [itemId]: !prev[itemId] }));
-        return;
-      }
-      if (!isOverSmViewport) {
-        setExpanded(false);
-      }
+  const { user } = useAuth();
+  const { get, setKey } =
+    useLocalStorage<
+      Record<
+        string,
+        { expandedGroups: Record<string, boolean>; pinnedItems: string[] }
+      >
+    >();
+  const storageKey = `dashboard_sidebar_${user?.id}`;
+  const saved = user ? get(storageKey) : undefined;
+  const groups = saved?.expandedGroups ?? {};
+  const pins = Array.isArray(saved?.pinnedItems)
+    ? Array.from(
+        new Set(saved.pinnedItems.filter((id) => typeof id === "string")),
+      )
+    : [];
+  const { permissions, checkActionPermission } = usePermissionProvider();
+  const admin = useHasPermission("*", "admin");
+  const pages: SidebarPage[] = [
+    {
+      id: "dashboard",
+      icon: <HeroChartBarIcon />,
+      title: "Dashboard",
+      href: "/",
     },
-    [setExpanded, isOverSmViewport],
+    {
+      id: "projects",
+      icon: <HeroFolderIcon />,
+      title: "Projects",
+      href: "/projects",
+      permissionKey: "project",
+    },
+    {
+      id: "services",
+      icon: <HeroRectangleStackIcon />,
+      title: "Services",
+      href: "/services",
+      permissionKey: "service",
+      enabled: !!globalConfig?.services,
+    },
+    {
+      id: "templates",
+      icon: <HeroSquare3Stack3DIcon />,
+      title: "Templates",
+      href: "/templates",
+      permissionKey: "template",
+    },
+    {
+      id: "source_code_versions",
+      icon: <HeroTagIcon />,
+      title: "Template Versions",
+      href: "/source_code_versions",
+      permissionKey: "source_code_version",
+    },
+    {
+      id: "resources",
+      icon: <HeroCircleStackIcon />,
+      title: "Resources",
+      href: "/resources",
+      permissionKey: "resource",
+    },
+    {
+      id: "batch_operations",
+      icon: <HeroBoltIcon />,
+      title: "Batch Operations",
+      href: "/batch_operations",
+      permissionKey: "batch_operation",
+    },
+    {
+      id: "executors",
+      icon: <HeroCpuChipIcon />,
+      title: "Executors",
+      href: "/executors",
+      permissionKey: "executor",
+    },
+    {
+      id: "blueprints",
+      icon: <HeroRectangleGroupIcon />,
+      title: "Blueprints",
+      label: "alpha",
+      href: "/blueprints",
+      permissionKey: "blueprint",
+    },
+    {
+      id: "landscape",
+      icon: <HeroCubeTransparentIcon />,
+      title: "Landscape",
+      href: "/landscape",
+      permissionKey: "resource",
+    },
+    {
+      id: "finops",
+      icon: <HeroCurrencyDollarIcon />,
+      title: "Costs",
+      href: "/finops",
+      permissionKey: "cost",
+      enabled: !!globalConfig?.finops,
+    },
+    {
+      id: "integrations",
+      icon: <HeroPuzzlePieceIcon />,
+      title: "Integrations",
+      href: "/integrations",
+      permissionKey: "integration",
+    },
+    {
+      id: "source_codes",
+      icon: <HeroCodeBracketSquareIcon />,
+      title: "Code Repositories",
+      href: "/source_codes",
+      permissionKey: "source_code",
+    },
+    {
+      id: "workspaces",
+      icon: <HeroCodeBracketIcon />,
+      title: "Workspaces",
+      href: "/workspaces",
+      permissionKey: "workspace",
+    },
+    {
+      id: "storages",
+      icon: <HeroServerStackIcon />,
+      title: "Storage",
+      href: "/storages",
+      permissionKey: "storage",
+    },
+    {
+      id: "secrets",
+      icon: <HeroKeyIcon />,
+      title: "Secrets",
+      href: "/secrets",
+      permissionKey: "secret",
+    },
+    {
+      id: "tools",
+      icon: <HeroCommandLineIcon />,
+      title: "IaC Tools",
+      href: "/tools",
+      permissionKey: "tool",
+    },
+    {
+      id: "tasks",
+      icon: <HeroClipboardDocumentCheckIcon />,
+      title: "Tasks",
+      href: "/tasks",
+      permissionKey: "task",
+    },
+    {
+      id: "workflows",
+      icon: <HeroArrowsRightLeftIcon />,
+      title: "Workflows",
+      href: "/workflows",
+      permissionKey: "workflow",
+    },
+    {
+      id: "workers",
+      icon: <HeroCogIcon />,
+      title: "Workers",
+      href: "/workers",
+      permissionKey: "worker",
+    },
+    {
+      id: "users",
+      icon: <HeroUsersIcon />,
+      title: "Users",
+      href: "/users",
+      permissionKey: "user",
+    },
+    {
+      id: "roles",
+      icon: <HeroUserGroupIcon />,
+      title: "Roles",
+      href: "/roles",
+      permissionKey: "permission",
+    },
+    {
+      id: "audit_logs",
+      icon: <HeroClipboardDocumentListIcon />,
+      title: "Audit Logs",
+      href: "/audit_logs",
+      permissionKey: "audit_log",
+    },
+    {
+      id: "ai_assist_usage",
+      icon: <HeroSparklesIcon />,
+      title: "AI Assist",
+      href: "/ai-assist-usage",
+      permissionKey: "integration",
+      permissionAction: "write",
+      enabled: !!globalConfig?.ai_assist,
+    },
+    {
+      id: "auth_providers",
+      icon: <HeroFingerPrintIcon />,
+      title: "Auth Providers",
+      href: "/auth_providers",
+      permissionKey: "auth_provider",
+      enabled: admin,
+    },
+    {
+      id: "worker_templates",
+      icon: <HeroCogIcon />,
+      title: "Worker Templates",
+      href: "/worker_templates",
+      permissionKey: "worker_template",
+      enabled: admin,
+    },
+    {
+      id: "admin",
+      icon: <HeroCog6ToothIcon />,
+      title: "Settings",
+      href: "/admin",
+      permissionKey: "*",
+      enabled: admin,
+    },
+  ];
+  const visible = new Map(
+    pages
+      .filter(({ enabled, permissionKey, permissionAction }) => {
+        if (enabled === false) return false;
+        if (!permissionKey) return true;
+        const resource = `api:${permissionKey}`;
+        return (
+          (permissions[resource] || permissions["*"]) &&
+          (!permissionAction ||
+            checkActionPermission(resource, permissionAction))
+        );
+      })
+      .map((page) => [page.id, page]),
   );
-
-  // Auto-expand a group when one of its children is the active route.
-  const isTemplateVersionsActive = !!matchPath(
-    "/source_code_versions/*",
-    pathname,
-  );
-  const isConfigurationsActive = [
-    "/integrations/*",
-    "/source_codes/*",
-    "/workspaces/*",
-    "/storages/*",
-    "/secrets/*",
-  ].some((pattern) => matchPath(pattern, pathname));
-  const isOperationsActive = [
-    "/tasks/*",
-    "/workflows/*",
-    "/workers/*",
-    "/tools/*",
-  ].some((pattern) => matchPath(pattern, pathname));
-  const isManagementActive = [
-    "/users/*",
-    "/roles/*",
-    "/audit_logs/*",
-    "/auth_providers/*",
-    "/worker_templates/*",
-    "/admin/*",
-    "/ai-assist-usage",
-  ].some((pattern) => matchPath(pattern, pathname));
-
-  const templatesExpanded =
-    nestedExpanded.templates ?? isTemplateVersionsActive;
-  const configurationsExpanded =
-    nestedExpanded.configurations ?? isConfigurationsActive;
-  const operationsExpanded = nestedExpanded.operations ?? isOperationsActive;
-  const managementExpanded = nestedExpanded.management ?? isManagementActive;
-
+  if (!visible.has("templates")) visible.delete("source_code_versions");
+  const pinned = pins.filter((id) => visible.has(id));
+  const mainMenuVisible = !pinned.length || groups.mainMenu !== false;
+  const menuLabel = mainMenuVisible ? "Hide main menu" : "Show main menu";
+  function toggleMainMenu() {
+    if (!user) return;
+    setKey(storageKey, {
+      expandedGroups: {
+        ...groups,
+        mainMenu: !mainMenuVisible,
+        ...(mainMenuVisible && { pinned: true }),
+      },
+      pinnedItems: pins,
+    });
+  }
+  function togglePin(id: string) {
+    if (user)
+      setKey(storageKey, {
+        expandedGroups:
+          pinned.length === 1 && pinned[0] === id
+            ? { ...groups, mainMenu: true }
+            : groups,
+        pinnedItems: pins.includes(id)
+          ? pins.filter((key) => key !== id)
+          : [...pins, id],
+      });
+  }
+  function isActive(id: string) {
+    const href = visible.get(id)?.href;
+    return !!href && !!matchPath(href === "/" ? "/" : href + "/*", pathname);
+  }
+  const expandedGroups: Record<string, boolean> = {
+    pinned: true,
+    configurations: configurations.some(isActive),
+    operations: operations.some(isActive),
+    management: management.some(isActive),
+  };
+  for (const key of Object.keys(expandedGroups)) {
+    if (typeof groups[key] === "boolean") expandedGroups[key] = groups[key];
+  }
+  function handlePageItemClick(id: string, nested: boolean) {
+    if (nested) {
+      if (user)
+        setKey(storageKey, {
+          expandedGroups: { ...groups, [id]: !expandedGroups[id] },
+          pinnedItems: pins,
+        });
+    } else if (!isOverSmViewport) setExpanded(false);
+  }
+  function renderPage(id: string) {
+    const page = visible.get(id);
+    if (!page) return null;
+    return (
+      <DashboardSidebarPageItem
+        key={id}
+        {...page}
+        selected={isActive(id)}
+        pinned={pins.includes(id)}
+        onPin={() => togglePin(id)}
+      />
+    );
+  }
+  function renderGroup(
+    id: string,
+    title: string,
+    icon: React.ReactNode,
+    items: string[],
+  ) {
+    return (
+      <DashboardSidebarPageItem
+        id={id}
+        title={title}
+        icon={icon}
+        expanded={expandedGroups[id]}
+        nestedNavigation={
+          <div className="pl-2.5">{items.map((key) => renderPage(key))}</div>
+        }
+      />
+    );
+  }
   const hasDrawerTransitions =
     isOverSmViewport && (!disableCollapsibleSidebar || isOverMdViewport);
 
-  const getDrawerContent = React.useCallback(
-    (viewport: "phone" | "tablet" | "desktop") => (
-      <nav
-        aria-label={`${viewport.charAt(0).toUpperCase()}${viewport.slice(1)}`}
-        className="flex h-full flex-col overflow-hidden"
-        style={
-          hasDrawerTransitions
-            ? { transition: drawerTransition(isFullyExpanded, "padding") }
-            : undefined
-        }
+  const getDrawerContent = (viewport: "phone" | "tablet" | "desktop") => (
+    <nav
+      aria-label={`${viewport.charAt(0).toUpperCase()}${viewport.slice(1)}`}
+      className="flex h-full flex-col overflow-hidden"
+      style={
+        hasDrawerTransitions
+          ? { transition: drawerTransition(isFullyExpanded, "padding") }
+          : undefined
+      }
+    >
+      <div
+        // the docked drawer starts below the header, the phone drawer slides over it
+        className={cn(
+          "shrink-0",
+          viewport === "phone" ? "h-14 max-sm:landscape:h-12" : "h-2 sm:h-4",
+        )}
+      />
+      <div
+        className={cn(
+          mini ? "[scrollbar-gutter:stable]" : "[scrollbar-gutter:auto]",
+          "min-h-0 flex-1 overflow-auto overflow-x-hidden",
+        )}
       >
-        <div
-          // the docked drawer starts below the header, the phone drawer slides over it
+        <ul
+          // Same top padding in both modes, so items stay at the same
+          // vertical position when collapsing/expanding.
           className={cn(
-            "shrink-0",
-            viewport === "phone" ? "h-14 max-sm:landscape:h-12" : "h-2 sm:h-4",
+            "m-0 flex list-none flex-col pt-2",
+            mini ? "px-0" : "px-2",
           )}
-        />
-        <div
-          className={cn(
-            mini ? "[scrollbar-gutter:stable]" : "[scrollbar-gutter:auto]",
-            "min-h-0 flex-1 overflow-auto overflow-x-hidden",
-          )}
+          style={{ width: mini ? MINI_DRAWER_WIDTH : "auto" }}
         >
-          <ul
-            // Same top padding in both modes, so items stay at the same
-            // vertical position when collapsing/expanding.
-            className={cn(
-              "m-0 flex list-none flex-col pt-2",
-              mini ? "px-0" : "px-2",
-            )}
-            style={{ width: mini ? MINI_DRAWER_WIDTH : "auto" }}
-          >
-            <DashboardSidebarPageItem
-              id="dashboard"
-              title="Dashboard"
-              icon={<HeroChartBarIcon />}
-              href="/"
-              selected={pathname === "/"}
-            />
-            <DashboardSidebarPageItem
-              id="projects"
-              title="Projects"
-              icon={<HeroFolderIcon />}
-              href="/projects"
-              selected={!!matchPath("/projects/*", pathname)}
-              permissionKey="project"
-            />
-            {globalConfig?.services && (
+          {pinned.length > 0 &&
+            renderGroup("pinned", "Pinned", <PinIcon filled />, pinned)}
+          {mainMenuVisible && (
+            <>
+              {renderPage("dashboard")}
+              {renderPage("projects")}
+              {renderPage("services")}
+              {renderPage("templates")}
+              {renderPage("source_code_versions")}
+              {renderPage("resources")}
+              {renderPage("batch_operations")}
+              {renderPage("executors")}
+              {renderPage("blueprints")}
+              {renderPage("landscape")}
+              {renderPage("finops")}
+              <DashboardSidebarDividerItem />
+              {renderGroup(
+                "configurations",
+                "Configurations",
+                <HeroAdjustmentsHorizontalIcon />,
+                configurations,
+              )}
+              {renderGroup(
+                "operations",
+                "Operations",
+                <HeroWrenchScrewdriverIcon />,
+                operations,
+              )}
+              {renderGroup(
+                "management",
+                "Management",
+                <HeroShieldCheckIcon />,
+                management,
+              )}
               <DashboardSidebarPageItem
-                id="services"
-                title="Services"
-                icon={<HeroRectangleStackIcon />}
-                href="/services"
-                selected={!!matchPath("/services/*", pathname)}
-                permissionKey="service"
+                id="documentation"
+                title="Documentation"
+                icon={<HeroBookOpenIcon />}
+                action={
+                  <HeroArrowTopRightOnSquareIcon className="size-3.5! shrink-0" />
+                }
+                href="https://opensource.electrolux.one/infrakitchen/"
               />
-            )}
-            <DashboardSidebarPageItem
-              id="templates"
-              title="Templates"
-              icon={<HeroSquare3Stack3DIcon />}
-              href="/templates"
-              selected={!!matchPath("/templates/*", pathname)}
-              permissionKey="template"
-              expanded={templatesExpanded}
-              nestedNavigation={
-                <div className="pl-2.5">
-                  {/* The parent "Templates" entry is only needed in the
-                      collapsed flyout; when expanded, the group header itself
-                      is the visible link. */}
-                  {mini && (
-                    <DashboardSidebarPageItem
-                      id="templates_all"
-                      title="Templates"
-                      icon={<HeroSquare3Stack3DIcon />}
-                      href="/templates"
-                      selected={
-                        pathname === "/templates" ||
-                        !!matchPath("/templates/*", pathname)
-                      }
-                      permissionKey="template"
-                    />
-                  )}
-                  <DashboardSidebarPageItem
-                    id="source_code_versions"
-                    title="Template Versions"
-                    icon={<HeroTagIcon />}
-                    href="/source_code_versions"
-                    selected={!!matchPath("/source_code_versions/*", pathname)}
-                    permissionKey="source_code_version"
-                  />
-                </div>
-              }
-            />
-            <DashboardSidebarPageItem
-              id="resources"
-              title="Resources"
-              icon={<HeroCircleStackIcon />}
-              href="/resources"
-              selected={!!matchPath("/resources/*", pathname)}
-              permissionKey="resource"
-            />
-            <DashboardSidebarPageItem
-              id="batch_operations"
-              title="Batch Operations"
-              icon={<HeroBoltIcon />}
-              href="/batch_operations"
-              selected={!!matchPath("/batch_operations/*", pathname)}
-              permissionKey="batch_operation"
-            />
-            <DashboardSidebarPageItem
-              id="executors"
-              title="Executors"
-              icon={<HeroCpuChipIcon />}
-              href="/executors"
-              selected={!!matchPath("/executors/*", pathname)}
-              permissionKey="executor"
-            />
-            <DashboardSidebarPageItem
-              id="blueprints"
-              title="Blueprints"
-              label="alpha"
-              icon={<HeroRectangleGroupIcon />}
-              href="/blueprints"
-              selected={!!matchPath("/blueprints/*", pathname)}
-              permissionKey="blueprint"
-            />
-            <DashboardSidebarPageItem
-              id="landscape"
-              title="Landscape"
-              icon={<HeroCubeTransparentIcon />}
-              href="/landscape"
-              selected={!!matchPath("/landscape/*", pathname)}
-              permissionKey="resource"
-            />
-            {globalConfig?.finops && (
-              <DashboardSidebarPageItem
-                id="finops"
-                title="Costs"
-                icon={<HeroCurrencyDollarIcon />}
-                href="/finops"
-                selected={!!matchPath("/finops/*", pathname)}
-                permissionKey="cost"
-              />
-            )}
-
-            <DashboardSidebarDividerItem />
-
-            <DashboardSidebarPageItem
-              id="configurations"
-              title="Configurations"
-              icon={<HeroAdjustmentsHorizontalIcon />}
-              expanded={configurationsExpanded}
-              nestedNavigation={
-                <div className="pl-2.5">
-                  <DashboardSidebarPageItem
-                    id="integrations"
-                    title="Integrations"
-                    icon={<HeroPuzzlePieceIcon />}
-                    href="/integrations"
-                    selected={!!matchPath("/integrations/*", pathname)}
-                    permissionKey="integration"
-                  />
-                  <DashboardSidebarPageItem
-                    id="source_codes"
-                    title="Code Repositories"
-                    icon={<HeroCodeBracketSquareIcon />}
-                    href="/source_codes"
-                    selected={!!matchPath("/source_codes/*", pathname)}
-                    permissionKey="source_code"
-                  />
-                  <DashboardSidebarPageItem
-                    id="workspaces"
-                    title="Workspaces"
-                    icon={<HeroCodeBracketIcon />}
-                    href="/workspaces"
-                    selected={!!matchPath("/workspaces/*", pathname)}
-                    permissionKey="workspace"
-                  />
-                  <DashboardSidebarPageItem
-                    id="storages"
-                    title="Storage"
-                    icon={<HeroServerStackIcon />}
-                    href="/storages"
-                    selected={!!matchPath("/storages/*", pathname)}
-                    permissionKey="storage"
-                  />
-                  <DashboardSidebarPageItem
-                    id="secrets"
-                    title="Secrets"
-                    icon={<HeroKeyIcon />}
-                    href="/secrets"
-                    selected={!!matchPath("/secrets/*", pathname)}
-                    permissionKey="secret"
-                  />
-                  <DashboardSidebarPageItem
-                    id="tools"
-                    title="IaC Tools"
-                    icon={<HeroCommandLineIcon />}
-                    href="/tools"
-                    selected={!!matchPath("/tools/*", pathname)}
-                    permissionKey="tool"
-                  />
-                </div>
-              }
-            />
-
-            <DashboardSidebarPageItem
-              id="operations"
-              title="Operations"
-              icon={<HeroWrenchScrewdriverIcon />}
-              expanded={operationsExpanded}
-              nestedNavigation={
-                <div className="pl-2.5">
-                  <DashboardSidebarPageItem
-                    id="tasks"
-                    title="Tasks"
-                    icon={<HeroClipboardDocumentCheckIcon />}
-                    href="/tasks"
-                    selected={!!matchPath("/tasks/*", pathname)}
-                    permissionKey="task"
-                  />
-                  <DashboardSidebarPageItem
-                    id="workflows"
-                    title="Workflows"
-                    icon={<HeroArrowsRightLeftIcon />}
-                    href="/workflows"
-                    selected={!!matchPath("/workflows/*", pathname)}
-                    permissionKey="workflow"
-                  />
-                  <DashboardSidebarPageItem
-                    id="workers"
-                    title="Workers"
-                    icon={<HeroCogIcon />}
-                    href="/workers"
-                    selected={!!matchPath("/workers/*", pathname)}
-                    permissionKey="worker"
-                  />
-                </div>
-              }
-            />
-
-            <DashboardSidebarPageItem
-              id="management"
-              title="Management"
-              icon={<HeroShieldCheckIcon />}
-              expanded={managementExpanded}
-              nestedNavigation={
-                <div className="pl-2.5">
-                  <DashboardSidebarPageItem
-                    id="users"
-                    title="Users"
-                    icon={<HeroUsersIcon />}
-                    href="/users"
-                    selected={!!matchPath("/users/*", pathname)}
-                    permissionKey="user"
-                  />
-                  <DashboardSidebarPageItem
-                    id="roles"
-                    title="Roles"
-                    icon={<HeroUserGroupIcon />}
-                    href="/roles"
-                    selected={!!matchPath("/roles/*", pathname)}
-                    permissionKey="permission"
-                  />
-                  <DashboardSidebarPageItem
-                    id="audit_logs"
-                    title="Audit Logs"
-                    icon={<HeroClipboardDocumentListIcon />}
-                    href="/audit_logs"
-                    selected={!!matchPath("/audit_logs/*", pathname)}
-                    permissionKey="audit_log"
-                  />
-                  <DashboardAdminSidebar
-                    beforeSettings={
-                      globalConfig?.ai_assist && (
-                        <DashboardSidebarPageItem
-                          id="ai_assist_usage"
-                          title="AI Assist"
-                          icon={<HeroSparklesIcon />}
-                          href="/ai-assist-usage"
-                          selected={!!matchPath("/ai-assist-usage", pathname)}
-                          permissionKey="integration"
-                          permissionAction="write"
-                        />
-                      )
-                    }
-                  />
-                </div>
-              }
-            />
-
-            <DashboardSidebarPageItem
-              id="documentation"
-              title="Documentation"
-              icon={<HeroBookOpenIcon />}
-              action={
-                <HeroArrowTopRightOnSquareIcon className="size-3.5! shrink-0" />
-              }
-              href="https://opensource.electrolux.one/infrakitchen/"
-            />
-          </ul>
+            </>
+          )}
+        </ul>
+      </div>
+      {pinned.length > 0 && (
+        <div className="shrink-0 px-2">
+          <Tooltip title={mini ? menuLabel : ""} placement="right">
+            <button
+              type="button"
+              className={cn(
+                SIDEBAR_ITEM_CLASS,
+                mini && "h-[34px] justify-center",
+              )}
+              aria-expanded={mainMenuVisible}
+              aria-label={menuLabel}
+              onClick={toggleMainMenu}
+            >
+              <ListItemIcon className="mr-0 flex items-center justify-center">
+                {mainMenuVisible ? <HeroEyeSlashIcon /> : <HeroEyeIcon />}
+              </ListItemIcon>
+              {!mini && <ListItemText primary={menuLabel} />}
+            </button>
+          </Tooltip>
         </div>
-        {viewport === "desktop" && !disableCollapsibleSidebar ? (
-          <DashboardSidebarToggleItem
-            expanded={expanded}
-            setExpanded={setExpanded}
-          />
-        ) : null}
-      </nav>
-    ),
-    [
-      mini,
-      hasDrawerTransitions,
-      isFullyExpanded,
-      pathname,
-      expanded,
-      setExpanded,
-      disableCollapsibleSidebar,
-      templatesExpanded,
-      configurationsExpanded,
-      operationsExpanded,
-      managementExpanded,
-      globalConfig?.services,
-      globalConfig?.finops,
-      globalConfig?.ai_assist,
-    ],
+      )}
+      {viewport === "desktop" && !disableCollapsibleSidebar ? (
+        <DashboardSidebarToggleItem
+          expanded={expanded}
+          setExpanded={setExpanded}
+        />
+      ) : null}
+    </nav>
   );
-
   const drawerWidth = mini ? MINI_DRAWER_WIDTH : DRAWER_WIDTH;
   const widthTransition = drawerTransition(expanded, "width");
 
@@ -525,23 +593,13 @@ export default function DashboardSidebar({
     </div>
   );
 
-  const sidebarContextValue = React.useMemo(() => {
-    return {
-      onPageItemClick: handlePageItemClick,
-      mini,
-      fullyExpanded: isFullyExpanded || isPhoneViewport,
-      fullyCollapsed: isFullyCollapsed && !isPhoneViewport,
-      hasDrawerTransitions,
-    };
-  }, [
-    handlePageItemClick,
+  const sidebarContextValue = {
+    onPageItemClick: handlePageItemClick,
     mini,
-    isFullyExpanded,
-    isFullyCollapsed,
-    isPhoneViewport,
+    fullyExpanded: isFullyExpanded || isPhoneViewport,
+    fullyCollapsed: isFullyCollapsed && !isPhoneViewport,
     hasDrawerTransitions,
-  ]);
-
+  };
   return (
     <DashboardSidebarContext value={sidebarContextValue}>
       {/* Phones (and tablets without collapsing): an overlay drawer that
